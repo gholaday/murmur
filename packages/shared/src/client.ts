@@ -16,6 +16,7 @@ export * from "./http-error";
 export * from "./languages";
 export * from "./library";
 export * from "./music";
+export * from "./paging";
 export * from "./player";
 export * from "./player-core";
 export * from "./podcasts";

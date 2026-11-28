@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { NavigationBar } from "expo-navigation-bar";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -47,12 +46,12 @@ import {
   SkipForwardIcon,
   SubtitlesIcon,
 } from "@/components/icons";
+import { ServerImage } from "@/components/cover";
 import { Empty, NestedFallback, SectionTitle } from "@/components/page";
 import { BufferingRing, CastButton, SeekThumb, SkipButton, Tile } from "@/components/player-controls";
 import { Sheet, SheetItem } from "@/components/sheet";
 import { Button, Caption, IconButton, Pills, Text } from "@/components/ui";
 import { QualitySheet, Still, SubtitleLine, SubtitleSheet } from "@/components/watch";
-import { absolute, authHeaders } from "@/lib/api";
 import { useAutoplayNext } from "@/lib/data";
 import { localVideo, useDownloads } from "@/lib/downloads";
 import { useOnline } from "@/lib/query";
@@ -373,12 +372,7 @@ function Player({ item, next, show }: { item: VideoItem; next: VideoEpisode[]; s
     // The picture is on the TV; here, its backdrop with the cast mark.
     <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center", backgroundColor: "#000" }]}>
       {item.castArt ? (
-        <Image
-          source={{ uri: absolute(item.castArt), headers: authHeaders(), cacheKey: item.castArt }}
-          cachePolicy="disk"
-          contentFit="cover"
-          style={[StyleSheet.absoluteFill, { opacity: 0.45 }]}
-        />
+        <ServerImage path={item.castArt} cachePolicy="disk" contentFit="cover" style={[StyleSheet.absoluteFill, { opacity: 0.45 }]} />
       ) : null}
       <CastIcon size={44} color="#fff" connected />
     </View>

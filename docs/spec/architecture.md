@@ -73,7 +73,9 @@ Podcast episodes are served from the server's episode cache, falling back to rel
 | Area | Endpoints |
 | --- | --- |
 | Auth | `POST /auth/setup` (first run only), `POST /auth/login`, `POST /auth/logout`, `GET /me`, `GET/PUT /me/prefs` |
-| Library | `GET /books`, `GET /books/:id`, `GET /books/:id/cover`, `POST /library/scan` |
+| Library | `GET /books`, `GET /books/groups?by=author\|series` (the Authors and Series tabs), `GET /books/:id`, `GET /books/:id/cover`, `POST /library/scan` |
+| Paging | A list call that passes `cursor=` (empty for the first page) and `limit=` answers `{ items, next, total }` (`Page` in shared) instead of the whole list; `next` goes back as the next `cursor`. Without `cursor` every endpoint answers as it always did, which is what apps from before paging ask for. Paged: `/books` (`sort=`, `shelf=` with `day=`, `finished=1`, `author=`, `series=`), `/books/groups`, `/music/albums`, `/music/artists` (each with their albums), `/music/liked` (the songs), `/music/tracks`, `/music/playlists/:id/tracks`, `/search/songs?q=`, `/watch/library?tab=movies\|shows\|watched&sort=`, `/podcasts/:id/episodes` (`order=`, `filter=unplayed`, `q=`) and `/episodes/new`. Episodes and songs are paged by the database, which reads only the page asked for (episodes on publish date and id, songs on title or liked date and id, a playlist on position, a song search on how many were sent), so they have no ceiling. The library's lists page on the last item sent, so something added or removed between two pages neither repeats nor skips a row (`pageOf`). The rest of Search isn't paged: each group is its best 50 |
+| Playlists | `GET/POST /music/playlists`, `GET/PATCH/DELETE /music/playlists/:id` (`PATCH` renames, or replaces the songs with up to 5,000 ids), `POST /music/playlists/:id/tracks` (adds; `?brief=1` answers with the summary instead of every song), `GET .../tracks?cursor=` or `?ids=1`, `DELETE .../tracks` (`{ trackIds }`), `POST .../move` (`{ trackId, afterId }`). The last three and `brief` change a playlist of any length without sending or returning every song |
 | Book editing (admin) | `GET /books/:id/edit`, `PUT /books/:id/details`, `PUT /books/:id/chapters`, `POST/DELETE /books/:id/cover`, `POST /books/:id/rescan`, `GET/POST/DELETE /books/:id/match` |
 | Streaming | `GET /stream/book/:id/:fileIndex`, `GET /stream/episode/:id` (range requests) |
 | Podcasts | `GET/POST /podcasts`, `GET /podcasts/search?q=` (directory search, marks podcasts you follow), `GET /podcasts/preview?feedUrl=` (reads a feed without subscribing), `GET /podcasts/browse` (More like shelves and the top shows), `GET /podcasts/more-like?feedUrl=` (a show's More like tab), `GET /podcasts/charts?genre=` (top 50), `PUT/DELETE /podcasts/not-interested`, `DELETE /podcasts/:id`, `GET /podcasts/:id/episodes`, `POST /podcasts/:id/refresh`, OPML import and export |
@@ -119,10 +121,19 @@ The bar is high: every screen opens instantly, playback starts in about a second
 - Incremental scans: only files whose size or modified time changed are probed again, at most 2 at a time so a big import doesn't swamp the disk.
 - Progress updates are tiny writes, debounced on the client to one every 10 s plus on pause.
 
+### Web speed
+
+- A page carries only what it shows first. Books' Home is its shelves, worked out on the server with the shared rules (`bookHome`) and sent as their first 12 cards with counts; Music's and Watch's Home the same. A change that redraws the page (`router.refresh()`) sends those again, not the whole library.
+- The page also carries the first screen of each list it can open (24 cards, or 6 authors, series or artists with theirs; `Firsts` in `web/paged.tsx`), so a tab or a shelf opens on real cards at once, never on placeholders. Placeholders only show at the end of a list while its next page comes. A list in a sort other than the first one, and one author's or series' page, load their own first page.
+- Every full list loads a page at a time as you scroll (`usePaged` and `More` in `web/paged.tsx`): 60 cards, 30 rows, or 20 authors, series or artists with their cards. The server sorts, groups and narrows. A redraw reloads what's loaded in one request and keeps the place; the last dozen lists opened keep their pages, so Back lands where you were.
+- Lists that have to be whole stay whole: Play next (dragging sends the whole order), the queue (at most 5,000 items; its rows off screen aren't drawn), an album, a TV show's seasons, Hidden. The admin's Needs attention and Not matched lists and Match all's results come whole too, because Match all works on all of them, and draw a page at a time.
+
 ### App speed
 
 - Library, podcasts and progress are cached on the phone, so screens draw from local data first and refresh in the background.
 - Long lists use virtualized rendering (FlatList); covers load through `expo-image` with disk caching.
+- Lists dragged into order (a playlist, the queue, Play next) aren't virtualized: every row drawn stays mounted. A playlist draws 30 rows and adds 30 as the end comes near, and `SortableList` works out every row's place in one pass per change (`tops`), so a few hundred rows stay smooth. Scrolling thousands deep in one playlist gets slower the further it goes.
+- The library's own lists (books, albums, artists, movies, shows) stay whole on the phone: the shelves, Authors and Series, search with no connection, Android Auto and Select all are worked out from them, and an unchanged list costs a 304. Lists that have no end load a page at a time as you scroll (`usePagedList` in `lib/data.ts`): a show's episodes, New episodes, and Add songs' search.
 - Progress is written on the phone first and synced after, so a flaky connection never stalls the player.
 
 ### Safeguards

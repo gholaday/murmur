@@ -14,6 +14,7 @@ import {
   errorText,
   plural,
   apiPaths,
+  ROW_PAGE,
 } from "@murmur/shared/client";
 import { api } from "../api";
 import { scoreClass } from "../book/match-dialog";
@@ -22,6 +23,10 @@ import { ScoreReasons } from "../library/bulk-match";
 import { DownIcon } from "../icons";
 import { Sheet } from "../sheet";
 import { Chip, Chips, EmptyState } from "../ui";
+import { More, useShown } from "../paged";
+import { RowsSkeleton } from "../skeletons";
+
+const NO_ROWS: AlbumMatchAllDto["items"] = [];
 import { ALBUM_FIELDS, AlbumMatchDialog, lastAlbumFields } from "./match";
 
 // Match all for albums, the same screen as books' bulk match: a Match all button over the
@@ -55,6 +60,8 @@ export function AlbumMatchAll({
   const [starting, setStarting] = useState(false);
   const [fields, setFields] = useState<Set<AlbumMatchAllField>>(new Set(DEFAULT_FIELDS));
   const [filter, setFilter] = useState<Filter>("review");
+  // The run's results come whole with each check; a long tab draws a page at a time.
+  const rows = useShown(job ? job.items.filter((i) => i.status === filter) : NO_ROWS, ROW_PAGE, filter);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [searching, setSearching] = useState<AlbumSummary | null>(null);
@@ -242,7 +249,7 @@ export function AlbumMatchAll({
           <EmptyState>{job.running ? "Nothing here yet." : `No albums under ${FILTER_LABEL[filter].toLowerCase()}.`}</EmptyState>
         ) : (
           <div>
-            {shown.map((item) => (
+            {rows.shown.map((item) => (
               <MatchAllRow
                 key={item.albumId}
                 item={item}
@@ -266,6 +273,9 @@ export function AlbumMatchAll({
                 }}
               />
             ))}
+            <More more={rows.more} loadMore={rows.loadMore} loaded={rows.shown.length}>
+              <RowsSkeleton />
+            </More>
           </div>
         )}
         {dialog}

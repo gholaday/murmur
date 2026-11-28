@@ -1,6 +1,8 @@
 /* ---------- Up Next ---------- */
 
 .queue-row { display: flex; gap: 12px; align-items: center; min-height: 72px; border-bottom: 1px solid var(--line); background: var(--bg); }
+/* A queue can hold thousands of songs: rows off screen keep their place but aren't drawn. */
+.sheet .queue-row { content-visibility: auto; contain-intrinsic-size: auto 73px; }
 .sheet .queue-row { background: var(--surface); }
 /* Drag to reorder (useSortable): the lifted row follows the pointer, the rest slide out of its way. */
 .sorting { user-select: none; cursor: grabbing; }

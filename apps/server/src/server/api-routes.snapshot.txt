@@ -18,6 +18,7 @@
 /api/books/[id]/play-next DELETE POST
 /api/books/[id]/rescan POST
 /api/books/bulk POST
+/api/books/groups GET
 /api/cast POST
 /api/changes GET
 /api/episodes/[id] GET
@@ -59,7 +60,8 @@
 /api/music/mine DELETE PUT
 /api/music/playlists GET POST
 /api/music/playlists/[id] DELETE GET PATCH
-/api/music/playlists/[id]/tracks POST
+/api/music/playlists/[id]/move POST
+/api/music/playlists/[id]/tracks DELETE GET POST
 /api/music/plays GET POST
 /api/music/scan POST
 /api/music/tracks GET
@@ -80,6 +82,7 @@
 /api/podcasts/search GET
 /api/progress GET PUT
 /api/search GET
+/api/search/songs GET
 /api/server/ads/retry POST
 /api/server/cache GET PUT
 /api/server/version GET
@@ -94,6 +97,7 @@
 /api/watch GET
 /api/watch/downloads/[id] DELETE GET HEAD
 /api/watch/folders/[kind] GET
+/api/watch/library GET
 /api/watch/match GET
 /api/watch/movies GET
 /api/watch/movies/[id] GET PATCH

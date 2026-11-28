@@ -1,46 +1,68 @@
-import { useState } from "react";
-import { View } from "react-native";
+import { FlatList, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { NEW_EPISODES_PAGE, PODCAST_LIST_IDS, PODCAST_LIST_TITLES, type PodcastListId } from "@murmur/shared/client";
+import { PODCAST_LIST_IDS, PODCAST_LIST_TITLES, type PodcastListId } from "@murmur/shared/client";
 import { EpisodeRow } from "@/components/episode-row";
-import { Empty, NestedScreen } from "@/components/page";
+import { PAD } from "@/components/library";
+import { BottomMiniPlayer } from "@/components/mini-player";
+import { BackRow, Empty, useBottomPad, useTopInset } from "@/components/page";
+import { EpisodeRowBones } from "@/components/podcasts";
 import { usePullRefresh } from "@/components/pull-refresh";
-import { Button } from "@/components/ui";
-import { useContinueEpisodes, useNewEpisodes } from "@/lib/data";
+import { Skeleton } from "@/components/skeleton";
+import { useContinueEpisodes, useNewEpisodeList } from "@/lib/data";
+import { useTheme } from "@/theme";
 
-/** Everything in one of the Podcasts tab's episode sections, opened from its heading. */
+/**
+ * Everything in one of the Podcasts tab's episode sections, opened from its heading. New episodes
+ * go as far back as they go, a page at a time as you scroll.
+ */
 export default function PodcastListScreen() {
+  const t = useTheme();
+  const top = useTopInset();
+  const bottom = useBottomPad();
   const params = useLocalSearchParams<{ id?: string }>();
   const id: PodcastListId = PODCAST_LIST_IDS.find((s) => s === params.id) ?? "new";
-  const [shown, setShown] = useState(NEW_EPISODES_PAGE);
 
-  const newEpisodes = useNewEpisodes();
-  const continueEpisodes = useContinueEpisodes();
-  const query = id === "new" ? newEpisodes : continueEpisodes;
-  const episodes = query.data ?? [];
-  const refresh = usePullRefresh(query.refetch);
-
-  let body: React.ReactNode;
-  if (episodes.length === 0) body = query.isPending ? null : <Empty>Nothing here right now.</Empty>;
-  else {
-    const list = id === "new" ? episodes.slice(0, shown) : episodes;
-    body = (
-      <>
-        {list.map((e) => (
-          <EpisodeRow key={e.id} episode={e} showThumb />
-        ))}
-        {list.length < episodes.length ? (
-          <View style={{ marginTop: 20, alignItems: "center" }}>
-            <Button label="Show more" kind="secondary" onPress={() => setShown((n) => n + NEW_EPISODES_PAGE)} />
-          </View>
-        ) : null}
-      </>
-    );
-  }
+  const fresh = useNewEpisodeList();
+  const started = useContinueEpisodes();
+  const isNew = id === "new";
+  const episodes = isNew ? fresh.items : (started.data ?? []);
+  const loading = isNew ? fresh.loading : started.isPending;
+  const more = isNew && fresh.more;
+  const refresh = usePullRefresh(isNew ? fresh.refetch : started.refetch);
 
   return (
-    <NestedScreen title={PODCAST_LIST_TITLES[id]} refreshControl={refresh}>
-      {body}
-    </NestedScreen>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <FlatList
+        data={episodes}
+        keyExtractor={(e) => e.id}
+        contentContainerStyle={{ paddingTop: top, paddingHorizontal: PAD, paddingBottom: bottom }}
+        // Fewer offscreen rows kept than the default 10 screens each way.
+        windowSize={7}
+        maxToRenderPerBatch={8}
+        refreshControl={refresh}
+        onEndReached={more ? fresh.loadMore : undefined}
+        onEndReachedThreshold={1.5}
+        ListHeaderComponent={<BackRow title={PODCAST_LIST_TITLES[id]} />}
+        renderItem={({ item }) => <EpisodeRow episode={item} showThumb />}
+        ListEmptyComponent={
+          loading ? (
+            <Skeleton>
+              <EpisodeRowBones />
+            </Skeleton>
+          ) : (
+            <Empty>Nothing here right now.</Empty>
+          )
+        }
+        // The rows still to come, as placeholders the shape of a row.
+        ListFooterComponent={
+          more && episodes.length ? (
+            <Skeleton>
+              <EpisodeRowBones count={3} />
+            </Skeleton>
+          ) : undefined
+        }
+      />
+      <BottomMiniPlayer />
+    </View>
   );
 }

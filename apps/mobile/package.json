@@ -58,6 +58,7 @@
       "android": {
         "buildFromSource": [
           "expo-audio",
+          "expo-image",
           "expo-video"
         ]
       }

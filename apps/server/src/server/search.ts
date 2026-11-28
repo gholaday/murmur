@@ -5,11 +5,13 @@ import {
   byNameTier,
   ftsQuery,
   nameTier,
+  type Page,
   SEARCH_LIMIT,
   searchKey,
   type SearchKind,
   type SearchName,
   type SearchResultsDto,
+  type TrackDto,
 } from "@murmur/shared";
 import { booksByIds } from "./books";
 import type { AppContext } from "./context";
@@ -62,6 +64,29 @@ function findIds(ctx: AppContext, userId: number, kind: IndexKind, q: string, li
           .all({ ...params, start: `${likeEscape(q)}%`, word: `% ${likeEscape(q)}%` })
   ) as Array<{ ref: string; name: string }>;
   return byNameTier(rows, (r) => r.name, q).map((r) => r.ref);
+}
+
+/**
+ * Songs that match, a page at a time, for carrying on past the first results. The same matching
+ * as `findIds`, best first; the cursor is how many have been sent. The first page puts names that
+ * match best on top, as the search page does.
+ */
+export function searchSongs(ctx: AppContext, userId: number, q: string, cursor: string, limit: number): Page<TrackDto> {
+  if (!searchKey(q) || getPrefs(ctx, userId).tabs.music === false) return { items: [], next: null, total: 0 };
+  const offset = Math.max(0, Math.floor(Number(cursor)) || 0);
+  const visible = `AND NOT ${HIDDEN_SQL.track("r.ref")}`;
+  const fts = ftsQuery(q);
+  const from = fts
+    ? `FROM search_index JOIN search_rows r ON r.id = search_index.rowid WHERE search_index MATCH @fts AND r.kind = 'track' ${visible}`
+    : `FROM search_rows r WHERE r.kind = 'track' AND (r.name LIKE @start ESCAPE '\\' OR r.name LIKE @word ESCAPE '\\') ${visible}`;
+  const params = fts ? { user: userId, fts } : { user: userId, start: `${likeEscape(q)}%`, word: `% ${likeEscape(q)}%` };
+  const total = (ctx.sqlite.prepare(`SELECT COUNT(*) AS n ${from}`).get(params) as { n: number }).n;
+  const rows = ctx.sqlite
+    .prepare(`SELECT r.ref, r.name ${from} ORDER BY ${fts ? "bm25(search_index, 10, 4)" : "r.name COLLATE NOCASE"}, r.ref LIMIT @limit OFFSET @offset`)
+    .all({ ...params, limit, offset }) as Array<{ ref: string; name: string }>;
+  const ids = (offset === 0 ? byNameTier(rows, (r) => r.name, q) : rows).map((r) => r.ref);
+  const end = offset + rows.length;
+  return { items: tracksByIds(ctx, userId, ids), next: rows.length === limit && end < total ? String(end) : null, total };
 }
 
 /** Keeps `items` in the order of `ids`, dropping ids with no item (gone, or not yours to see). */

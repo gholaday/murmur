@@ -3,8 +3,23 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { apiPaths, hasKind, parseRecent, plural, storageKeys, withRecent, type SearchKind, type SearchName, type SearchResultsDto, type UserPrefs } from "@murmur/shared/client";
+import {
+  apiPaths,
+  hasKind,
+  parseRecent,
+  plural,
+  ROW_PAGE,
+  storageKeys,
+  withRecent,
+  type SearchKind,
+  type SearchName,
+  type SearchResultsDto,
+  type TrackDto,
+  type UserPrefs,
+} from "@murmur/shared/client";
 import { api } from "../api";
+import { More, usePaged } from "../paged";
+import { RowsSkeleton } from "../skeletons";
 import { BookActions } from "../book/book-actions";
 import { HIDDEN_CHANGED } from "../hidden";
 import { CloseIcon, SearchIcon } from "../icons";
@@ -16,6 +31,8 @@ import { usePlayerControls } from "../player/engine";
 import { PodcastCard } from "../podcasts/podcasts-view";
 import { Chip, Chips, EmptyState, ScrollRow, SectionTitle, StickyHead } from "../ui";
 import { PosterCard, StillCard } from "../watch/cards";
+
+const trackId = (t: TrackDto) => t.id;
 
 const KINDS: Array<{ id: SearchKind; label: string }> = [
   { id: "all", label: "All" },
@@ -249,10 +266,13 @@ function Cards({ all, children }: { all: boolean; children: React.ReactNode }) {
 /** On All, a shelf per group with a heading that opens its kind's tab; on a kind's tab, the full grids and lists. */
 function Results({ results: r, kind, onKind }: { results: SearchResultsDto; kind: SearchKind; onKind: (k: SearchKind) => void }) {
   const player = usePlayerControls();
-  if (isEmpty(r)) return <EmptyState>{`Nothing matches "${r.q}".`}</EmptyState>;
   const all = kind === "all";
-  // A song plays every song found, in this order, even past the four All shows.
-  const songs = all ? r.songs.slice(0, 4) : r.songs;
+  // On Music, Songs carries on past the first results a page at a time; until its own first page is in, those show.
+  const moreSongs = usePaged<TrackDto>(kind === "music" && r.songs.length ? apiPaths.searchSongs(r.q) : null, trackId, ROW_PAGE);
+  if (isEmpty(r)) return <EmptyState>{`Nothing matches "${r.q}".`}</EmptyState>;
+  const found = kind === "music" && moreSongs.total !== null ? moreSongs.items : r.songs;
+  // A song plays the songs found, in this order, even past the four All shows.
+  const songs = all ? found.slice(0, 4) : found;
   const open = (k: SearchKind) => (all ? () => onKind(k) : undefined);
   return (
     <>
@@ -303,8 +323,13 @@ function Results({ results: r, kind, onKind }: { results: SearchResultsDto; kind
       <Group title="Songs" show={r.songs.length > 0} onOpen={open("music")}>
         <div className="list">
           {songs.map((t, i) => (
-            <SongRow key={t.id} track={t} onPlay={() => player.playMusic({ kind: "songs", refId: null, title: `"${r.q}"`, tracks: r.songs }, i)} />
+            <SongRow key={t.id} track={t} onPlay={() => player.playMusic({ kind: "songs", refId: null, title: `"${r.q}"`, tracks: found }, i)} />
           ))}
+          {kind === "music" && moreSongs.total !== null ? (
+            <More more={moreSongs.more} failed={moreSongs.failed} loadMore={moreSongs.loadMore} loaded={songs.length}>
+              <RowsSkeleton />
+            </More>
+          ) : null}
         </div>
       </Group>
       <Group title="Movies and shows" show={r.watch.length > 0} onOpen={open("watch")}>

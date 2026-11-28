@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { REFRESHED } from "./paged";
 import { librarySections, type LibrarySection, storageKeys, type UserPrefs } from "@murmur/shared/client";
 import { startCast } from "./cast/cast";
 import { useDragToScroll } from "./drag-scroll";
@@ -47,11 +48,18 @@ function readSection(): LibrarySection | null {
 }
 
 /** A bottom bar of Search, Library, Podcasts and You on phones, a sidebar on wide screens, and the player on top of both. */
-export function Shell({ tabs, children }: { tabs: UserPrefs["tabs"]; children: React.ReactNode }) {
+export function Shell({ tabs, stamp, children }: { tabs: UserPrefs["tabs"]; /** New each time the server draws the page. */ stamp: number; children: React.ReactNode }) {
   const pathname = usePathname();
   const item = usePlayerSelect((p) => p.item);
   useDragToScroll();
   useLiveChanges();
+  // The server drew the page again (a change, or `router.refresh()`): lists that load by page fetch again too.
+  const drawn = useRef(stamp);
+  useEffect(() => {
+    if (drawn.current === stamp) return;
+    drawn.current = stamp;
+    window.dispatchEvent(new Event(REFRESHED));
+  }, [stamp]);
   // Looks for Chromecasts; Chromium browsers only, and nothing shows until one is found.
   useEffect(() => startCast(), []);
   // Each page's data is newer than the likes the last page noted.

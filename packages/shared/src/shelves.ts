@@ -1,6 +1,6 @@
 import type { BookSummary } from "./index";
 import { duration } from "./format";
-import { addTo, nextInSeriesSub } from "./library";
+import { addTo, type BookSort, bySeriesOrder, groupBy, nextInSeriesSub, sortBooks } from "./library";
 import { ladderKeys, rankSimilar, splitPeople, type SimilarItem } from "./similar";
 
 // The rows at the top of the Books tab, shared by the web and the app. Each heading opens
@@ -209,4 +209,79 @@ export function bookSections(saved: readonly BookSection[] | null | undefined): 
     out.splice(after + 1, 0, { id, hidden: false });
   });
   return out;
+}
+
+// ---------- The Books tab from the server ----------
+// The web's Books tab doesn't hold every book: the server works the shelves out with the rules
+// above and sends just their cards, and each full list comes a page at a time.
+
+/** What Books' Home needs: each section's first cards, how many it has in all, and More like's title. */
+export interface BookHome {
+  /** Every book you can see, for the empty state and All books' count. */
+  total: number;
+  shelves: Record<ShelfId, BookSummary[]>;
+  /** All books' first cards, newest added first; another sort asks for its own. */
+  all: BookSummary[];
+  counts: Record<BookSectionId, number>;
+  likeTitle: string;
+  /** Any book is in a series, so the Series tab has something to show. */
+  hasSeries: boolean;
+}
+
+/** A shelf's books; one whose rule fails comes back empty and hides, so the rest of the tab still shows. */
+function safeShelf(id: ShelfId, books: BookSummary[], day: string): BookSummary[] {
+  try {
+    return shelfBooks(id, books, day);
+  } catch {
+    return [];
+  }
+}
+
+export function bookHome(books: BookSummary[], day: string): BookHome {
+  const shelves = {} as Record<ShelfId, BookSummary[]>;
+  const counts = { all: books.length } as Record<BookSectionId, number>;
+  for (const id of SHELF_IDS) {
+    const list = safeShelf(id, books, day);
+    counts[id] = list.length;
+    shelves[id] = list.slice(0, SHELF_SIZE);
+  }
+  let likeTitle = SHELF_TITLES.like;
+  try {
+    likeTitle = shelfTitle("like", books);
+  } catch {
+    // The plain title stands.
+  }
+  return { total: books.length, shelves, all: sortBooks(books, "added").slice(0, SHELF_SIZE), counts, likeTitle, hasSeries: books.some((b) => b.series) };
+}
+
+/** Which books a paged list holds, and in what order. One of these at a time. */
+export interface BookListQuery {
+  /** All books in this order; the other lists have their own. */
+  sort?: BookSort;
+  /** A shelf's full list; `day` (YYYY-MM-DD) seeds Not started's shuffle. */
+  shelf?: ShelfId;
+  day?: string;
+  finished?: boolean;
+  author?: string;
+  series?: string;
+}
+
+export function bookList(books: BookSummary[], q: BookListQuery): BookSummary[] {
+  if (q.shelf) return safeShelf(q.shelf, books, q.day ?? "");
+  if (q.finished) return books.filter((b) => b.progress?.finished).sort((a, b) => b.progress!.updatedAt - a.progress!.updatedAt);
+  if (q.series !== undefined) return books.filter((b) => b.series === q.series).sort(bySeriesOrder);
+  if (q.author !== undefined) return books.filter((b) => b.author === q.author);
+  return sortBooks(books, q.sort ?? "added");
+}
+
+/** An author or a series with its books in the order they show: a row of the Authors or Series tab. */
+export interface BookGroup {
+  name: string;
+  books: BookSummary[];
+}
+
+export function bookGroups(books: BookSummary[], by: "author" | "series"): BookGroup[] {
+  return by === "author"
+    ? groupBy(books, (b) => b.author).map(([name, items]) => ({ name, books: sortBooks(items, "author") }))
+    : groupBy(books, (b) => b.series).map(([name, items]) => ({ name, books: [...items].sort(bySeriesOrder) }));
 }

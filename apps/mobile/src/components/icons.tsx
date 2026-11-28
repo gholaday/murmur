@@ -45,11 +45,10 @@ export const HeartIcon = ({ filled, ...p }: IconProps & { filled?: boolean }) =>
     />
   </Icon>
 );
-/** An episode the ad add-on has been over: ads checked and, where it had none, chapters made. */
+/** One four-point star: ads checked and, where it had none, chapters made. It fills the box, so it still reads at 14px. */
 export const EnhancedIcon = (p: IconProps) => (
   <Icon {...p}>
-    <Path d="M10 5c.7 4 2.6 5.9 6.5 6.5-3.9.6-5.8 2.5-6.5 6.5-.7-4-2.6-5.9-6.5-6.5C7.4 10.9 9.3 9 10 5z" fill={p.color} stroke="none" />
-    <Path d="M18 2.5c.3 1.9 1 2.6 2.8 2.9-1.8.3-2.5 1-2.8 2.9-.3-1.9-1-2.6-2.8-2.9 1.8-.3 2.5-1 2.8-2.9z" fill={p.color} stroke="none" />
+    <Path d="M12 2c.9 5.6 4.4 9.1 10 10-5.6.9-9.1 4.4-10 10-.9-5.6-4.4-9.1-10-10 5.6-.9 9.1-4.4 10-10z" fill={p.color} stroke="none" />
   </Icon>
 );
 export const PodcastIcon = (p: IconProps) => (

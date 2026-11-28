@@ -219,11 +219,13 @@ export const VolumeIcon = ({ level, ...p }: IconProps & { level: number }) => (
     {level > 0.5 ? <path d="M18 6.5a8 8 0 0 1 0 11" /> : null}
   </Icon>
 );
-/** Sparkles: the episode was enhanced from its transcript (ads found, and chapters where it had none). */
+/**
+ * One four-point star: the episode was enhanced from its transcript (ads found, and chapters where
+ * it had none). It fills the box, so it still reads at the 14px it shows at in episode rows.
+ */
 export const EnhancedIcon = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M10 5c.7 4 2.6 5.9 6.5 6.5-3.9.6-5.8 2.5-6.5 6.5-.7-4-2.6-5.9-6.5-6.5C7.4 10.9 9.3 9 10 5z" fill="currentColor" stroke="none" />
-    <path d="M18 2.5c.3 1.9 1 2.6 2.8 2.9-1.8.3-2.5 1-2.8 2.9-.3-1.9-1-2.6-2.8-2.9 1.8-.3 2.5-1 2.8-2.9z" fill="currentColor" stroke="none" />
+    <path d="M12 2c.9 5.6 4.4 9.1 10 10-5.6.9-9.1 4.4-10 10-.9-5.6-4.4-9.1-10-10 5.6-.9 9.1-4.4 10-10z" fill="currentColor" stroke="none" />
   </Icon>
 );
 export const SkipBackIcon = (p: IconProps) => (

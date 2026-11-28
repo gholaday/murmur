@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
-import { EPISODE_PAGE, SHOW_TABS } from "@murmur/shared";
+import { ROW_PAGE, SHOW_TABS } from "@murmur/shared";
 import { listBookmarks } from "@/server/bookmarks";
 import { getContext } from "@/server/context";
-import { getPodcast, listEpisodes, shortNotes } from "@/server/podcasts/queries";
+import { getPodcast, pageEpisodes, shortNotes } from "@/server/podcasts/queries";
 import { requirePageUser } from "@/server/session";
 import { ShowView } from "@/web/podcasts/show-view";
 
@@ -24,6 +24,7 @@ export default async function ShowPage({
   if (!podcast) notFound();
   const bookmarks = listBookmarks(ctx, user.id).filter((b) => b.podcastId === id);
   // Only the first page goes with the page; long shows have over a thousand episodes, and
-  // the rest load from the API when you ask for more or change the order.
-  return <ShowView podcast={podcast} bookmarks={bookmarks} initialTab={tab} pageSize={EPISODE_PAGE} firstPage={shortNotes(listEpisodes(sqlite, id, user.id, EPISODE_PAGE))} />;
+  // the rest load from the API as you scroll or change the order.
+  const first = pageEpisodes(sqlite, id, user.id, { oldest: false, unplayed: false, q: null }, "", ROW_PAGE);
+  return <ShowView podcast={podcast} bookmarks={bookmarks} initialTab={tab} firstPage={{ ...first, items: shortNotes(first.items) }} />;
 }

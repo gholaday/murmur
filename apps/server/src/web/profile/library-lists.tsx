@@ -1,6 +1,8 @@
 "use client";
 
-import { type AlbumSummary, type BookSummary, bookIssues, LIBRARY_LIST_TEXT, type LibraryList } from "@murmur/shared/client";
+import { type AlbumSummary, type BookSummary, bookIssues, GRID_PAGE, LIBRARY_LIST_TEXT, type LibraryList } from "@murmur/shared/client";
+import { More, useShown } from "../paged";
+import { CardsSkeleton } from "../skeletons";
 import { BulkMatch } from "../library/bulk-match";
 import { BookCard } from "../library/book-card";
 import { BookActions } from "../book/book-actions";
@@ -20,14 +22,19 @@ type Head = (action: React.ReactNode) => React.ReactNode;
 
 function BookList({ list, books, head }: { list: "attention" | "unmatched"; books: BookSummary[]; head: Head }) {
   const shown = list === "unmatched" ? books.filter((b) => !b.matched) : books.filter((b) => bookIssues(b).length > 0);
+  // Match all works on the whole list, so it's all here; a long one draws a page at a time.
+  const cards = useShown(shown, GRID_PAGE);
   const grid = (
     <section className="section">
       {shown.length ? (
         <div className="grid">
-          {shown.map((b) => (
+          {cards.shown.map((b) => (
             // Unmatched books already carry a "Not matched" mark on the cover, so they show their author.
             <BookCard key={b.id} book={b} sub={list === "unmatched" ? undefined : bookIssues(b).join(", ")} />
           ))}
+          <More grid more={cards.more} loadMore={cards.loadMore} loaded={cards.shown.length}>
+            <CardsSkeleton />
+          </More>
         </div>
       ) : (
         <EmptyState>{LIBRARY_LIST_TEXT[list].empty}</EmptyState>
@@ -52,14 +59,18 @@ function BookList({ list, books, head }: { list: "attention" | "unmatched"; book
 
 function AlbumList({ albums, head }: { albums: AlbumSummary[]; head: Head }) {
   const shown = albums.filter((a) => !a.matched);
+  const cards = useShown(shown, GRID_PAGE);
   return (
     <AlbumMatchAll albums={shown} head={head}>
       <section className="section">
         {shown.length ? (
           <div className="grid">
-            {shown.map((a) => (
+            {cards.shown.map((a) => (
               <AlbumCard key={a.id} album={a} />
             ))}
+            <More grid more={cards.more} loadMore={cards.loadMore} loaded={cards.shown.length}>
+              <CardsSkeleton />
+            </More>
           </div>
         ) : (
           <EmptyState>{LIBRARY_LIST_TEXT.albums.empty}</EmptyState>

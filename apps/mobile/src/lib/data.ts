@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   type AlbumDetail,
   type AlbumSummary,
@@ -27,8 +27,14 @@ import {
   type UserPrefsPatch,
   type VideoQuality,
   type BulkEditForm,
-  EPISODE_PAGE,
+  asPage,
   errorText,
+  matchesEpisode,
+  mergePages,
+  type Page,
+  pagedPath,
+  ROW_PAGE,
+  unplayedEpisodes,
   type OpmlImportResult,
   plural,
 } from "@murmur/shared/client";
@@ -319,6 +325,48 @@ function savedPlaylist(p: PlaylistDetail): PlaylistDetail {
   return p;
 }
 
+/** A server from before a call existed answers 404 or 405 for it. */
+const notThere = (err: unknown) => err instanceof HttpError && (err.status === 404 || err.status === 405);
+
+/**
+ * One change to a playlist's songs, sent as just that change so a long playlist doesn't send every
+ * song. `order` is the songs after the change: a server from before these calls takes that instead.
+ */
+async function changePlaylist(id: string, send: () => Promise<unknown>, order: TrackDto[]) {
+  try {
+    await send();
+  } catch (err) {
+    if (!notThere(err)) throw err;
+    await api(apiPaths.playlist(id), { method: "PATCH", body: { trackIds: order.map((t) => t.id) } });
+  }
+  void queryClient.invalidateQueries({ queryKey: keys.playlists });
+}
+
+/** Moves a song to just after another, or to the top when `afterId` is null. */
+export const movePlaylistTrack = (id: string, trackId: string, afterId: string | null, order: TrackDto[]) =>
+  changePlaylist(id, () => api(apiPaths.playlistMove(id), { method: "POST", body: { trackId, afterId } }), order);
+
+/** Adds a song to the end. An older server answers with the whole playlist, which isn't needed here. */
+export async function appendPlaylistTrack(id: string, trackId: string) {
+  await api(apiPaths.playlistAppend(id), { method: "POST", body: { trackIds: [trackId] } });
+  void queryClient.invalidateQueries({ queryKey: keys.playlists });
+}
+
+/** Takes a song out. */
+export const removePlaylistTrack = (id: string, trackId: string, order: TrackDto[]) =>
+  changePlaylist(id, () => api(apiPaths.playlistTracks(id), { method: "DELETE", body: { trackIds: [trackId] } }), order);
+
+/** Puts a song back after the one it followed (Undo of a remove). */
+export const restorePlaylistTrack = (id: string, trackId: string, afterId: string | null, order: TrackDto[]) =>
+  changePlaylist(
+    id,
+    async () => {
+      await api(apiPaths.playlistAppend(id), { method: "POST", body: { trackIds: [trackId] } });
+      await api(apiPaths.playlistMove(id), { method: "POST", body: { trackId, afterId } });
+    },
+    order,
+  );
+
 export const createPlaylist = async (name: string, trackIds: string[] = []) =>
   savedPlaylist(await api<PlaylistDetail>(apiPaths.playlists, { method: "POST", body: { name, trackIds } }));
 
@@ -326,14 +374,11 @@ export const createPlaylist = async (name: string, trackIds: string[] = []) =>
 export const updatePlaylist = async (id: string, change: { name?: string; trackIds?: string[] }) =>
   savedPlaylist(await api<PlaylistDetail>(apiPaths.playlist(id), { method: "PATCH", body: change }));
 
-/** Songs on the server matching a search the server runs, to pick from. */
+const trackId = (t: TrackDto) => t.id;
+
+/** Songs on the server matching a search the server runs, to pick from, a page at a time. */
 export const useTrackSearch = (q: string, enabled = true) =>
-  useQuery({
-    queryKey: keys.tracks(q),
-    queryFn: () => api<TrackDto[]>(apiPaths.tracks(q)),
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  usePagedList<TrackDto>({ queryKey: keys.trackList(q), path: apiPaths.tracks(q), limit: ROW_PAGE, idOf: trackId, enabled, keepLast: true });
 
 /** Songs you've played, most recent first. */
 export const useRecentTracks = (enabled = true) => useQuery({ queryKey: keys.trackPlays, queryFn: () => api<TrackDto[]>(apiPaths.trackPlays), enabled });
@@ -354,22 +399,112 @@ export const usePodcasts = () =>
 export const usePodcast = (id: string) =>
   useQuery({ queryKey: keys.podcast(id), queryFn: () => api<PodcastDetail>(apiPaths.podcast(id)) });
 
-/** Every episode of a show. Long shows have over a thousand, so it waits until it's needed. */
-export const useEpisodes = (podcastId: string, enabled = true) =>
-  useQuery({ queryKey: keys.episodes(podcastId), queryFn: () => api<EpisodeDto[]>(apiPaths.podcastEpisodes(podcastId)), enabled });
+/** A list that loads a page at a time: see `usePagedList`. */
+export interface PagedList<T> {
+  items: T[];
+  /** How many the whole list has; null until the first page is in. */
+  total: number | null;
+  /** Nothing has come in yet and it's still being asked for. */
+  loading: boolean;
+  /** More to load: the list's footer shows its placeholders. */
+  more: boolean;
+  /** The first page couldn't be loaded and nothing is saved to show. */
+  failed: boolean;
+  /** For a FlatList's `onEndReached`. */
+  loadMore: () => void;
+  refetch: () => Promise<unknown>;
+}
 
-/** A show's newest episodes, the first page of its list. Its key sits under the full list's, so invalidating one covers both. */
-export const useFirstEpisodes = (podcastId: string, enabled = true) =>
-  useQuery({
-    queryKey: keys.episodesFirst(podcastId),
-    queryFn: () => api<EpisodeDto[]>(apiPaths.podcastEpisodes(podcastId, EPISODE_PAGE)),
-    enabled,
+/**
+ * A list the server sends a page at a time, the next one asked for as the end comes near.
+ * `whole` answers for a server from before paging, which sends a plain list (and may have cut it
+ * to `limit`): it returns the list as this one would have, and that's one last page.
+ */
+export function usePagedList<T>(opts: {
+  queryKey: readonly unknown[];
+  path: string;
+  limit: number;
+  idOf: (item: T) => string;
+  enabled?: boolean;
+  /** Keeps the last list on screen while another loads in its place, as a search does between words. */
+  keepLast?: boolean;
+  whole?: (sent: T[]) => T[] | Promise<T[]>;
+}): PagedList<T> {
+  const { path, limit, idOf, whole } = opts;
+  const query = useInfiniteQuery({
+    queryKey: opts.queryKey,
+    queryFn: async ({ pageParam }) => {
+      const body = await api<Page<T> | T[]>(pagedPath(path, pageParam, limit));
+      return asPage(Array.isArray(body) && whole ? await whole(body) : body);
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next,
+    enabled: opts.enabled,
+    placeholderData: opts.keepLast ? keepPreviousData : undefined,
+  });
+  const pages = query.data?.pages;
+  const items = useMemo(() => mergePages(pages ?? [], idOf), [pages, idOf]);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const loadMore = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  return {
+    items,
+    total: pages?.length ? pages[pages.length - 1]!.total : null,
+    loading: !pages && query.isFetching,
+    more: !!pages && hasNextPage,
+    failed: !pages && !query.isFetching && (query.isError || query.isPaused),
+    loadMore,
+    refetch: query.refetch,
+  };
+}
+
+const episodeId = (e: { id: string }) => e.id;
+
+/** How a show's episode list is ordered and narrowed. `q` is trimmed and lowercased. */
+export interface EpisodeListOptions {
+  oldest: boolean;
+  unplayed: boolean;
+  q: string;
+}
+
+/** What the server would send for the list, worked out here from episodes newest first. */
+export function localEpisodeList<E extends EpisodeDto>(newestFirst: E[], list: EpisodeListOptions): E[] {
+  const ordered = list.oldest ? [...newestFirst].reverse() : newestFirst;
+  const kept = list.unplayed ? unplayedEpisodes(ordered) : ordered;
+  return list.q ? kept.filter((e) => matchesEpisode(e, list.q)) : kept;
+}
+
+/**
+ * A show's episodes a page at a time. The server orders, narrows and searches them, so Unplayed,
+ * Oldest first and search don't need every episode. Long shows have over a thousand.
+ */
+export const useEpisodeList = (podcastId: string, list: EpisodeListOptions) =>
+  usePagedList<EpisodeDto>({
+    queryKey: keys.episodeList(podcastId, list),
+    path: apiPaths.podcastEpisodeList(podcastId, list),
+    limit: ROW_PAGE,
+    idOf: episodeId,
+    // A server from before paging has only the whole list, newest first.
+    whole: async () => localEpisodeList(await api<EpisodeDto[]>(apiPaths.podcastEpisodes(podcastId)), list),
   });
 
 // Lists ask for short notes (`short=1`); a row fetches the full notes when it's expanded.
 
+/** The newest new episodes, for Home's section. */
 export const useNewEpisodes = () =>
   useQuery({ queryKey: keys.newEpisodes, queryFn: () => api<EpisodeWithShow[]>(apiPaths.newEpisodes(50)) });
+
+/** Every new episode, a page at a time, for the section's full list. */
+export const useNewEpisodeList = () =>
+  usePagedList<EpisodeWithShow>({
+    queryKey: keys.newEpisodeList,
+    path: apiPaths.newEpisodeList,
+    limit: ROW_PAGE,
+    idOf: episodeId,
+    // A server from before paging sends the newest 50 at most.
+    whole: () => api<EpisodeWithShow[]>(apiPaths.newEpisodes(50)),
+  });
 
 /** Started, unfinished episodes, most recently listened first. */
 export const useContinueEpisodes = () =>

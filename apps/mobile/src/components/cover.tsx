@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppState, View, type StyleProp, type ViewStyle } from "react-native";
-import { Image } from "expo-image";
+import { Image, type ImageProps } from "expo-image";
 import { onlineManager } from "@tanstack/react-query";
 import { useReducedMotion } from "react-native-reanimated";
 import { FALLBACK_TINT } from "@murmur/shared/client";
@@ -78,6 +78,12 @@ export function Cover({
       />
     </View>
   );
+}
+
+/** A server picture with no fallback tile (a cast backdrop), tried again like a cover when it fails. */
+export function ServerImage({ path, ...props }: Omit<ImageProps, "source" | "onError"> & { path: string }) {
+  const attempt = useRetryOnFail(path);
+  return <Image key={attempt.count} onError={attempt.failed} source={imageSource(path)} {...props} />;
 }
 
 const RETRY_MS = 5_000;

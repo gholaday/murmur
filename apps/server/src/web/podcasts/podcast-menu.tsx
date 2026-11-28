@@ -18,13 +18,10 @@ export function PodcastMenuItems({
   podcast,
   choose,
   unsubscribe,
-  onChecked,
 }: {
   podcast: PodcastSummary & Partial<Pick<PodcastDetail, "link" | "feedUrl">>;
   choose: Choose;
   unsubscribe: () => void;
-  /** After a check, so the page can reload the episodes it holds. */
-  onChecked?: () => void;
 }) {
   const router = useRouter();
   return (
@@ -42,7 +39,6 @@ export function PodcastMenuItems({
           }
           toast("Checked for new episodes", { id, duration: 4000 });
           router.refresh();
-          onChecked?.();
         })}
       >
         Check for new episodes

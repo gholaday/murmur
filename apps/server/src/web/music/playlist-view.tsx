@@ -10,11 +10,16 @@ import {
   duration,
   errorText,
   FALLBACK_TINT,
+  type Page,
   type PlaylistDetail,
   type PlaylistSummary,
   playlistCoverTiles,
   plural,
+  ROW_PAGE,
+  type TrackDto,
 } from "@murmur/shared/client";
+import { More, usePaged } from "../paged";
+import { RowsSkeleton } from "../skeletons";
 import { api } from "../api";
 import { CardMenu, MenuItem, MenuSheet } from "../card-menu";
 import { Cover } from "../cover";
@@ -26,6 +31,8 @@ import { ConfirmSheet, Sheet, SheetItem } from "../sheet";
 import { reorder, useSortable } from "../sortable";
 import { EmptyState, HeroBar } from "../ui";
 import { SongRow } from "./song-row";
+
+const trackId = (t: TrackDto) => t.id;
 
 /** The playlist's album covers sharing one square (playlistCoverTiles), or a tile with the name when it has none. */
 function PlaylistCover({ playlist, large }: { playlist: PlaylistSummary; large?: boolean }) {
@@ -89,7 +96,16 @@ type Choose = (fn: () => unknown) => () => void;
  */
 function usePlaylistMenu(
   playlist: PlaylistSummary,
-  { tracks, onRenamed, onDeleted }: { tracks?: PlaylistDetail["tracks"]; onRenamed: (p: PlaylistDetail) => void; onDeleted: () => void },
+  {
+    loadTracks,
+    onRenamed,
+    onDeleted,
+  }: {
+    /** Every song, for Add to queue. A card has only the summary and fetches them itself. */
+    loadTracks?: () => Promise<TrackDto[]>;
+    onRenamed: (p: PlaylistSummary) => void;
+    onDeleted: () => void;
+  },
 ) {
   const player = usePlayerControls();
   const [open, setOpen] = useState<"rename" | "delete" | null>(null);
@@ -128,7 +144,7 @@ function usePlaylistMenu(
         <MenuItem
           onClick={choose(async () => {
             // A card has only the summary, so it loads the songs first.
-            const list = tracks ?? (await api<PlaylistDetail>(apiPaths.playlist(playlist.id))).tracks;
+            const list = loadTracks ? await loadTracks() : (await api<PlaylistDetail>(apiPaths.playlist(playlist.id))).tracks;
             await player.addToUpNext(
               list.map((t) => ({ itemType: "track", itemId: t.id })),
               "last",
@@ -241,38 +257,37 @@ function NameForm({
   );
 }
 
-/** One playlist: play or shuffle it, drag songs to reorder, remove them, rename or delete it. */
-export function PlaylistView({ playlist: initial }: { playlist: PlaylistDetail }) {
+/**
+ * One playlist: play or shuffle it, drag songs to reorder, remove them, rename or delete it.
+ * Its songs load a page at a time, and each change tells the server just what moved, was taken
+ * out or put back, so a playlist of any length stays quick.
+ */
+export function PlaylistView({ playlist: initial, first }: { playlist: PlaylistSummary; /** Its first songs, sent with the page. */ first: Page<TrackDto> }) {
   const router = useRouter();
   const player = usePlayerControls();
-  const [playlist, setPlaylist] = useState(initial);
+  const [playlist, setPlaylist] = useState<PlaylistSummary>(initial);
   const [menu, setMenu] = useState(false);
-  const { tracks } = playlist;
-  const source: MusicSource = { kind: "playlist", refId: playlist.id, title: playlist.name, tracks };
+  const path = apiPaths.playlistTracks(playlist.id);
+  const list = usePaged<TrackDto>(path, trackId, ROW_PAGE, { [path]: first });
+  // A change shows at once in this copy of what's loaded; the server's list replaces it when it comes back.
+  const [local, setLocal] = useState<{ of: TrackDto[]; tracks: TrackDto[] } | null>(null);
+  const tracks = local && local.of === list.items ? local.tracks : list.items;
+  // Playing and adding to the queue cover every song, not just the ones scrolled to, so the rest load first.
+  const source = async (): Promise<MusicSource> => ({ kind: "playlist", refId: playlist.id, title: playlist.name, tracks: await list.loadAll() });
   const from = usePlayerSelect((s) => s.isPlayingFrom("playlist", playlist.id));
   const nowId = usePlayerSelect((s) => (s.item?.type === "track" ? s.item.id : null));
   const nowHere = nowId !== null && tracks.some((t) => t.id === nowId);
   // Only while this playlist's song is loaded, so other music playing doesn't re-render the list.
   const playing = usePlayerSelect((s) => (from || nowHere) && s.playing);
+  const play = (index: number) => source().then((s) => player.playMusic(s, index));
   // Starting the playlist opens the full player; pausing and resuming leave it as it is.
   const onPlay = () => {
     if (from) return player.toggle();
-    player.playMusic(source, -1);
-    player.setExpanded(true);
-  };
-
-  const save = async (change: { trackIds: string[] }) => {
-    try {
-      setPlaylist(await api<PlaylistDetail>(apiPaths.playlist(playlist.id), { method: "PATCH", body: change }));
-      return true;
-    } catch (err) {
-      toast.error(errorText(err, "Couldn't save the playlist."));
-      return false;
-    }
+    void play(-1).then(() => player.setExpanded(true));
   };
 
   const actions = usePlaylistMenu(playlist, {
-    tracks,
+    loadTracks: list.loadAll,
     onRenamed: setPlaylist,
     onDeleted: () => {
       // Replaced, not pushed: Back mustn't return to the deleted playlist.
@@ -281,19 +296,46 @@ export function PlaylistView({ playlist: initial }: { playlist: PlaylistDetail }
     },
   });
 
-  const setOrder = (next: PlaylistDetail["tracks"]) => {
-    const before = playlist;
-    // Shown at once; the server's answer replaces it, and a failure puts it back.
-    setPlaylist({ ...playlist, tracks: next });
-    void save({ trackIds: next.map((t) => t.id) }).then((ok) => ok || setPlaylist(before));
+  /** Shows `next` at once, sends the change, then takes the server's list; a failure puts the list back. */
+  const change = (next: TrackDto[], send: () => Promise<PlaylistSummary>) => {
+    setLocal({ of: list.items, tracks: next });
+    send().then(
+      (summary) => {
+        setPlaylist(summary);
+        list.reload();
+      },
+      (err: unknown) => {
+        setLocal(null);
+        toast.error(errorText(err, "Couldn't save the playlist."));
+      },
+    );
   };
+  const post = (url: string, body: unknown, method = "POST") => api<PlaylistSummary>(url, { method, body });
 
-  const sortable = useSortable((from, to) => setOrder(reorder(tracks, from, to)));
+  const sortable = useSortable((fromIndex, to) => {
+    const next = reorder(tracks, fromIndex, to);
+    // Only the song that moved is sent, with the one it now follows.
+    change(next, () => post(apiPaths.playlistMove(playlist.id), { trackId: next[to]!.id, afterId: next[to - 1]?.id ?? null }));
+  });
 
-  const remove = (id: string) => {
-    const before = tracks;
-    setOrder(tracks.filter((t) => t.id !== id));
-    toast("Removed from the playlist", { action: { label: "Undo", onClick: () => setOrder(before) } });
+  const remove = (track: TrackDto) => {
+    const at = tracks.indexOf(track);
+    const before = tracks[at - 1]?.id ?? null;
+    change(
+      tracks.filter((t) => t !== track),
+      () => post(path, { trackIds: [track.id] }, "DELETE"),
+    );
+    toast("Removed from the playlist", {
+      action: {
+        label: "Undo",
+        // Back where it was: added to the end, then moved to follow the song it followed.
+        onClick: () =>
+          change(tracks, async () => {
+            await post(apiPaths.playlistAppend(playlist.id), { trackIds: [track.id] });
+            return post(apiPaths.playlistMove(playlist.id), { trackId: track.id, afterId: before });
+          }),
+      },
+    });
   };
 
   const firstCover = playlist.covers[0];
@@ -325,14 +367,14 @@ export function PlaylistView({ playlist: initial }: { playlist: PlaylistDetail }
         </div>
       </div>
 
-      {tracks.length ? (
+      {playlist.trackCount ? (
         <>
           <div className="actions">
             <button type="button" className="btn btn-primary btn-big" onClick={onPlay}>
               {from && playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
               <span>{from ? (playing ? "Pause" : "Resume") : "Play"}</span>
             </button>
-            <ShuffleButton source={source} />
+            <ShuffleButton source={{ kind: "playlist", refId: playlist.id }} load={source} />
             <Link href={`/music/playlist/${playlist.id}/add`} className="btn-round" aria-label="Add songs">
               <PlusIcon />
             </Link>
@@ -343,14 +385,14 @@ export function PlaylistView({ playlist: initial }: { playlist: PlaylistDetail }
                 <SongRow
                   key={t.id}
                   track={t}
-                  onPlay={() => player.playMusic(source, i)}
+                  onPlay={() => void play(i)}
                   sortable={{ list: sortable, index: i }}
                   menuExtra={(close) => (
                     <SheetItem
                       danger
                       onClick={() => {
                         close();
-                        remove(t.id);
+                        remove(t);
                       }}
                     >
                       Remove from this playlist
@@ -359,6 +401,9 @@ export function PlaylistView({ playlist: initial }: { playlist: PlaylistDetail }
                 />
               ))}
             </div>
+            <More more={list.more} failed={list.failed} loadMore={list.loadMore} loaded={tracks.length}>
+              <RowsSkeleton />
+            </More>
           </section>
         </>
       ) : (

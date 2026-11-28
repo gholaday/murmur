@@ -12,7 +12,7 @@ import { useCast } from "@/player/cast";
 import { type Playable, skipBy, toggle, trackStep, usePlayerSelect, usePositionSelect } from "@/player/engine";
 import { closeVideo, skipVideo, toggleVideo, useVideo, useVideoHost, useVideoPositionSelect, useVideoSelect, videoPlayer } from "@/player/video";
 import { fonts, mixColor, useTheme } from "@/theme";
-import { Cover, useRetryOnFail } from "./cover";
+import { Cover, ServerImage, useRetryOnFail } from "./cover";
 import { CastIcon, CloseIcon, NextChapterIcon, PauseIcon, PlayIcon, PrevChapterIcon, SkipBackIcon, SkipForwardIcon } from "./icons";
 import { Marquee } from "./marquee";
 import { BarFill, BufferingRing } from "./player-controls";
@@ -280,12 +280,7 @@ function VideoMiniPlayer() {
             {/* The picture is on the TV while casting; here, its still or backdrop. */}
             {castDevice ? (
               it.castArt ? (
-                <Image
-                  source={{ uri: absolute(it.castArt), headers: authHeaders(), cacheKey: it.castArt }}
-                  cachePolicy="disk"
-                  contentFit="cover"
-                  style={{ width: "100%", height: "100%" }}
-                />
+                <ServerImage path={it.castArt} cachePolicy="disk" contentFit="cover" style={{ width: "100%", height: "100%" }} />
               ) : null
             ) : host ? (
               <VideoView player={videoPlayer()} nativeControls={false} surfaceType="textureView" contentFit="cover" style={{ width: "100%", height: "100%" }} />

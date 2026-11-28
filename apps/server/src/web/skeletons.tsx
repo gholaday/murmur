@@ -39,6 +39,27 @@ function Shelf({ title }: { title: number }) {
   );
 }
 
+/** Cover cards, for the tail of a grid while its next page loads. Sits straight in the grid's rows. */
+export function CardsSkeleton({ count = 6, shape = "" }: { count?: number; shape?: "" | "poster" | "round" }) {
+  return Array.from({ length: count }, (_, i) => (
+    <div key={i} className="card">
+      <div className={`skel skel-cover ${shape}`} style={shape === "poster" ? { aspectRatio: "2 / 3" } : shape === "round" ? { borderRadius: "50%" } : undefined} />
+      <Line width="80%" />
+      <Line width="55%" height={10} />
+    </div>
+  ));
+}
+
+/** Titled rows of cards, for the tail of Authors, Series or Artists while the next page loads. */
+export function GroupsSkeleton({ count = 2 }: { count?: number }) {
+  return Array.from({ length: count }, (_, i) => <Shelf key={i} title={i % 2 ? 150 : 190} />);
+}
+
+/** List rows, for the tail of a list while its next page loads. */
+export function RowsSkeleton({ count = 3 }: { count?: number }) {
+  return <Rows count={count} />;
+}
+
 function Rows({ count }: { count: number }) {
   return (
     <div className="list">

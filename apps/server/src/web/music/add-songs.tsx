@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "../toast";
-import { albumCover, apiPaths, errorText, type LikedMusicDto, type PlaylistDetail, songSub, type TrackDto } from "@murmur/shared/client";
+import { albumCover, apiPaths, errorText, type LikedMusicDto, type PlaylistSummary, ROW_PAGE, songSub, type TrackDto } from "@murmur/shared/client";
 import { api } from "../api";
+import { More, useDebounced, usePaged, useShown } from "../paged";
+import { RowsSkeleton } from "../skeletons";
 import { Cover } from "../cover";
 import { AddCircleIcon } from "../icons";
 import { Chip, Chips, EmptyState, NestedHead, SearchBox } from "../ui";
@@ -14,60 +16,59 @@ const SOURCES: { id: Source; label: string }[] = [
   { id: "liked", label: "Liked" },
 ];
 
-const load = async (source: Source, q: string): Promise<TrackDto[]> => {
-  if (q) return api<TrackDto[]>(apiPaths.tracks(q));
-  if (source === "recent") return api<TrackDto[]>(apiPaths.trackPlays);
-  return (await api<LikedMusicDto>(apiPaths.musicLiked)).tracks;
-};
+const load = async (source: Source): Promise<TrackDto[]> =>
+  source === "recent" ? api<TrackDto[]>(apiPaths.trackPlays) : (await api<LikedMusicDto>(apiPaths.musicLiked)).tracks;
+
+const trackId = (t: TrackDto) => t.id;
+const NONE: TrackDto[] = [];
 
 /**
  * Find songs and add each to the playlist with one tap; tapping its check takes it back out.
  * Typing searches all the music; with nothing typed, Recently played or Liked.
  */
-export function AddSongsView({ playlist: initial }: { playlist: PlaylistDetail }) {
-  const [playlist, setPlaylist] = useState(initial);
-  // The latest songs for an Undo that runs after more were added or removed.
-  const latest = useRef(initial);
+export function AddSongsView({ playlist, trackIds }: { playlist: PlaylistSummary; /** The ids of the songs already in it. */ trackIds: string[] }) {
+  // Only ids are kept, so a playlist of any length knows which songs it has.
+  const [inList, setInList] = useState(() => new Set(trackIds));
   const [source, setSource] = useState<Source>("recent");
   const [query, setQuery] = useState("");
   const [songs, setSongs] = useState<TrackDto[] | null>(null);
-  const q = query.trim();
-  const inList = new Set(playlist.tracks.map((t) => t.id));
+  // Typing waits a moment before searching, then the matches load a page at a time.
+  const q = useDebounced(query.trim(), 250);
+  const found = usePaged<TrackDto>(q ? apiPaths.tracks(q) : null, trackId, ROW_PAGE);
 
   useEffect(() => {
     let live = true;
-    // Typing waits a moment before searching; switching lists loads at once.
-    const timer = setTimeout(
-      () => {
-        load(source, q).then(
-          (list) => live && setSongs(list),
-          (err: unknown) => {
-            if (!live) return;
-            toast.error(errorText(err));
-            setSongs([]);
-          },
-        );
+    load(source).then(
+      (list) => live && setSongs(list),
+      (err: unknown) => {
+        if (!live) return;
+        toast.error(errorText(err));
+        setSongs([]);
       },
-      q ? 250 : 0,
     );
     return () => {
       live = false;
-      clearTimeout(timer);
     };
-  }, [source, q]);
+  }, [source]);
 
-  const shown = songs ?? [];
+  // Recently played and Liked come whole, and draw a page at a time.
+  const listed = useShown(songs ?? NONE, ROW_PAGE, source);
+  const shown = q ? found.items : listed.shown;
+  const empty = q ? found.total === 0 : songs !== null && songs.length === 0;
+  const tail = q ? found : listed;
 
   const setIn = async (track: TrackDto, on: boolean, undoable = true) => {
     try {
-      const next = on
-        ? await api<PlaylistDetail>(apiPaths.playlistTracks(playlist.id), { method: "POST", body: { trackIds: [track.id] } })
-        : await api<PlaylistDetail>(apiPaths.playlist(playlist.id), {
-            method: "PATCH",
-            body: { trackIds: latest.current.tracks.filter((t) => t.id !== track.id).map((t) => t.id) },
-          });
-      latest.current = next;
-      setPlaylist(next);
+      // Just this song is sent, and just the playlist's summary comes back.
+      const body = { trackIds: [track.id] };
+      if (on) await api(apiPaths.playlistAppend(playlist.id), { method: "POST", body });
+      else await api(apiPaths.playlistTracks(playlist.id), { method: "DELETE", body });
+      setInList((ids) => {
+        const next = new Set(ids);
+        if (on) next.add(track.id);
+        else next.delete(track.id);
+        return next;
+      });
       if (undoable) {
         toast(on ? `Added to ${playlist.name}` : `Removed from ${playlist.name}`, {
           action: { label: "Undo", onClick: () => void setIn(track, !on, false) },
@@ -93,7 +94,7 @@ export function AddSongsView({ playlist: initial }: { playlist: PlaylistDetail }
       )}
 
       <section className="section">
-        {songs === null ? null : shown.length === 0 ? (
+        {!q && songs === null ? null : empty ? (
           <EmptyState>
             {q ? `No songs match "${q}".` : source === "recent" ? "Songs you play show up here." : "Songs you like show up here."}
           </EmptyState>
@@ -122,6 +123,9 @@ export function AddSongsView({ playlist: initial }: { playlist: PlaylistDetail }
                 </div>
               );
             })}
+            <More more={tail.more} failed={q ? found.failed : null} loadMore={tail.loadMore} loaded={shown.length}>
+              <RowsSkeleton />
+            </More>
           </div>
         )}
       </section>

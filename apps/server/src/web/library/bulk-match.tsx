@@ -13,6 +13,7 @@ import {
   type MatchField,
   plural,
   BOOK_PROVIDER_NAME,
+  ROW_PAGE,
 } from "@murmur/shared/client";
 import { api } from "../api";
 import { FIELDS, lastFields, scoreClass } from "../book/match-dialog";
@@ -20,6 +21,10 @@ import { Cover } from "../cover";
 import { DownIcon } from "../icons";
 import { Sheet } from "../sheet";
 import { Chip, Chips, EmptyState } from "../ui";
+import { More, useShown } from "../paged";
+import { RowsSkeleton } from "../skeletons";
+
+const NO_ROWS: BulkMatchDto["items"] = [];
 import { BookActionsContext } from "../book/book-actions";
 
 const PATH = apiPaths.libraryMatch;
@@ -52,6 +57,8 @@ export function BulkMatch({
   const [starting, setStarting] = useState(false);
   const [fields, setFields] = useState<Set<MatchField>>(new Set(DEFAULT_FIELDS));
   const [filter, setFilter] = useState<Filter>("review");
+  // The run's results come whole with each check; a long tab draws a page at a time.
+  const rows = useShown(job ? job.items.filter((i) => i.status === filter) : NO_ROWS, ROW_PAGE, filter);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const seen = useRef(new Set<string>());
@@ -227,7 +234,7 @@ export function BulkMatch({
           <EmptyState>{job.running ? "Nothing here yet." : `No books under ${FILTER_LABEL[filter].toLowerCase()}.`}</EmptyState>
         ) : (
           <div>
-            {shown.map((item) => (
+            {rows.shown.map((item) => (
               <BulkRow
                 key={item.bookId}
                 item={item}
@@ -250,6 +257,9 @@ export function BulkMatch({
                 onSearch={() => actions?.edit(item.bookId, "match")}
               />
             ))}
+            <More more={rows.more} loadMore={rows.loadMore} loaded={rows.shown.length}>
+              <RowsSkeleton />
+            </More>
           </div>
         )}
       </div>

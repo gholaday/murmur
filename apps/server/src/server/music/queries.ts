@@ -8,6 +8,7 @@ import type {
   LikedMusicDto,
   MusicLikeChange,
   MusicSummaryDto,
+  Page,
   TrackDto,
 } from "@murmur/shared";
 import { NEW_ALBUM_DAYS } from "@murmur/shared";
@@ -289,6 +290,92 @@ export function listTracks(ctx: AppContext, userId: number, q: string | null): T
   return rows.map(toTrack);
 }
 
+/**
+ * One page of the songs A to Z, or of those matching `q`, leaving out hidden albums and artists.
+ * Unlike `listTracks` it has no ceiling: the database orders, narrows and counts, and only the
+ * page is read, so it stays quick with tens of thousands of songs. The cursor is the last title
+ * and id sent.
+ */
+export function pageTracks(
+  ctx: AppContext,
+  userId: number,
+  q: string | null,
+  hidden: { albums: Set<string>; artists: Set<string> },
+  cursor: string,
+  limit: number,
+): Page<TrackDto> {
+  const where: string[] = [];
+  const params: Record<string, unknown> = { user: userId };
+  if (q) {
+    where.push("AND (t.title LIKE @like ESCAPE '\\' OR ar.name LIKE @like ESCAPE '\\' OR al.title LIKE @like ESCAPE '\\')");
+    params.like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  }
+  where.push(notHidden(hidden, params));
+  const from = `${TRACK_SELECT} ${where.join(" ")}`;
+  const total = (ctx.sqlite.prepare(`SELECT COUNT(*) AS n FROM (${from})`).get(params) as { n: number }).n;
+  let after = "";
+  const last = readCursor(cursor);
+  if (last) {
+    after = "AND (t.title COLLATE NOCASE > @afterTitle OR (t.title COLLATE NOCASE = @afterTitle AND t.id > @afterId))";
+    params.afterTitle = last[0];
+    params.afterId = last[1];
+  }
+  const rows = ctx.sqlite.prepare(`${from} ${after} ORDER BY t.title COLLATE NOCASE, t.id LIMIT @limit`).all({ ...params, limit }) as TrackRow[];
+  const end = rows[rows.length - 1];
+  return { items: rows.map(toTrack), next: end && rows.length === limit ? Buffer.from(JSON.stringify([end.title, end.id])).toString("base64url") : null, total };
+}
+
+type HiddenMusic = { albums: Set<string>; artists: Set<string> };
+
+/** The SQL that leaves out songs on hidden albums or by hidden artists, as `visibleTracks` does; fills `params`. */
+function notHidden(hidden: HiddenMusic, params: Record<string, unknown>): string {
+  const out: string[] = [];
+  if (hidden.albums.size) {
+    out.push("AND t.album_id NOT IN (SELECT value FROM json_each(@hiddenAlbums))");
+    params.hiddenAlbums = JSON.stringify([...hidden.albums]);
+  }
+  if (hidden.artists.size) {
+    out.push("AND t.artist_id NOT IN (SELECT value FROM json_each(@hiddenArtists))");
+    params.hiddenArtists = JSON.stringify([...hidden.artists]);
+  }
+  return out.join(" ");
+}
+
+/** A song list's cursor back as [sort value, id], or null when it's empty or not one of ours. */
+function readCursor(cursor: string): [string, string] | null {
+  if (!cursor) return null;
+  try {
+    const value = JSON.parse(Buffer.from(cursor, "base64url").toString()) as unknown;
+    return Array.isArray(value) && typeof value[0] === "string" && typeof value[1] === "string" ? [value[0], value[1]] : null;
+  } catch {
+    return null;
+  }
+}
+
+const LIKED_AT = "(SELECT liked_at FROM music_likes ml WHERE ml.user_id = @user AND ml.kind = 'track' AND ml.item_id = t.id)";
+
+/** One page of the songs you liked, newest like first, without reading the rest. */
+export function pageLikedTracks(ctx: AppContext, userId: number, hidden: HiddenMusic, cursor: string, limit: number): Page<TrackDto> {
+  const params: Record<string, unknown> = { user: userId };
+  const from = `${TRACK_SELECT} AND t.id IN (SELECT item_id FROM music_likes WHERE user_id = @user AND kind = 'track') ${notHidden(hidden, params)}`;
+  const total = (ctx.sqlite.prepare(`SELECT COUNT(*) AS n FROM (${from})`).get(params) as { n: number }).n;
+  let after = "";
+  const last = readCursor(cursor);
+  if (last) {
+    after = `AND (${LIKED_AT} < @afterAt OR (${LIKED_AT} = @afterAt AND t.id < @afterId))`;
+    params.afterAt = Number(last[0]);
+    params.afterId = last[1];
+  }
+  const rows = ctx.sqlite.prepare(`${from} ${after} ORDER BY ${LIKED_AT} DESC, t.id DESC LIMIT @limit`).all({ ...params, limit }) as TrackRow[];
+  const end = rows[rows.length - 1];
+  let next: string | null = null;
+  if (end && rows.length === limit) {
+    const at = ctx.sqlite.prepare("SELECT liked_at FROM music_likes WHERE user_id = ? AND kind = 'track' AND item_id = ?").get(userId, end.id) as { liked_at: number };
+    next = Buffer.from(JSON.stringify([String(at.liked_at), end.id])).toString("base64url");
+  }
+  return { items: rows.map(toTrack), next, total };
+}
+
 /** The songs you played most recently, newest first. */
 export function recentTracks(ctx: AppContext, userId: number): TrackDto[] {
   const rows = ctx.sqlite
@@ -324,13 +411,19 @@ export function unlike(ctx: AppContext, userId: number, change: MusicLikeChange)
 
 /** The Liked tab: liked albums, then liked songs, each newest like first; gone ones are left out. */
 export async function likedMusic(ctx: AppContext, userId: number): Promise<LikedMusicDto> {
-  const ids = (kind: "track" | "album") =>
-    (ctx.sqlite.prepare("SELECT item_id FROM music_likes WHERE user_id = ? AND kind = ? ORDER BY liked_at DESC").all(userId, kind) as Array<{ item_id: string }>).map(
-      (r) => r.item_id,
-    );
-  const albumIds = ids("album");
+  return { albums: await likedAlbums(ctx, userId), tracks: tracksByIds(ctx, userId, likedIds(ctx, userId, "track")) };
+}
+
+const likedIds = (ctx: AppContext, userId: number, kind: "track" | "album") =>
+  (ctx.sqlite.prepare("SELECT item_id FROM music_likes WHERE user_id = ? AND kind = ? ORDER BY liked_at DESC").all(userId, kind) as Array<{ item_id: string }>).map(
+    (r) => r.item_id,
+  );
+
+/** The albums you liked, newest like first. */
+export async function likedAlbums(ctx: AppContext, userId: number): Promise<AlbumSummary[]> {
+  const albumIds = likedIds(ctx, userId, "album");
   const byId = new Map((await albumsByIds(ctx, userId, albumIds)).map((a) => [a.id, a]));
-  return { albums: albumIds.flatMap((id) => byId.get(id) ?? []), tracks: tracksByIds(ctx, userId, ids("track")) };
+  return albumIds.flatMap((id) => byId.get(id) ?? []);
 }
 
 /** Where a song's file is, for streaming. */

@@ -84,11 +84,24 @@ export const apiPaths = {
   playlist: (playlistId: string) => `/api/music/playlists/${playlistId}`,
   /** POST { trackIds } adds songs to the end: returns PlaylistDetail. */
   playlistTracks: (playlistId: string) => `/api/music/playlists/${playlistId}/tracks`,
+  /**
+   * For a playlist of any length, none of these send or return every song. GET `playlistTracks`
+   * with `pagedPath`'s cursor is Page<TrackDto>; DELETE it with { trackIds } takes songs out.
+   * The three below answer with the PlaylistSummary.
+   */
+  /** POST { trackIds } adds to the end. */
+  playlistAppend: (playlistId: string) => `/api/music/playlists/${playlistId}/tracks?brief=1`,
+  /** GET string[]: every song's id in order. */
+  playlistTrackIds: (playlistId: string) => `/api/music/playlists/${playlistId}/tracks?ids=1`,
+  /** POST { trackId, afterId }: moves a song to just after another, or to the top when null. */
+  playlistMove: (playlistId: string) => `/api/music/playlists/${playlistId}/move`,
   /** A song's audio; supports range requests. */
   trackUrl: (trackId: string) => `/api/stream/track/${trackId}`,
 
   /** WatchHomeDto. */
   watchHome: "/api/watch",
+  /** Page<WatchItem> (add `pagedPath`'s cursor): the Movies, Shows or Watched tab in the picked order. */
+  watchLibrary: (tab: "movies" | "shows" | "watched", sort: "added" | "title" | "year") => `/api/watch/library?tab=${tab}&sort=${sort}`,
   /** MovieSummary[], A to Z. */
   movies: "/api/watch/movies",
   /** MovieDetail. */
@@ -131,6 +144,9 @@ export const apiPaths = {
   search: (q: string, kind: SearchKind = "all") =>
     `/api/search?q=${encodeURIComponent(q)}&kind=${kind}`,
 
+  /** Page<TrackDto> (add `pagedPath`'s cursor): every song a search finds, best first, past the first results. */
+  searchSongs: (q: string) => `/api/search/songs?q=${encodeURIComponent(q)}`,
+
   // ---------- Sign-in and the server ----------
 
   /** POST { username, password }. */
@@ -168,6 +184,19 @@ export const apiPaths = {
 
   /** BookSummary[]. */
   books: "/api/books",
+  /**
+   * One list of books a page at a time (add `pagedPath`'s cursor): Page<BookSummary>. All books in
+   * a sort, a Home shelf's full list (with the day that seeds its shuffle), Finished, or one
+   * author's or series' books.
+   */
+  bookList: (list: { sort?: string; shelf?: string; day?: string; finished?: boolean; author?: string; series?: string }) => {
+    const q = Object.entries({ ...list, finished: list.finished ? "1" : undefined })
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => `${k}=${encodeURIComponent(v as string)}`);
+    return `/api/books?${q.join("&")}`;
+  },
+  /** Page<BookGroup> (add `pagedPath`'s cursor): the Authors or Series tab, each with its books. */
+  bookGroups: (by: "author" | "series") => `/api/books/groups?by=${by}`,
   /** POST BookBulkInput: hide, edit or remove several books at once. */
   booksBulk: "/api/books/bulk",
   /** BookEditInfo. */
@@ -212,10 +241,20 @@ export const apiPaths = {
   /** EpisodeDto[], short notes, the newest `limit` or all. */
   podcastEpisodes: (podcastId: string, limit?: number) =>
     `/api/podcasts/${podcastId}/episodes?short=1${limit ? `&limit=${limit}` : ""}`,
+  /**
+   * The same list a page at a time (add `pagedPath`'s cursor): Page<EpisodeDto>, ordered and
+   * narrowed by the server, so Unplayed, Oldest first and search don't need every episode.
+   */
+  podcastEpisodeList: (podcastId: string, list: { oldest?: boolean; unplayed?: boolean; q?: string } = {}) =>
+    `/api/podcasts/${podcastId}/episodes?short=1${list.oldest ? "&order=oldest" : ""}${list.unplayed ? "&filter=unplayed" : ""}${
+      list.q ? `&q=${encodeURIComponent(list.q)}` : ""
+    }`,
   /** POST checks the feed now. */
   podcastRefresh: (podcastId: string) => `/api/podcasts/${podcastId}/refresh`,
   /** EpisodeWithShow[]: the newest across your shows. */
   newEpisodes: (limit: number) => `/api/episodes/new?limit=${limit}&short=1`,
+  /** The same a page at a time (add `pagedPath`'s cursor): Page<EpisodeWithShow>, as far back as they go. */
+  newEpisodeList: "/api/episodes/new?short=1",
   /** EpisodeWithShow[]: started and not finished. */
   continueEpisodes: (limit: number) => `/api/episodes/continue?limit=${limit}&short=1`,
 

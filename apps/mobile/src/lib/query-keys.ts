@@ -32,6 +32,8 @@ const root = {
   artists: ["artists"],
   artist: ["artist"],
   tracks: ["tracks"],
+  trackList: ["track-list"],
+  searchSongs: ["search-songs"],
   track: ["track"],
   playlists: ["playlists"],
   playlist: ["playlist"],
@@ -68,10 +70,13 @@ export const keys = {
   podcastChart: (genreId: number | null) => [...root.podcastDirectory, "chart", genreId] as const,
   podcastMoreLike: (feedUrl: string) => [...root.podcastDirectory, "more-like", feedUrl] as const,
   episodes: (podcastId: string) => [...root.episodes, podcastId] as const,
-  /** The first page of a show's episodes, shown while the rest load. */
-  episodesFirst: (podcastId: string) => [...root.episodes, podcastId, "first"] as const,
+  /** A show's episodes in one order and narrowing, loaded a page at a time. Under the show's key, so invalidating that covers each. */
+  episodeList: (podcastId: string, list: { oldest: boolean; unplayed: boolean; q: string }) =>
+    [...root.episodes, podcastId, "list", list.oldest ? "oldest" : "newest", list.unplayed ? "unplayed" : "all", list.q] as const,
   episode: (id: string) => [...root.episode, id] as const,
   newEpisodes: root.newEpisodes,
+  /** Every new episode, a page at a time; under `newEpisodes`, so refreshing that covers it. */
+  newEpisodeList: [...root.newEpisodes, "list"] as const,
   continueEpisodes: root.continueEpisodes,
   /** The player's own copy of Up Next, kept for offline; the player owns it, nothing fetches it. */
   upNext: root.upNext,
@@ -86,6 +91,10 @@ export const keys = {
   artist: (id: string) => [...root.artist, id] as const,
   /** Songs matching a search, for picking. */
   tracks: (q: string) => [...root.tracks, q] as const,
+  /** Search's Songs past its first results, a page at a time. Its own kind: a like's update expects whole search answers under `search`. */
+  searchSongs: (q: string) => [...root.searchSongs, q] as const,
+  /** The same search a page at a time, for Add songs. */
+  trackList: (q: string) => [...root.trackList, q] as const,
   /** One song, as the player's heart reads it. */
   track: (id: string) => [...root.track, id] as const,
   playlists: root.playlists,

@@ -18,7 +18,10 @@ a.episode-show:hover { color: var(--accent); }
 .episode-thumb { flex-shrink: 0; }
 .episode-open .episode-desc { white-space: pre-line; overflow: visible; }
 .episode-actions { min-width: 0; display: flex; align-items: center; gap: 4px; margin-top: 6px; }
-.more-row { display: flex; justify-content: center; gap: 8px; margin-top: 14px; }
+/* The tail of a list that loads by page (More in web/paged.tsx). In a grid its placeholder cards
+   sit straight in the grid's rows; a page that failed says so in one line with Retry. */
+.more-grid { display: contents; }
+.more-failed { margin: 14px 0 0; text-align: center; }
 .episode-more { position: absolute; top: 0; right: 0; }
 .episode-more:hover { filter: brightness(1.08); }
 .episode-more ~ .episode-info .episode-meta { padding-right: 64px; }

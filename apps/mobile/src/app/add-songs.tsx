@@ -11,7 +11,7 @@ import { ListRowBone, Skeleton } from "@/components/skeleton";
 import { toast } from "@/components/toast";
 import { TextTabs } from "@/components/text-tabs";
 import { IconButton, SearchBox, Text } from "@/components/ui";
-import { addToPlaylist, keys, updatePlaylist, useLikedMusic, usePlaylist, useRecentTracks, useTrackSearch } from "@/lib/data";
+import { appendPlaylistTrack, keys, removePlaylistTrack, useLikedMusic, usePlaylist, useRecentTracks, useTrackSearch } from "@/lib/data";
 import { useCanHideAndLike } from "@/lib/hidden";
 import { queryClient } from "@/lib/query";
 import { useDebounced } from "@/lib/search";
@@ -45,8 +45,10 @@ export default function AddSongsScreen() {
   const all = useTrackSearch(q, searching);
   const recent = useRecentTracks(!searching && view === "recent");
   const liked = useLikedMusic(!searching && view === "liked");
-  const current = searching ? all : view === "recent" ? recent : liked;
-  const list = searching ? (all.data ?? []) : view === "recent" ? (recent.data ?? []) : (liked.data?.tracks ?? []);
+  const loading = searching ? all.loading : (view === "recent" ? recent : liked).isPending;
+  // A search loads a page at a time; Recently played and Liked come whole.
+  const list = searching ? all.items : view === "recent" ? (recent.data ?? []) : (liked.data?.tracks ?? []);
+  const more = searching && all.more;
   const name = playlist.data?.name ?? "";
   const inPlaylist = new Set(playlist.data?.tracks.map((s) => s.id));
 
@@ -64,13 +66,13 @@ export default function AddSongsScreen() {
   };
   const add = (song: TrackDto) => {
     const p = latest();
-    if (p) change([...p.tracks.filter((s) => s.id !== song.id), song], () => addToPlaylist(id, [song.id]));
+    if (p) change([...p.tracks.filter((s) => s.id !== song.id), song], () => appendPlaylistTrack(id, song.id));
   };
   const remove = (song: TrackDto) => {
     const p = latest();
     if (!p) return;
     const tracks = p.tracks.filter((s) => s.id !== song.id);
-    change(tracks, () => updatePlaylist(id, { trackIds: tracks.map((s) => s.id) }));
+    change(tracks, () => removePlaylistTrack(id, song.id, tracks));
   };
   const toggle = (song: TrackDto) => {
     const on = !inPlaylist.has(song.id);
@@ -91,7 +93,7 @@ export default function AddSongsScreen() {
     </View>
   );
 
-  const empty = current.isPending ? (
+  const empty = loading ? (
     <Skeleton>
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <ListRowBone key={i} thumb={44} buttons={1} />
@@ -112,6 +114,18 @@ export default function AddSongsScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={<View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>{header}</View>}
         ListEmptyComponent={empty}
+        onEndReached={more ? all.loadMore : undefined}
+        onEndReachedThreshold={1.5}
+        // The rows still to come, as placeholders the shape of a row.
+        ListFooterComponent={
+          more && list.length ? (
+            <Skeleton>
+              {[0, 1, 2].map((i) => (
+                <ListRowBone key={i} thumb={44} buttons={1} />
+              ))}
+            </Skeleton>
+          ) : undefined
+        }
         getItemLayout={(_, index) => ({ length: SONG_ROW, offset: headerHeight + index * SONG_ROW, index })}
         renderItem={({ item }) => <AddSongRow song={item} added={inPlaylist.has(item.id)} name={name} onToggle={() => toggle(item)} />}
       />

@@ -231,6 +231,10 @@ export const playlistCreateSchema = z.object({ name: playlistNameSchema, trackId
 export const playlistUpdateSchema = z.object({ name: playlistNameSchema.optional(), trackIds: trackIdsSchema.optional() });
 /** Songs to add to the end of a playlist; ones already in it stay where they are. */
 export const playlistAddSchema = z.object({ trackIds: trackIdsSchema.min(1) });
+/** Songs to take out of a playlist. */
+export const playlistRemoveSchema = z.object({ trackIds: trackIdsSchema.min(1) });
+/** One song moved to just after another, or to the top (`afterId` null): how a long playlist is reordered. */
+export const playlistMoveSchema = z.object({ trackId: z.string().min(1).max(64), afterId: z.string().min(1).max(64).nullable() });
 /** A photo picked from the options, or null for the newest album's cover. */
 export const artistPhotoSchema = z.object({ providerId: z.string().min(1).max(64).nullable() });
 
@@ -885,6 +889,7 @@ export * from "./hidden";
 export * from "./languages";
 export * from "./library";
 export * from "./music";
+export * from "./paging";
 export * from "./player";
 export * from "./podcasts";
 export * from "./http-error";

@@ -8,6 +8,7 @@ import Animated, {
   useAnimatedReaction,
   useAnimatedRef,
   useAnimatedStyle,
+  useDerivedValue,
   useFrameCallback,
   useScrollOffset,
   useSharedValue,
@@ -36,6 +37,12 @@ type Drag = {
   heights: SharedValue<Record<string, number>>;
   /** Every row has been measured once, so rows can glide; until then they're hidden and placed directly. */
   ready: SharedValue<boolean>;
+  /**
+   * Each row's top by key, and the list's height. Worked out once for the whole list whenever the
+   * order or a height changes: a row adding up the rows above it itself made a long list cost
+   * the square of its length for every row that was measured, which froze the app.
+   */
+  tops: SharedValue<{ of: Record<string, number>; total: number }>;
   active: SharedValue<string | null>;
   /** The lifted row's top, in list coordinates. */
   activeTop: SharedValue<number>;
@@ -204,10 +211,22 @@ export function SortableList<T>({
     reflow(next);
   });
 
+  const tops = useDerivedValue(() => {
+    const sizes = heights.value;
+    const of: Record<string, number> = {};
+    let total = 0;
+    for (const k of order.value) {
+      of[k] = total;
+      total += sizes[k] ?? 0;
+    }
+    return { of, total };
+  });
+
   const drag: Drag = {
     order,
     heights,
     ready,
+    tops,
     active,
     activeTop,
     pointerY,
@@ -220,9 +239,7 @@ export function SortableList<T>({
   const listStyle = useAnimatedStyle(() => {
     // Rows sit in normal flow until measured, sizing the list themselves.
     if (!ready.value) return { height: "auto" as const };
-    let total = 0;
-    for (const k of order.value) total += heights.value[k] ?? 0;
-    return { height: total };
+    return { height: tops.value.total };
   });
 
   return (
@@ -246,13 +263,13 @@ const RowKey = createContext("");
 function Row({ id, liftInset, children }: { id: string; liftInset: number; children: React.ReactNode }) {
   const t = useTheme();
   const drag = useContext(DragContext)!;
-  const { order, heights, ready, active, activeTop } = drag;
+  const { heights, ready, active, activeTop, tops } = drag;
   // Where the row sits, -1 until pinned. Its first place is set directly and later ones glide,
   // from a reaction rather than a timer: a frame can be skipped (a sheet opening in a new window
   // is one), and gliding then would slide every row in from the top.
   const top = useSharedValue(-1);
   useAnimatedReaction(
-    () => (ready.value && heights.value[id] !== undefined ? topOf(order.value, heights.value, id) : null),
+    () => (ready.value && heights.value[id] !== undefined ? (tops.value.of[id] ?? 0) : null),
     (target) => {
       if (target === null) top.value = -1;
       else if (top.value < 0) top.value = target;

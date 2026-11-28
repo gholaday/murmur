@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { View } from "react-native";
+import { useMemo, useState } from "react";
+import { type NativeScrollEvent, type NativeSyntheticEvent, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { albumCover, type PlaylistDetail, type TrackDto } from "@murmur/shared/client";
+import { albumCover, movedKey, type PlaylistDetail, ROW_PAGE, type TrackDto } from "@murmur/shared/client";
 import { Facts, HERO_COVER, HeroBackdrop, HeroBones, ItemHero } from "@/components/hero";
 import { MoreIcon, PlusIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
@@ -15,7 +15,7 @@ import { Bone, FadeIn, ListRowBone, Skeleton, useJustLoaded } from "@/components
 import { SortableList, SortableScrollView } from "@/components/sortable-list";
 import { toast } from "@/components/toast";
 import { ACTION_HEIGHT, IconButton, Text } from "@/components/ui";
-import { keys, updatePlaylist, usePlaylist } from "@/lib/data";
+import { keys, movePlaylistTrack, removePlaylistTrack, restorePlaylistTrack, usePlaylist } from "@/lib/data";
 import { jumpToSection } from "@/lib/library";
 import { queryClient } from "@/lib/query";
 import { type MusicSource, playMusic } from "@/player/engine";
@@ -37,22 +37,47 @@ export default function PlaylistScreen() {
   const first = p?.covers[0];
   const firstCover = first ? albumCover(first.albumId, first.coverHash, 600) : null;
 
-  // Shown at once; the server's answer replaces it, and a failure puts the old order back.
-  const setOrder = (tracks: TrackDto[]) => {
+  // The playlist is whole on the phone, so it plays with no connection, but a long one draws a
+  // page of rows at a time: more as the end comes near.
+  const [shown, setShown] = useState(ROW_PAGE);
+  const rows = useMemo(() => p?.tracks.slice(0, shown) ?? [], [p?.tracks, shown]);
+  const nearEnd = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (p && shown < p.tracks.length && e.contentOffset.y + e.layoutMeasurement.height * 2.5 > e.contentSize.height) setShown((n) => n + ROW_PAGE);
+  };
+
+  // Shown at once; only the change is sent, and a failure puts the old order back.
+  const change = (tracks: TrackDto[], send: (order: TrackDto[]) => Promise<unknown>) => {
     const before = queryClient.getQueryData<PlaylistDetail>(keys.playlist(id));
     if (!before) return;
     queryClient.setQueryData<PlaylistDetail>(keys.playlist(id), { ...before, tracks });
-    updatePlaylist(id, { trackIds: tracks.map((tr) => tr.id) }).catch((err: unknown) => {
+    send(tracks).catch((err: unknown) => {
       queryClient.setQueryData(keys.playlist(id), before);
       toast.error(err instanceof Error ? err.message : "Couldn't save the playlist.");
     });
+  };
+  /** The rows on screen came back in a new order: the one song that moved goes after the one above it now. */
+  const reorder = (ids: string[]) => {
+    if (!p) return;
+    const moved = movedKey(rows.map((tr) => tr.id), ids);
+    if (!moved) return;
+    const byId = new Map(p.tracks.map((tr) => [tr.id, tr]));
+    const tracks = [...ids.flatMap((k) => byId.get(k) ?? []), ...p.tracks.slice(rows.length)];
+    const afterId = ids[ids.indexOf(moved) - 1] ?? null;
+    change(tracks, (order) => movePlaylistTrack(id, moved, afterId, order));
   };
   const addSongs = () => router.push({ pathname: "/add-songs", params: { id } });
   const remove = (track: TrackDto) => {
     if (!p) return;
     const before = p.tracks;
-    setOrder(before.filter((tr) => tr.id !== track.id));
-    toast.show("Removed from the playlist", { action: { label: "Undo", onPress: () => setOrder(before) }, duration: 5000 });
+    const afterId = before[before.indexOf(track) - 1]?.id ?? null;
+    change(
+      before.filter((tr) => tr.id !== track.id),
+      (order) => removePlaylistTrack(id, track.id, order),
+    );
+    toast.show("Removed from the playlist", {
+      action: { label: "Undo", onPress: () => change(before, (order) => restorePlaylistTrack(id, track.id, afterId, order)) },
+      duration: 5000,
+    });
   };
 
   let body: React.ReactNode;
@@ -82,14 +107,19 @@ export default function PlaylistScreen() {
             </View>
             <View style={{ marginHorizontal: -8 }}>
               <SortableList
-                items={p.tracks}
+                items={rows}
                 keyOf={(tr) => tr.id}
-                onReorder={(ids) => {
-                  const byId = new Map(p.tracks.map((tr) => [tr.id, tr]));
-                  setOrder(ids.flatMap((k) => byId.get(k) ?? []));
-                }}
+                onReorder={reorder}
                 renderRow={(tr, i) => <SongRow track={tr} sortable onPlay={() => playMusic(source, i)} onMore={setSong} />}
               />
+              {/* The rows still to draw, as placeholders the shape of a row. */}
+              {shown < p.tracks.length ? (
+                <Skeleton style={{ paddingHorizontal: 8 }}>
+                  {[0, 1, 2].map((i) => (
+                    <ListRowBone key={i} thumb={44} />
+                  ))}
+                </Skeleton>
+              ) : null}
             </View>
           </>
         ) : (
@@ -118,7 +148,12 @@ export default function PlaylistScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <SortableScrollView contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: top, paddingBottom: bottom }} refreshControl={refresh}>
+      <SortableScrollView
+        contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: top, paddingBottom: bottom }}
+        refreshControl={refresh}
+        onScroll={nearEnd}
+        scrollEventThrottle={100}
+      >
         {/* Tinted from the first album, as the web's is. */}
         {p ? <HeroBackdrop path={firstCover} color={null} height={top + 460} /> : null}
         <BackRow

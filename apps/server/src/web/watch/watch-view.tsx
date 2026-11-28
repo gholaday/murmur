@@ -3,16 +3,19 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  type MovieSummary,
+  apiPaths,
+  GRID_PAGE,
   percentDone,
-  type ShowSummary,
-  sortWatch,
   storageKeys,
   WATCH_SORTS,
   type WatchHomeDto,
-  type WatchPoster,
+  type WatchItem,
+  watchItemKey,
+  watchItemWatched,
   type WatchSort,
 } from "@murmur/shared/client";
+import { type Firsts, More, usePaged } from "../paged";
+import { CardsSkeleton } from "../skeletons";
 import { useAdmin } from "../admin";
 import { FilterIcon } from "../icons";
 import { ChoiceSheet } from "../sheet";
@@ -28,13 +31,11 @@ const TABS: Array<{ id: WatchTab; label: string }> = [
   { id: "watched", label: "Watched" },
 ];
 
-type Item = { kind: "movie"; m: MovieSummary } | { kind: "show"; s: ShowSummary };
-
-const summaryOf = (i: Item) => (i.kind === "movie" ? i.m : i.s);
+type Item = WatchItem;
 
 /** The Movies, Shows and Watched sort, kept in this browser. */
 const useWatchSort = () => useSavedChoice<WatchSort>(storageKeys.watchSort, "added", WATCH_SORTS);
-const watchedOf = (i: Item) => (i.kind === "movie" ? !!i.m.progress?.finished : i.s.episodes > 0 && i.s.watched === i.s.episodes);
+const watchedOf = watchItemWatched;
 
 function ItemCard({ item }: { item: Item }) {
   if (item.kind === "show") {
@@ -48,36 +49,38 @@ function ItemCard({ item }: { item: Item }) {
   );
 }
 
-function PosterGrid({ items }: { items: Item[] }) {
-  return (
-    <div className="grid">
-      {items.map((i) => (
-        <ItemCard key={`${i.kind}-${i.kind === "movie" ? i.m.id : i.s.id}`} item={i} />
-      ))}
-    </div>
-  );
-}
-
 /** One sideways row of posters, like the book shelves. */
 function PosterShelf({ items }: { items: Item[] }) {
   return (
     <ScrollRow>
       {items.map((i) => (
-        <ItemCard key={`${i.kind}-${i.kind === "movie" ? i.m.id : i.s.id}`} item={i} />
+        <ItemCard key={watchItemKey(i)} item={i} />
       ))}
     </ScrollRow>
   );
 }
 
+/** Home's poster shelves, already matched to their movies and shows by the server. */
+interface WatchShelves {
+  recent: Item[];
+  nextInCollection: Item[];
+  moreLike: { title: string; items: Item[] } | null;
+  surprise: Item[];
+}
+
 /** The Watch tab: Continue watching, Next episodes, and recently added movies and shows, then movies, shows and what you've watched. */
 export function WatchView({
   home,
-  movies,
-  shows,
+  shelves,
+  firsts,
+  count,
 }: {
   home: WatchHomeDto;
-  movies: MovieSummary[];
-  shows: ShowSummary[];
+  shelves: WatchShelves;
+  /** The first screen of Movies, Shows and Watched (newest added), so each tab opens at once. */
+  firsts: Firsts<Item>;
+  /** How many movies and shows there are in all. */
+  count: number;
 }) {
   const { isAdmin } = useAdmin();
   const params = useSearchParams();
@@ -87,28 +90,11 @@ export function WatchView({
   // Same as the library tabs: no server round trip, and Next keeps useSearchParams in step.
   const show = (next: WatchTab) => window.history.pushState(null, "", next === "home" ? "/watch" : `/watch?tab=${next}`);
 
-  const all = sortWatch<Item>([...movies.map((m) => ({ kind: "movie" as const, m })), ...shows.map((s) => ({ kind: "show" as const, s }))], sort, summaryOf);
-  const byTab: Record<Exclude<WatchTab, "home">, Item[]> = {
-    movies: all.filter((i) => i.kind === "movie"),
-    shows: all.filter((i) => i.kind === "show"),
-    watched: all.filter(watchedOf),
-  };
-  const toItems = (posters: WatchPoster[]): Item[] =>
-    posters.flatMap((p): Item[] => {
-      if (p.kind === "movie") {
-        const m = movies.find((x) => x.id === p.id);
-        return m ? [{ kind: "movie", m }] : [];
-      }
-      const s = shows.find((x) => x.id === p.id);
-      return s ? [{ kind: "show", s }] : [];
-    });
-  const recent = toItems(home.recentlyAdded);
-  // Older servers don't send these; a shelf the server couldn't build comes back empty.
-  const nextInCollection = toItems(home.nextInCollection ?? []);
-  const moreLike = home.moreLike ? { title: home.moreLike.title, items: toItems(home.moreLike.items) } : null;
-  const surprise = toItems(home.surprise ?? []);
-  const recentMovies = recent.filter((i) => i.kind === "movie");
-  const recentShows = recent.filter((i) => i.kind === "show");
+  // The server sorts and narrows; a tab's grid loads a page at a time once it's opened.
+  const list = usePaged<Item>(tab === "home" ? null : apiPaths.watchLibrary(tab, sort), watchItemKey, GRID_PAGE, firsts);
+  const { nextInCollection, moreLike, surprise } = shelves;
+  const recentMovies = shelves.recent.filter((i) => i.kind === "movie");
+  const recentShows = shelves.recent.filter((i) => i.kind === "show");
 
   // No movies or shows folder set up yet.
   if (!home.enabled) {
@@ -148,7 +134,7 @@ export function WatchView({
       <ChoiceSheet open={sortOpen} onClose={() => setSortOpen(false)} title="Sort" choices={WATCH_SORTS} value={sort} onPick={setSort} />
 
       <div key={tab} className="view-fade">
-      {all.length === 0 ? (
+      {count === 0 ? (
         <EmptyState title="Nothing to watch yet">Movies and shows show up here once the scan finds them.</EmptyState>
       ) : tab === "home" ? (
         <>
@@ -206,9 +192,16 @@ export function WatchView({
             </section>
           ) : null}
         </>
-      ) : byTab[tab].length ? (
+      ) : list.total !== 0 ? (
         <section className="section">
-          <PosterGrid items={byTab[tab]} />
+          <div className="grid">
+            {list.items.map((i) => (
+              <ItemCard key={watchItemKey(i)} item={i} />
+            ))}
+            <More grid more={list.more} failed={list.failed} loadMore={list.loadMore} loaded={list.items.length}>
+              <CardsSkeleton shape="poster" />
+            </More>
+          </div>
         </section>
       ) : tab === "watched" ? (
         <EmptyState title="Nothing watched yet">Movies you finish, and shows you've seen every episode of, go here.</EmptyState>

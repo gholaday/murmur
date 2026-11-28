@@ -7,8 +7,8 @@ import {
   apiPaths,
   type EpisodeWithShow,
   FALLBACK_TINT,
-  NEW_EPISODES_PAGE,
   newByShow,
+  type Page,
   PODCAST_LIST_TITLES,
   PODCAST_SECTION_SIZE,
   PODCAST_SORT_LABEL,
@@ -17,8 +17,11 @@ import {
   type PodcastSort,
   type PodcastTab,
   type PodcastSummary,
+  ROW_PAGE,
   sortShows,
 } from "@murmur/shared/client";
+import { More, usePaged } from "../paged";
+import { RowsSkeleton } from "../skeletons";
 import { Cover } from "../cover";
 import { Mixer } from "../mixer";
 import { useNowPlaying } from "../player/engine";
@@ -72,6 +75,8 @@ export function PodcastCard({ podcast: p }: { podcast: PodcastSummary }) {
   );
 }
 
+const episodeId = (e: EpisodeWithShow) => e.id;
+
 const tabFrom = (value: string | null): PodcastTab => (value === "shows" || value === "browse" ? value : "home");
 
 export function PodcastsView({
@@ -81,20 +86,23 @@ export function PodcastsView({
 }: {
   podcasts: PodcastSummary[];
   continueEpisodes: EpisodeWithShow[];
-  newEpisodes: EpisodeWithShow[];
+  /** The newest new episodes, with how many there are in all; the full list loads the rest as you scroll. */
+  newEpisodes: Page<EpisodeWithShow>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const [sortOpen, setSortOpen] = useState(false);
   const [sort, setSort] = useState<PodcastSort>("latest");
-  const [newShown, setNewShown] = useState(NEW_EPISODES_PAGE);
   // + switches to Browse with the box focused; picking the tab itself doesn't focus it.
   const [focusBox, setFocusBox] = useState(false);
   const refresh = () => router.refresh();
   const listParam = params.get("list");
   const list = listParam && listParam in PODCAST_LIST_TITLES ? (listParam as PodcastListId) : null;
   const tab = tabFrom(params.get("tab"));
+  const newList = usePaged<EpisodeWithShow>(list === "new" ? apiPaths.newEpisodeList : null, episodeId, ROW_PAGE, {
+    [apiPaths.newEpisodeList]: newEpisodes,
+  });
   const switchTab = (next: PodcastTab) => {
     setFocusBox(false);
     window.history.replaceState(null, "", next === "home" ? pathname : `${pathname}?tab=${next}`);
@@ -105,7 +113,7 @@ export function PodcastsView({
   };
 
   const shows = useMemo(() => sortShows(podcasts, sort), [podcasts, sort]);
-  const groups = useMemo(() => newByShow(newEpisodes), [newEpisodes]);
+  const groups = useMemo(() => newByShow(newEpisodes.items), [newEpisodes]);
 
   // Every list is built from data already here, so skip the server round trip, like the Library shelves.
   const open = (id: PodcastListId) => {
@@ -126,7 +134,7 @@ export function PodcastsView({
 
   // A section's full list, opened from its heading.
   if (list) {
-    const count = list === "continue" ? continueEpisodes.length : newEpisodes.length;
+    const count = list === "continue" ? continueEpisodes.length : (newList.total ?? newEpisodes.total);
     return (
       <>
         <NestedHead title={PODCAST_LIST_TITLES[list]} fallback="/podcasts" />
@@ -139,20 +147,14 @@ export function PodcastsView({
             ))}
           </div>
         ) : (
-          <>
-            <div>
-              {newEpisodes.slice(0, newShown).map((e) => (
-                <EpisodeRow key={e.id} episode={e} showThumb onChanged={refresh} />
-              ))}
-            </div>
-            {newShown < newEpisodes.length ? (
-              <div className="more-row">
-                <button type="button" className="btn" onClick={() => setNewShown((n) => n + NEW_EPISODES_PAGE)}>
-                  Show more
-                </button>
-              </div>
-            ) : null}
-          </>
+          <div>
+            {newList.items.map((e) => (
+              <EpisodeRow key={e.id} episode={e} showThumb onChanged={refresh} />
+            ))}
+            <More more={newList.more} failed={newList.failed} loadMore={newList.loadMore} loaded={newList.items.length}>
+              <RowsSkeleton />
+            </More>
+          </div>
         )}
       </>
     );
@@ -229,7 +231,7 @@ export function PodcastsView({
             {groups.length ? (
               <section className="section">
                 <div className="section-head">
-                  <SectionTitle title={PODCAST_LIST_TITLES.new} count={newEpisodes.length} noun="new episode" onOpen={() => open("new")} />
+                  <SectionTitle title={PODCAST_LIST_TITLES.new} count={newEpisodes.total} noun="new episode" onOpen={() => open("new")} />
                 </div>
                 <div>
                   {groups.slice(0, PODCAST_SECTION_SIZE).map((g) => (

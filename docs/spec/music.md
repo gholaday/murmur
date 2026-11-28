@@ -47,7 +47,11 @@ Music is optional. It comes from one or more music folders, set up like the book
 ## Playlists
 
 - Playlists are each person's own (`playlists`, `playlist_tracks`). A playlist plays as its own context, and its songs can be reordered by dragging, removed, renamed or deleted. `.m3u` files in the music folders are not read.
-- A playlist's + button (and Add songs on an empty one) opens Add songs: typing searches all the music; with nothing typed it shows Recently played (`GET /music/plays`) or Liked. Tap + to add a song to the end or its check to take it out, with Undo.
+  - A playlist can be any length. On the web its songs load a page at a time (`GET /music/playlists/:id/tracks?cursor=`); the app keeps the playlist whole on the phone, so it plays with no connection, and draws a page of rows at a time as you scroll.
+  - A change sends only what changed, never the whole order: a drag is `POST /music/playlists/:id/move` (`{ trackId, afterId }`, null for the top), a remove is `DELETE .../tracks` (`{ trackIds }`), an add is `POST .../tracks?brief=1`, and Undo of a remove adds the song and moves it back after the one it followed. Each answers with the playlist's summary. The older calls (`PATCH` with every id, at most 5,000, and `POST .../tracks` answering with the whole playlist) still work, and the app falls back to them on a server from before these.
+  - Play, Shuffle and Add to queue cover every song: the rest is fetched when pressed.
+- Songs lists stay quick with tens of thousands of songs. Liked's songs, Add songs' search and Search's Songs (past its first results, `GET /search/songs`) are paged by the database, which reads only the page asked for; none has a ceiling.
+- A playlist's + button (and Add songs on an empty one) opens Add songs: typing searches all the music, a page of matches at a time as you scroll; with nothing typed it shows Recently played (`GET /music/plays`) or Liked. Tap + to add a song to the end or its check to take it out, with Undo.
 - Every song has a menu: Add to queue (Remove from queue while it's waiting there), Add to playlist, Go to album. An album's menu and a playlist's also have Add to queue, which adds all their songs in order.
 
 ## Queue

@@ -1,4 +1,4 @@
-import type { PlaylistDetail, PlaylistSummary } from "@murmur/shared";
+import type { Page, PlaylistDetail, PlaylistSummary, TrackDto } from "@murmur/shared";
 import type { AppContext } from "../context";
 import { HttpError } from "../http";
 import { newId } from "../ids";
@@ -61,18 +61,122 @@ function detail(ctx: AppContext, userId: number, row: PlaylistRow): PlaylistDeta
 /** Your playlists, the most recently changed first. */
 export function listPlaylists(ctx: AppContext, userId: number): PlaylistSummary[] {
   const rows = ctx.sqlite.prepare("SELECT id, name, updated_at FROM playlists WHERE user_id = ? ORDER BY updated_at DESC").all(userId) as PlaylistRow[];
-  // Only what the summary needs, not every song's full details.
-  const songs = ctx.sqlite.prepare(
-    `SELECT t.album_id AS albumId, COALESCE(o.cover_hash, al.cover_hash) AS coverHash, t.duration_sec AS durationSec
-     FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id JOIN albums al ON al.id = t.album_id
-     LEFT JOIN album_overrides o ON o.album_id = al.id
-     WHERE pt.playlist_id = ? AND t.missing_since IS NULL ORDER BY pt.position`,
-  );
-  return rows.map((r) => summarize(r, songs.all(r.id) as Array<{ albumId: string; coverHash: string | null; durationSec: number }>));
+  // The count and length are added up by the database, and only the first songs are read for the covers.
+  return rows.map((r) => leanSummary(ctx, r));
 }
 
 export function getPlaylist(ctx: AppContext, userId: number, id: string): PlaylistDetail {
   return detail(ctx, userId, owned(ctx, userId, id));
+}
+
+// ---------- A long playlist, a page at a time ----------
+// These read and change a playlist without loading or sending every song, so one with tens of
+// thousands stays quick. They answer with its summary, not its songs.
+
+/** The playlist's name, count, length and covers, without its songs. */
+export function getPlaylistSummary(ctx: AppContext, userId: number, id: string): PlaylistSummary {
+  return leanSummary(ctx, owned(ctx, userId, id));
+}
+
+function leanSummary(ctx: AppContext, row: PlaylistRow): PlaylistSummary {
+  const { id } = row;
+  const first = ctx.sqlite
+    .prepare(
+      `SELECT t.album_id AS albumId, COALESCE(o.cover_hash, al.cover_hash) AS coverHash, 0 AS durationSec
+       FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id JOIN albums al ON al.id = t.album_id
+       LEFT JOIN album_overrides o ON o.album_id = al.id
+       WHERE pt.playlist_id = ? AND t.missing_since IS NULL ORDER BY pt.position LIMIT 200`,
+    )
+    .all(id) as Array<{ albumId: string; coverHash: string | null; durationSec: number }>;
+  const totals = ctx.sqlite
+    .prepare(
+      `SELECT COUNT(*) AS n, COALESCE(SUM(t.duration_sec), 0) AS sec FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id
+       WHERE pt.playlist_id = ? AND t.missing_since IS NULL`,
+    )
+    .get(id) as { n: number; sec: number };
+  // The covers come from its first songs; the count and length from all of them.
+  return { ...summarize(row, first), trackCount: totals.n, durationSec: totals.sec };
+}
+
+/** One page of the playlist's songs in order. The cursor is the last position sent. */
+export function pagePlaylistTracks(ctx: AppContext, userId: number, id: string, cursor: string, limit: number): Page<TrackDto> {
+  owned(ctx, userId, id);
+  const after = cursor && Number.isInteger(Number(cursor)) ? Number(cursor) : -1;
+  const rows = ctx.sqlite
+    .prepare(
+      `SELECT pt.track_id AS id, pt.position FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id
+       WHERE pt.playlist_id = ? AND t.missing_since IS NULL AND pt.position > ? ORDER BY pt.position LIMIT ?`,
+    )
+    .all(id, after, limit) as Array<{ id: string; position: number }>;
+  const total = (
+    ctx.sqlite
+      .prepare("SELECT COUNT(*) AS n FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id WHERE pt.playlist_id = ? AND t.missing_since IS NULL")
+      .get(id) as { n: number }
+  ).n;
+  const last = rows[rows.length - 1];
+  return { items: tracksByIds(ctx, userId, rows.map((r) => r.id)), next: last && rows.length === limit ? String(last.position) : null, total };
+}
+
+/** Every song id in the playlist, in order: enough to mark which songs are already in it. */
+export function playlistTrackIds(ctx: AppContext, userId: number, id: string): string[] {
+  owned(ctx, userId, id);
+  return songIds(ctx, id);
+}
+
+/** Every row's id in order, missing songs too, so positions stay whole numbers with no gaps. */
+const allIds = (ctx: AppContext, id: string) =>
+  (ctx.sqlite.prepare("SELECT track_id FROM playlist_tracks WHERE playlist_id = ? ORDER BY position").all(id) as Array<{ track_id: string }>).map((r) => r.track_id);
+
+/** Writes the order back, touching only the rows whose place changed. */
+function reposition(ctx: AppContext, id: string, before: string[], after: string[]) {
+  const place = ctx.sqlite.prepare("UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?");
+  after.forEach((trackId, i) => {
+    if (before[i] !== trackId) place.run(i, id, trackId);
+  });
+  ctx.sqlite.prepare("UPDATE playlists SET updated_at = ? WHERE id = ?").run(Date.now(), id);
+}
+
+/** Moves one song to just after another, or to the top when `afterId` is null. */
+export function movePlaylistTrack(ctx: AppContext, userId: number, id: string, trackId: string, afterId: string | null): PlaylistSummary {
+  owned(ctx, userId, id);
+  ctx.sqlite.transaction(() => {
+    const before = allIds(ctx, id);
+    if (!before.includes(trackId) || trackId === afterId) return;
+    const rest = before.filter((t) => t !== trackId);
+    const at = afterId === null ? 0 : rest.indexOf(afterId) + 1;
+    // A song to go after that isn't there (removed meanwhile) leaves the order alone.
+    if (afterId !== null && at === 0) return;
+    rest.splice(at, 0, trackId);
+    reposition(ctx, id, before, rest);
+  })();
+  return getPlaylistSummary(ctx, userId, id);
+}
+
+/** Takes songs out of the playlist. */
+export function removeFromPlaylist(ctx: AppContext, userId: number, id: string, trackIds: string[]): PlaylistSummary {
+  owned(ctx, userId, id);
+  ctx.sqlite.transaction(() => {
+    const gone = new Set(trackIds);
+    const before = allIds(ctx, id);
+    ctx.sqlite.prepare("DELETE FROM playlist_tracks WHERE playlist_id = ? AND track_id IN (SELECT value FROM json_each(?))").run(id, JSON.stringify(trackIds));
+    reposition(ctx, id, before, before.filter((t) => !gone.has(t)));
+  })();
+  return getPlaylistSummary(ctx, userId, id);
+}
+
+/** Adds songs to the end without reading the playlist back; ones already in it stay where they are. */
+export function appendToPlaylist(ctx: AppContext, userId: number, id: string, trackIds: string[]): PlaylistSummary {
+  owned(ctx, userId, id);
+  const now = Date.now();
+  ctx.sqlite.transaction(() => {
+    const known = ctx.sqlite.prepare("SELECT 1 FROM tracks WHERE id = ?");
+    const add = ctx.sqlite.prepare(
+      "INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position, added_at) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_tracks WHERE playlist_id = ?), ?)",
+    );
+    for (const trackId of trackIds) if (known.get(trackId)) add.run(id, trackId, id, now);
+    ctx.sqlite.prepare("UPDATE playlists SET updated_at = ? WHERE id = ?").run(now, id);
+  })();
+  return getPlaylistSummary(ctx, userId, id);
 }
 
 /** Puts exactly these songs in the playlist, in this order; unknown ids and repeats are dropped. */

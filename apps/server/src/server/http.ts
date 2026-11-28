@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { HttpError, invalidRequestText } from "@murmur/shared";
+import { HttpError, invalidRequestText, MAX_PAGE, ROW_PAGE } from "@murmur/shared";
 import { ZodError, type ZodType } from "zod";
 import { createLogger, errorMessage } from "./log";
 
@@ -62,6 +62,18 @@ export function route<C>(handler: Handler<C>): Handler<C> {
       return json({ error: "Something went wrong on the server." }, { status: 500 });
     }
   };
+}
+
+/**
+ * What page a list call asks for, or null when it doesn't page (no `cursor`), as apps from before
+ * paging don't. An empty cursor is the first page.
+ */
+export function pageParams(url: URL, fallback = ROW_PAGE): { cursor: string; limit: number } | null {
+  const cursor = url.searchParams.get("cursor");
+  if (cursor === null) return null;
+  const limit = Number(url.searchParams.get("limit") ?? fallback);
+  if (!Number.isInteger(limit) || limit < 1) throw new HttpError(400, "limit has to be a whole number above 0.");
+  return { cursor: cursor.slice(0, 500), limit: Math.min(limit, MAX_PAGE) };
 }
 
 /** Longest text a search box may send. */

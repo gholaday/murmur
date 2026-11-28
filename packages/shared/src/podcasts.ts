@@ -83,8 +83,6 @@ export const PODCAST_LIST_TITLES: Record<PodcastListId, string> = {
 
 /** How many rows New episodes shows on Home before its heading opens the full list. */
 export const PODCAST_SECTION_SIZE = 6;
-/** New episodes shown per page in the full list. */
-export const NEW_EPISODES_PAGE = 10;
 
 /** Each show's newest new episode, with how many new ones it has. Input is newest first. */
 export function newByShow(episodes: EpisodeWithShow[]): { episode: EpisodeWithShow; count: number }[] {
@@ -98,9 +96,6 @@ export function newByShow(episodes: EpisodeWithShow[]): { episode: EpisodeWithSh
 }
 
 // ---------- A show's episodes ----------
-
-/** Episodes shown before the rest load. */
-export const EPISODE_PAGE = 20;
 
 export type ShowTab = "episodes" | "unplayed" | "bookmarks" | "morelike";
 /** The show page's tabs, in order. Bookmarks only shows when the show has some. */

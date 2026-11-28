@@ -10,13 +10,14 @@ import { setPlayNext } from "../book/play-next";
 import { Cover } from "../cover";
 import { CloseIcon } from "../icons";
 import { DragHandle, reorder, useSortable } from "../sortable";
+import { RowsSkeleton } from "../skeletons";
 import { EmptyState, NestedHead } from "../ui";
 
 /** The whole Play next shelf, dragged into the order the books should come in. */
-export function PlayNextList({ books }: { books: BookSummary[] }) {
+export function PlayNextList({ books }: { /** Null while they load. */ books: BookSummary[] | null }) {
   const router = useRouter();
-  const [order, setOrder] = useState(books);
-  useEffect(() => setOrder(books), [books]);
+  const [order, setOrder] = useState(books ?? []);
+  useEffect(() => setOrder(books ?? []), [books]);
 
   const sortable = useSortable((from, to) => {
     const previous = order;
@@ -31,7 +32,11 @@ export function PlayNextList({ books }: { books: BookSummary[] }) {
   return (
     <>
       <NestedHead title="Play next" />
-      {order.length === 0 ? (
+      {books === null ? (
+        <div className="skeleton" aria-busy="true" aria-label="Loading">
+          <RowsSkeleton />
+        </div>
+      ) : order.length === 0 ? (
         <EmptyState title="Nothing lined up">Add books from their menu, with Add to Play next.</EmptyState>
       ) : (
         <div ref={sortable.listRef} className={`list ${sortable.sorting ? "sorting" : ""}`}>

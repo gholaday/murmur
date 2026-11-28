@@ -9,6 +9,7 @@ import {
   bulkChanges,
   bulkForm,
   bulkStart,
+  type BookEditInfo,
   type BookSummary,
   type BulkEditField,
   type BulkEditForm,
@@ -49,8 +50,23 @@ export const useSelection = () => useContext(SelectionContext);
  * Books whose cards can be picked several at a time, with the bar of what to do with them.
  * `books` is in the order the cards show, each once, for shift-click runs and Select all; a book
  * on two shelves is picked in both. A new `view` (another tab) stops selecting.
+ *
+ * A list that loads by page passes `more` while there's more to come, and `loadAll`: Select all
+ * then loads the rest first, so it covers the whole list and not just what's been scrolled to.
  */
-export function SelectionProvider({ books, view, children }: { books: BookSummary[]; view?: string; children: React.ReactNode }) {
+export function SelectionProvider({
+  books,
+  view,
+  more,
+  loadAll,
+  children,
+}: {
+  books: BookSummary[];
+  view?: string;
+  more?: boolean;
+  loadAll?: () => Promise<BookSummary[]>;
+  children: React.ReactNode;
+}) {
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const anchor = useRef<string | null>(null);
@@ -103,13 +119,34 @@ export function SelectionProvider({ books, view, children }: { books: BookSummar
 
   return (
     <SelectionContext.Provider value={value}>
-      {selecting ? <SelectBar books={books} picked={picked} onAll={() => setPicked(new Set(order))} onStop={stop} /> : null}
+      {selecting ? (
+        <SelectBar
+          books={books}
+          picked={picked}
+          partial={!!more}
+          onAll={async () => setPicked(new Set(more && loadAll ? (await loadAll()).map((b) => b.id) : order))}
+          onStop={stop}
+        />
+      ) : null}
       {children}
     </SelectionContext.Provider>
   );
 }
 
-function SelectBar({ books, picked, onAll, onStop }: { books: BookSummary[]; picked: ReadonlySet<string>; onAll: () => void; onStop: () => void }) {
+function SelectBar({
+  books,
+  picked,
+  partial,
+  onAll,
+  onStop,
+}: {
+  books: BookSummary[];
+  picked: ReadonlySet<string>;
+  /** The list has more to load, so All still has something to add. */
+  partial: boolean;
+  onAll: () => Promise<void>;
+  onStop: () => void;
+}) {
   const router = useRouter();
   const { isAdmin } = useAdmin();
   const [editing, setEditing] = useState(false);
@@ -131,6 +168,14 @@ function SelectBar({ books, picked, onAll, onStop }: { books: BookSummary[]; pic
     } finally {
       setBusy(false);
     }
+  };
+
+  // A list that loads by page fetches the rest first, so the button waits.
+  const selectAll = () => {
+    setBusy(true);
+    onAll()
+      .catch((err: unknown) => toast.error(errorText(err)))
+      .finally(() => setBusy(false));
   };
 
   const markFinished = () =>
@@ -197,8 +242,8 @@ function SelectBar({ books, picked, onAll, onStop }: { books: BookSummary[]; pic
         <CloseIcon />
       </button>
       <span className={chosen.length ? "select-count" : "select-count muted"}>{selectedLabel(chosen.length)}</span>
-      {chosen.length < books.length ? (
-        <button type="button" className="text-btn select-all" aria-label="Select all" onClick={onAll}>
+      {chosen.length < books.length || partial ? (
+        <button type="button" className="text-btn select-all" aria-label="Select all" disabled={busy} onClick={selectAll}>
           All
         </button>
       ) : null}
@@ -263,7 +308,6 @@ function SelectBar({ books, picked, onAll, onStop }: { books: BookSummary[]; pic
       {isAdmin && editing ? (
         <BulkEditSheet
           books={chosen}
-          all={books}
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false);
@@ -311,18 +355,28 @@ export function RemoveBooksSheet({
 }
 
 /** Edit on several books: only the fields books share. A field they differ on shows Mixed until typed in. */
-function BulkEditSheet({ books, all, onClose, onSaved }: { books: BookSummary[]; all: BookSummary[]; onClose: () => void; onSaved: () => void }) {
+function BulkEditSheet({ books, onClose, onSaved }: { books: BookSummary[]; onClose: () => void; onSaved: () => void }) {
   const start = useMemo(() => bulkStart(books), [books]);
   const [form, setForm] = useState<BulkEditForm>(() => bulkForm(start));
   const [busy, setBusy] = useState(false);
   const changes = bulkChanges(start, form);
   const count = Object.keys(changes).length;
-  // The library's series, for the Series field's suggestions.
-  const known = useMemo<KnownSeries[]>(() => {
-    const counts = new Map<string, number>();
-    for (const b of all) if (b.series) counts.set(b.series, (counts.get(b.series) ?? 0) + 1);
-    return [...counts].map(([name, n]) => ({ name, books: n })).sort((a, b) => a.name.localeCompare(b.name));
-  }, [all]);
+  // The library's series, for the Series field's suggestions. The list on screen may hold only
+  // some of the books, so they come from the server, with a book's Edit details.
+  const [known, setKnown] = useState<KnownSeries[]>([]);
+  const firstId = books[0]?.id;
+  useEffect(() => {
+    if (!firstId) return;
+    let live = true;
+    // No suggestions is fine if this fails; typing a series still works.
+    api<BookEditInfo>(apiPaths.bookEdit(firstId)).then(
+      (info) => live && setKnown(info.knownSeries),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [firstId]);
 
   const save = async () => {
     setBusy(true);

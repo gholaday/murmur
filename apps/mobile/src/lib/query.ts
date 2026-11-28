@@ -102,8 +102,15 @@ function saveDetails() {
   // A long-running show can list over a thousand episodes; offline, the newest ones are enough,
   // and the full list comes back on the next fetch.
   for (const q of state.queries) {
-    if (keyStartsWith(q.queryKey, all.episodes) && Array.isArray(q.state.data) && q.state.data.length > SAVED_EPISODES) {
-      q.state = { ...q.state, data: q.state.data.slice(0, SAVED_EPISODES), isInvalidated: true };
+    if (!keyStartsWith(q.queryKey, all.episodes)) continue;
+    const data = q.state.data as unknown;
+    if (Array.isArray(data) && data.length > SAVED_EPISODES) {
+      q.state = { ...q.state, data: data.slice(0, SAVED_EPISODES), isInvalidated: true };
+    }
+    // A list loaded a page at a time keeps its first page.
+    const paged = data as { pages?: unknown[]; pageParams?: unknown[] } | null;
+    if (paged && Array.isArray(paged.pages) && paged.pages.length > 1) {
+      q.state = { ...q.state, data: { pages: paged.pages.slice(0, 1), pageParams: paged.pageParams?.slice(0, 1) ?? [null] }, isInvalidated: true };
     }
   }
   setJson(DETAILS_KEY, state);

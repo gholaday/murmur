@@ -196,6 +196,38 @@ export function showPlayEpisode(show: Pick<ShowDetail, "seasonList" | "upNextId"
   return all.find((e) => e.id === show.upNextId) ?? all[0] ?? null;
 }
 
+/** A movie or a show, as one card in Watch's grids and shelves. */
+export type WatchItem = { kind: "movie"; m: MovieSummary } | { kind: "show"; s: ShowSummary };
+
+export const watchItemOf = (i: WatchItem): MovieSummary | ShowSummary => (i.kind === "movie" ? i.m : i.s);
+export const watchItemKey = (i: WatchItem) => `${i.kind}-${watchItemOf(i).id}`;
+/** A finished movie, or a show with every episode seen. */
+export const watchItemWatched = (i: WatchItem) => (i.kind === "movie" ? !!i.m.progress?.finished : i.s.episodes > 0 && i.s.watched === i.s.episodes);
+
+export type WatchListTab = "movies" | "shows" | "watched";
+export const WATCH_LIST_TABS: readonly WatchListTab[] = ["movies", "shows", "watched"];
+
+/** Watch's Movies, Shows or Watched tab, in the picked order. */
+export function watchList(movies: MovieSummary[], shows: ShowSummary[], tab: WatchListTab, sort: WatchSort): WatchItem[] {
+  const items: WatchItem[] = [
+    ...(tab === "shows" ? [] : movies.map((m): WatchItem => ({ kind: "movie", m }))),
+    ...(tab === "movies" ? [] : shows.map((s): WatchItem => ({ kind: "show", s }))),
+  ];
+  return sortWatch(tab === "watched" ? items.filter(watchItemWatched) : items, sort, watchItemOf);
+}
+
+/** Home's poster shelves as cards; a poster whose movie or show isn't listed (hidden, gone) is left out. */
+export function watchPosterItems(posters: WatchPoster[], movies: MovieSummary[], shows: ShowSummary[]): WatchItem[] {
+  return posters.flatMap((p): WatchItem[] => {
+    if (p.kind === "movie") {
+      const m = movies.find((x) => x.id === p.id);
+      return m ? [{ kind: "movie", m }] : [];
+    }
+    const s = shows.find((x) => x.id === p.id);
+    return s ? [{ kind: "show", s }] : [];
+  });
+}
+
 /** A TMDB search result in the Match sheet. */
 /** One of TMDB's posters or backdrops, offered in Edit. */
 export interface WatchArtOption {

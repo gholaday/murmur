@@ -2,15 +2,7 @@ import { useMemo, useState } from "react";
 import { Animated, Pressable, TextInput, View } from "react-native";
 import Reanimated from "react-native-reanimated";
 import { router, useLocalSearchParams } from "expo-router";
-import {
-  apiPaths,
-  type BookmarkDto,
-  type EpisodeWithShow,
-  matchesEpisode,
-  SHOW_TABS,
-  type ShowTab,
-  unplayedEpisodes,
-} from "@murmur/shared/client";
+import { apiPaths, type BookmarkDto, type EpisodeWithShow, SHOW_TABS, type ShowTab } from "@murmur/shared/client";
 import { BookmarkRows, openBookmark } from "@/components/bookmarks";
 import { MoreLikeList } from "@/components/browse";
 import { BottomMiniPlayer } from "@/components/mini-player";
@@ -25,10 +17,11 @@ import { usePullRefresh } from "@/components/pull-refresh";
 import { EpisodeRowBones, ShowActions, ShowHero, ShowHeroBones, UnsubscribeSheet } from "@/components/podcasts";
 import { StickyHeading, useStickyHeading } from "@/components/sticky-heading";
 import { TextTabs, useTabFade } from "@/components/text-tabs";
-import { Button, IconButton, Text } from "@/components/ui";
+import { IconButton, Text } from "@/components/ui";
 import { usePodcastBookmarks } from "@/lib/bookmarks";
-import { useEpisodes, useFirstEpisodes, usePodcast } from "@/lib/data";
+import { type EpisodeListOptions, localEpisodeList, useEpisodeList, usePodcast } from "@/lib/data";
 import { useHasDirectory } from "@/lib/directory";
+import { useDebounced } from "@/lib/search";
 import { fonts, useTheme } from "@/theme";
 
 type Item = "top" | "heading" | "loading" | "empty" | "bookmarks" | "morelike" | EpisodeWithShow;
@@ -41,6 +34,9 @@ function byEpisode(bookmarks: BookmarkDto[]): BookmarkDto[][] {
   return [...groups.values()].sort((a, b) => newest(b) - newest(a));
 }
 
+/** The list a show opens on, and the one saved for when there's no connection. */
+const NEWEST: EpisodeListOptions = { oldest: false, unplayed: false, q: "" };
+
 /** After unsubscribing: the Podcasts tab in place of this page, like the web. */
 const toPodcasts = () => router.replace("/podcasts");
 
@@ -52,14 +48,6 @@ export default function ShowScreen() {
   const { id, tab: openOn } = useLocalSearchParams<{ id: string; tab?: string }>();
   const hasDirectory = useHasDirectory();
   const podcast = usePodcast(id);
-  // The newest page shows first; the full list loads once you scroll past it, ask for more,
-  // search or sort oldest first. Offline, whichever of the two is cached shows.
-  const [wantAll, setWantAll] = useState(false);
-  const full = useEpisodes(id, wantAll);
-  const first = useFirstEpisodes(id, !wantAll);
-  const data = wantAll ? (full.data ?? first.data) : (first.data ?? full.data);
-  // A saved full list is cut to its newest episodes (with no fetch time), so it only counts as complete once fetched.
-  const complete = wantAll && !!full.data && (full.dataUpdatedAt > 0 || full.isError);
   const [oldestFirst, setOldestFirst] = useState(false);
   const [sheet, setSheet] = useState<null | "menu" | "unsubscribe" | "sort">(null);
   const bookmarks = usePodcastBookmarks(id);
@@ -69,22 +57,8 @@ export default function ShowScreen() {
   const [aboutOpen, setAboutOpen] = useState(false);
   // Only what had to wait fades in; anything already cached shows at once.
   const [showWaited] = useState(!podcast.data);
-  const [episodesWaited] = useState(!data);
 
   const show = podcast.data;
-  const withShow: EpisodeWithShow[] = useMemo(
-    () =>
-      show
-        ? (data ?? []).map((e) => ({
-            ...e,
-            podcastTitle: show.title,
-            podcastCoverHash: show.coverHash,
-            podcastCoverColor: show.coverColor,
-            speed: show.speed,
-          }))
-        : [],
-    [data, show],
-  );
   const [tab, setTab] = useState<ShowTab>(openOn === "morelike" ? "morelike" : "episodes");
   // Bookmarks is only a tab while there are some; deleting the last one goes back to Episodes.
   // More like needs a server with the podcast directory.
@@ -99,39 +73,40 @@ export default function ShowScreen() {
   // Search and sort are for episodes; bookmarks and similar shows are as they are.
   const episodeTab = shownTab === "episodes" || shownTab === "unplayed";
   const tabFade = useTabFade(shownTab);
-  // Set when Unplayed had to wait for the full list, so its rows fade in when it comes.
-  const [unplayedWaited, setUnplayedWaited] = useState(false);
-  const pickTab = (next: ShowTab) => {
-    setTab(next);
-    // Unplayed needs every episode, as search does.
-    if (next === "unplayed") {
-      setWantAll(true);
-      if (!complete) setUnplayedWaited(true);
-    }
-  };
 
-  // Oldest first waits for the full list, so it never shows the first page backwards.
-  const ordered = useMemo(() => (oldestFirst && complete ? [...withShow].reverse() : withShow), [withShow, oldestFirst, complete]);
-  // Matches titles and the start of the notes, the part the list carries.
-  const q = query.trim().toLowerCase();
-  const visible = useMemo(() => {
-    const list = shownTab === "unplayed" ? unplayedEpisodes(ordered) : ordered;
-    return q ? list.filter((e) => matchesEpisode(e, q)) : list;
-  }, [ordered, q, shownTab]);
-  // Episodes still to load past the first page.
-  const left = q || complete || shownTab !== "episodes" ? 0 : (show?.episodeCount ?? 0) - visible.length;
+  // The server orders, narrows and searches the list (titles and the start of the notes), a page
+  // at a time: the newest episodes are one list, Unplayed, Oldest first and each search another.
+  const q = useDebounced(query.trim().toLowerCase(), 250);
+  const newest = useEpisodeList(id, NEWEST);
+  const listed = useMemo(() => ({ oldest: oldestFirst, unplayed: shownTab === "unplayed", q }), [oldestFirst, shownTab, q]);
+  const picked = useEpisodeList(id, listed);
+  // With no connection a list never asked for can't load; what's saved of the newest stands in.
+  const offline = picked.failed && newest.items.length > 0;
+  const episodes = useMemo(() => (offline ? localEpisodeList(newest.items, listed) : picked.items), [offline, newest.items, picked.items, listed]);
+  const [episodesWaited] = useState(!newest.items.length);
+  const visible: EpisodeWithShow[] = useMemo(
+    () =>
+      show
+        ? episodes.map((e) => ({
+            ...e,
+            podcastTitle: show.title,
+            podcastCoverHash: show.coverHash,
+            podcastCoverColor: show.coverColor,
+            speed: show.speed,
+          }))
+        : [],
+    [episodes, show],
+  );
+  const more = !offline && picked.more;
   const sticky = useStickyHeading();
-  const refresh = usePullRefresh(() => Promise.all([podcast.refetch(), (wantAll ? full : first).refetch()]));
+  const refresh = usePullRefresh(() => Promise.all([podcast.refetch(), picked.refetch()]));
   // The list's items: the top of the page, the heading (which sticks), then the tab's content.
   const items: Item[] = useMemo(() => {
     if (shownTab === "bookmarks") return ["top", "heading", "bookmarks"];
     if (shownTab === "morelike") return ["top", "heading", "morelike"];
-    // Unplayed waits for the full list, so it never shows the first page's unplayed as all of them.
-    // Offline the fetch pauses rather than runs, and whatever is cached shows.
-    if (shownTab === "unplayed" && !complete && full.isFetching) return ["top", "heading", "loading"];
-    if (!data && (first.isFetching || full.isFetching)) return ["top", "heading", "loading"];
+    if (!visible.length && picked.loading) return ["top", "heading", "loading"];
     return visible.length ? ["top", "heading", ...visible] : ["top", "heading", "empty"];
-  }, [data, first.isFetching, full.isFetching, visible, shownTab, complete]);
+  }, [picked.loading, visible, shownTab]);
 
   if (!show) {
     return (
@@ -188,7 +163,7 @@ export default function ShowScreen() {
       <TextTabs
         options={tabs}
         value={shownTab}
-        onPick={pickTab}
+        onPick={setTab}
         gap={20}
         trailing={
           !episodeTab ? null : (
@@ -198,7 +173,6 @@ export default function ShowScreen() {
                 onPress={() => {
                   setSearching((s) => !s);
                   setQuery("");
-                  setWantAll(true);
                 }}
               >
                 {searching ? <CloseIcon color={t.text} /> : <SearchIcon color={t.text} />}
@@ -251,11 +225,9 @@ export default function ShowScreen() {
           // Fewer offscreen rows kept than the default 10 screens each way.
           windowSize={7}
           maxToRenderPerBatch={8}
-          // Nearing the end of the first page loads the rest.
-          onEndReached={() => {
-            if (left > 0) setWantAll(true);
-          }}
-          onEndReachedThreshold={1}
+          // Nearing the end loads the next page.
+          onEndReached={episodeTab && more ? picked.loadMore : undefined}
+          onEndReachedThreshold={1.5}
           refreshControl={refresh}
           renderItem={({ item }) =>
             item === "top" ? (
@@ -293,23 +265,18 @@ export default function ShowScreen() {
               </Reanimated.View>
             ) : (
               <Reanimated.View style={tabFade}>
-                <FadeIn when={episodesWaited || unplayedWaited} style={{ paddingHorizontal: PAD }}>
+                <FadeIn when={episodesWaited} style={{ paddingHorizontal: PAD }}>
                   <EpisodeRow episode={item} />
                 </FadeIn>
               </Reanimated.View>
             )
           }
+          // The rows still to come, as placeholders the shape of a row.
           ListFooterComponent={
-            left > 0 && visible.length ? (
-              <View style={{ paddingHorizontal: PAD }}>
-                <Button
-                  label={full.isFetching ? "Loading…" : `Show more (${left} left)`}
-                  kind="secondary"
-                  disabled={full.isFetching}
-                  onPress={() => (wantAll ? void full.refetch() : setWantAll(true))}
-                  style={{ marginTop: 16 }}
-                />
-              </View>
+            episodeTab && more && visible.length ? (
+              <Skeleton style={{ paddingHorizontal: PAD }}>
+                <EpisodeRowBones count={3} />
+              </Skeleton>
             ) : undefined
           }
         />
@@ -326,7 +293,6 @@ export default function ShowScreen() {
             active={oldestFirst === oldest}
             onPress={() => {
               setOldestFirst(oldest);
-              if (oldest) setWantAll(true);
               setSheet(null);
             }}
           />

@@ -9,6 +9,7 @@ import {
   type PodcastPreview,
   type PodcastPreviewEpisode,
   type PodcastSummary,
+  ROW_PAGE,
   shortDate,
   apiPaths,
   FALLBACK_TINT,
@@ -20,15 +21,18 @@ import { Cover } from "../cover";
 import { PlusIcon } from "../icons";
 import { BackRow, Chip, Chips, HeroBar, Description, EmptyState } from "../ui";
 import { MoreLikeList } from "./browse";
+import { More, useShown } from "../paged";
+import { RowsSkeleton } from "../skeletons";
 
-const PAGE = 20;
+const NO_EPISODES: PodcastPreview["episodes"] = [];
 /** A show you don't follow has no unplayed episodes or bookmarks yet. */
 const PREVIEW_TABS = SHOW_TABS.filter((t) => t.id === "episodes" || t.id === "morelike");
 
 /** A podcast from search, read live from its feed, with Subscribe. Episodes can't be played yet. */
 export function PreviewView({ preview, error }: { preview?: PodcastPreview; error?: string }) {
   const router = useRouter();
-  const [limit, setLimit] = useState(PAGE);
+  // The feed came whole; a long one is drawn a page at a time as you scroll.
+  const episodes = useShown(preview?.episodes ?? NO_EPISODES, ROW_PAGE);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<ShowTab>("episodes");
 
@@ -101,16 +105,12 @@ export function PreviewView({ preview, error }: { preview?: PodcastPreview; erro
         <EmptyState>No episodes.</EmptyState>
       ) : (
         <div>
-          {preview.episodes.slice(0, limit).map((e) => (
+          {episodes.shown.map((e) => (
             <PreviewEpisodeRow key={e.guid} episode={e} />
           ))}
-          {preview.episodes.length > limit ? (
-            <div className="more-row">
-              <button type="button" className="btn" onClick={() => setLimit((l) => l + PAGE)}>
-                Show more
-              </button>
-            </div>
-          ) : null}
+          <More more={episodes.more} loadMore={episodes.loadMore} loaded={episodes.shown.length}>
+            <RowsSkeleton />
+          </More>
         </div>
       )}
       </div>

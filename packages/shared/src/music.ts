@@ -145,6 +145,11 @@ export interface ArtistSummary {
   coverHash: string | null;
 }
 
+/** An artist with their albums, newest first: a row of the Artists tab, which loads a page of these at a time. */
+export interface ArtistWithAlbums extends ArtistSummary {
+  albums: AlbumSummary[];
+}
+
 // ---------- Playlists (each person's own) ----------
 
 export interface PlaylistSummary {

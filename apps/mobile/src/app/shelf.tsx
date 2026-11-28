@@ -1,15 +1,13 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { apiPaths, type BookSummary, duration, errorText, SHELF_IDS, SHELF_TITLES, shelfBooks, type ShelfId, shelfSub } from "@murmur/shared/client";
-import { AllBooks } from "@/components/all-books";
-import { BookCard } from "@/components/book-card";
+import { AllBooks, BookGridScreen } from "@/components/all-books";
 import { Cover } from "@/components/cover";
 import { DragIcon, MoreIcon } from "@/components/icons";
-import { Grid, PAD, safeShelf, safeShelfTitle, todayKey, useGridWidth } from "@/components/library";
+import { PAD, safeShelf, safeShelfTitle, todayKey } from "@/components/library";
 import { BottomMiniPlayer } from "@/components/mini-player";
-import { SelectionProvider } from "@/components/selection";
-import { BackRow, Empty, NestedScreen, useBottomPad, useTopInset } from "@/components/page";
+import { BackRow, Empty, useBottomPad, useTopInset } from "@/components/page";
 import { Sheet, SheetItem } from "@/components/sheet";
 import { toast } from "@/components/toast";
 import { DragHandle, SortableList, SortableScrollView } from "@/components/sortable-list";
@@ -26,27 +24,10 @@ export default function ShelfScreen() {
 }
 
 function ShelfList({ id }: { id: ShelfId }) {
-  const width = useGridWidth();
   const books = useBooks();
-  const list = safeShelf(id, books.data ?? [], todayKey());
-
-  return (
-    <SelectionProvider books={list}>
-      <NestedScreen title={safeShelfTitle(id, books.data ?? [])}>
-        {list.length === 0 ? (
-          books.isPending ? null : <Empty>Nothing here right now.</Empty>
-        ) : (
-          <View style={{ marginTop: 12 }}>
-            <Grid>
-              {list.map((b) => (
-                <BookCard key={b.id} book={b} width={width} sub={shelfSub(id, b)} />
-              ))}
-            </Grid>
-          </View>
-        )}
-      </NestedScreen>
-    </SelectionProvider>
-  );
+  const list = useMemo(() => safeShelf(id, books.data ?? [], todayKey()), [id, books.data]);
+  const sub = useCallback((b: BookSummary) => shelfSub(id, b), [id]);
+  return <BookGridScreen title={safeShelfTitle(id, books.data ?? [])} books={list} sub={sub} empty="Nothing here right now." />;
 }
 
 /** Play next as a list in your order: drag a row to move it, or take it off from its menu. */

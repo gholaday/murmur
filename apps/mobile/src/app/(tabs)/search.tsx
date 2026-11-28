@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, type GestureResponderEvent, Pressable, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { hasKind, type SearchKind, type SearchResultsDto, type TrackDto } from "@murmur/shared/client";
+import { apiPaths, hasKind, ROW_PAGE, type SearchKind, type SearchResultsDto, type TrackDto } from "@murmur/shared/client";
 import { BookCard } from "@/components/book-card";
 import { EpisodeRow } from "@/components/episode-row";
 import { ChevronIcon, CloseIcon } from "@/components/icons";
@@ -15,7 +15,7 @@ import { FadeIn, ListRowBone, Skeleton } from "@/components/skeleton";
 import { TextTabs, useTabFade } from "@/components/text-tabs";
 import { CountPill, IconButton, Text, type TextInputRef } from "@/components/ui";
 import { PosterCard, StillCard } from "@/components/watch";
-import { useTabPrefs } from "@/lib/data";
+import { keys, usePagedList, useTabPrefs } from "@/lib/data";
 import { forgetSearch, rememberSearch, searchKind, searchText, useDebounced, useRecentSearches, useSearch } from "@/lib/search";
 import { openMovie, openTvShow } from "@/lib/watch";
 import { playMusic } from "@/player/engine";
@@ -23,6 +23,8 @@ import { useTheme } from "@/theme";
 
 /** Episode and song rows on All; cards show the server's full group in a shelf. */
 const ALL_ROWS = 4;
+
+const trackId = (t: TrackDto) => t.id;
 
 const KIND_LABELS: Record<SearchKind, string> = { all: "All", books: "Books", podcasts: "Podcasts", music: "Music", watch: "Watch" };
 
@@ -75,7 +77,21 @@ export default function Search() {
   const tabFade = useTabFade(kind);
   const recent = useRecentSearches();
   const [song, setSong] = useState<TrackDto | null>(null);
-  const rows = useRows(results.data, kind);
+  // On Music, Songs is the last group and carries on past the first results a page at a time as
+  // you scroll. Until its own first page is in (and on a server from before it), those show.
+  const moreSongs = usePagedList<TrackDto>({
+    queryKey: keys.searchSongs(q),
+    path: apiPaths.searchSongs(q),
+    limit: ROW_PAGE,
+    idOf: trackId,
+    enabled: kind === "music" && !results.offline && !!results.data?.songs.length,
+  });
+  const data = useMemo(
+    () => (kind === "music" && results.data && moreSongs.items.length ? { ...results.data, songs: moreSongs.items } : results.data),
+    [kind, results.data, moreSongs.items],
+  );
+  const loadingSongs = kind === "music" && moreSongs.more;
+  const rows = useRows(data, kind);
 
   // A tap on a result keeps the search for next time; a drag (scrolling, a shelf) doesn't.
   const touch = useRef({ x: 0, y: 0 });
@@ -127,6 +143,18 @@ export default function Search() {
         keyboardDismissMode="on-drag"
         windowSize={7}
         maxToRenderPerBatch={8}
+        onEndReached={loadingSongs ? moreSongs.loadMore : undefined}
+        onEndReachedThreshold={1.5}
+        // The songs still to come, as placeholders the shape of a row.
+        ListFooterComponent={
+          loadingSongs && rows.length ? (
+            <Skeleton style={{ paddingHorizontal: PAD }}>
+              {[0, 1, 2].map((i) => (
+                <ListRowBone key={i} thumb={44} />
+              ))}
+            </Skeleton>
+          ) : undefined
+        }
         renderItem={({ item }) =>
           item === "empty" ? (
             <FadeIn when={false} style={[tabFade, { paddingHorizontal: PAD }]}>
@@ -135,7 +163,7 @@ export default function Search() {
           ) : (
             <FadeIn when style={[tabFade, { paddingHorizontal: PAD }]}>
               <View onTouchStart={(e) => (touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })} onTouchEnd={tapped}>
-                <ResultRow row={item} q={q} songs={results.data?.songs ?? []} onSongMore={setSong} />
+                <ResultRow row={item} q={q} songs={data?.songs ?? []} onSongMore={setSong} />
               </View>
             </FadeIn>
           )

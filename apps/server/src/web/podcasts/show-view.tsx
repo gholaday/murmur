@@ -1,6 +1,5 @@
 "use client";
 
-import { toast } from "../toast";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
@@ -10,15 +9,16 @@ import {
   type EpisodeDto,
   type EpisodeWithShow,
   FALLBACK_TINT,
-  matchesEpisode,
+  type Page,
   plural,
   type PodcastDetail,
+  ROW_PAGE,
   shortDate,
   SHOW_TABS,
   type ShowTab,
-  unplayedEpisodes,
 } from "@murmur/shared/client";
-import { api } from "../api";
+import { More, useDebounced, usePaged } from "../paged";
+import { RowsSkeleton } from "../skeletons";
 import { BookmarkRows } from "../bookmark-rows";
 import { MoreLikeList } from "./browse";
 import { usePodcastBookmarks } from "../bookmarks";
@@ -40,6 +40,8 @@ function SubscribedCheck({ onClick }: { onClick: () => void }) {
   );
 }
 
+const episodeId = (e: EpisodeDto) => e.id;
+
 function byEpisode(bookmarks: BookmarkDto[]) {
   const groups = new Map<string, BookmarkDto[]>();
   for (const b of bookmarks) addTo(groups, b.itemId, b);
@@ -49,20 +51,17 @@ function byEpisode(bookmarks: BookmarkDto[]) {
 export function ShowView({
   podcast,
   bookmarks: firstBookmarks,
-  pageSize,
   firstPage,
   initialTab,
 }: {
   podcast: PodcastDetail;
   bookmarks: BookmarkDto[];
   initialTab: ShowTab;
-  /** Episodes shown per page; `firstPage` holds the newest page. */
-  pageSize: number;
-  firstPage: EpisodeDto[];
+  /** The newest episodes, sent with the page; the rest load as you scroll. */
+  firstPage: Page<EpisodeDto>;
 }) {
   const router = useRouter();
   const [oldestFirst, setOldestFirst] = useState(false);
-  const [limit, setLimit] = useState(pageSize);
   const [sheet, setSheet] = useState<null | "menu" | "unsubscribe" | "sort">(null);
   const [tabPicked, setTab] = useState<ShowTab>(initialTab);
   const player = usePlayerControls();
@@ -75,54 +74,33 @@ export function ShowView({
   const firstByEpisode = useMemo(() => byEpisode(firstBookmarks), [firstBookmarks]);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
-  // Every episode, fetched the first time you need more than the first page.
-  const [all, setAll] = useState<EpisodeDto[] | null>(null);
-  const complete = all !== null || firstPage.length >= podcast.episodeCount;
-  const episodes = all ?? firstPage;
 
-  const loadAll = async () => {
-    try {
-      setAll(await api<EpisodeDto[]>(apiPaths.podcastEpisodes(podcast.id)));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't load the episodes.");
-    }
-  };
-  const changed = () => {
-    router.refresh();
-    if (all) void loadAll();
-  };
+  // Bookmarks is only offered while there are some; deleting the last one goes back to Episodes.
+  const tab: ShowTab = tabPicked === "bookmarks" && !bookmarks.length ? "episodes" : tabPicked;
+  const tabs = SHOW_TABS.filter((t) => t.id !== "bookmarks" || bookmarks.length);
 
-  const withShow: EpisodeWithShow[] = useMemo(
+  // The server orders, narrows and searches the list, so each of those is its own paged list.
+  const q = useDebounced(query.trim().toLowerCase(), 250);
+  const newest = apiPaths.podcastEpisodeList(podcast.id);
+  const list = usePaged<EpisodeDto>(
+    tab === "episodes" || tab === "unplayed" ? apiPaths.podcastEpisodeList(podcast.id, { oldest: oldestFirst, unplayed: tab === "unplayed", q }) : null,
+    episodeId,
+    ROW_PAGE,
+    { [newest]: firstPage },
+  );
+  const changed = () => router.refresh();
+
+  const visible: EpisodeWithShow[] = useMemo(
     () =>
-      episodes.map((e) => ({
+      list.items.map((e) => ({
         ...e,
         podcastTitle: podcast.title,
         podcastCoverHash: podcast.coverHash,
         podcastCoverColor: podcast.coverColor,
         speed: podcast.speed,
       })),
-    [episodes, podcast],
+    [list.items, podcast],
   );
-  // Oldest first waits for the full list, so it never shows the first page backwards.
-  const ordered = useMemo(
-    () => (oldestFirst && complete ? [...withShow].reverse() : withShow),
-    [withShow, oldestFirst, complete],
-  );
-
-  // Bookmarks is only offered while there are some; deleting the last one goes back to Episodes.
-  const tab: ShowTab = tabPicked === "bookmarks" && !bookmarks.length ? "episodes" : tabPicked;
-  const tabs = SHOW_TABS.filter((t) => t.id !== "bookmarks" || bookmarks.length);
-  // Unplayed needs every episode, so it fetches them as it opens, like search.
-  const pickTab = (next: ShowTab) => {
-    if (next === "unplayed" && !complete) void loadAll();
-    setTab(next);
-  };
-
-  const q = query.trim().toLowerCase();
-  const visible = useMemo(() => {
-    const list = tab === "unplayed" ? unplayedEpisodes(ordered) : ordered;
-    return q ? list.filter((e) => matchesEpisode(e, q)) : list;
-  }, [ordered, q, tab]);
 
 
   return (
@@ -170,7 +148,7 @@ export function ShowView({
         <div className="show-tabs">
           <Chips kind="tabs" label="Episodes view">
             {tabs.map((t) => (
-              <Chip key={t.id} selected={tab === t.id} onClick={() => pickTab(t.id)}>
+              <Chip key={t.id} selected={tab === t.id} onClick={() => setTab(t.id)}>
                 {t.label}
               </Chip>
             ))}
@@ -183,8 +161,6 @@ export function ShowView({
                 aria-label="Search episodes"
                 aria-pressed={searching}
                 onClick={() => {
-                  // Searching covers every episode, so fetch them as the box opens.
-                  if (!searching && !complete) void loadAll();
                   setSearching((s) => !s);
                   setQuery("");
                 }}
@@ -217,9 +193,7 @@ export function ShowView({
             </section>
           ))}
         </div>
-      ) : (q || tab === "unplayed") && !complete ? (
-        q ? <EmptyState>Searching…</EmptyState> : null
-      ) : visible.length === 0 ? (
+      ) : list.total === 0 ? (
         q ? (
           <EmptyState>No episodes match.</EmptyState>
         ) : tab === "unplayed" ? (
@@ -229,23 +203,12 @@ export function ShowView({
         )
       ) : (
         <div>
-          {visible.slice(0, limit).map((e) => (
+          {visible.map((e) => (
             <EpisodeRow key={e.id} episode={e} firstBookmarks={firstByEpisode.get(e.id)} onChanged={changed} />
           ))}
-          {(complete ? visible.length : podcast.episodeCount) > limit ? (
-            <div style={{ textAlign: "center", padding: 16 }}>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  if (!complete) void loadAll();
-                  setLimit((l) => l + pageSize);
-                }}
-              >
-                Show more ({(complete ? visible.length : podcast.episodeCount) - limit} left)
-              </button>
-            </div>
-          ) : null}
+          <More more={list.more} failed={list.failed} loadMore={list.loadMore} loaded={visible.length}>
+            <RowsSkeleton />
+          </More>
         </div>
       )}
       </div>
@@ -256,7 +219,6 @@ export function ShowView({
             key={String(oldest)}
             active={oldestFirst === oldest}
             onClick={() => {
-              if (oldest && !complete) void loadAll();
               setOldestFirst(oldest);
               setSheet(null);
             }}
@@ -270,7 +232,7 @@ export function ShowView({
         open={sheet === "menu"}
         onClose={() => setSheet(null)}
         title={podcast.title}
-        items={(choose) => <PodcastMenuItems podcast={podcast} choose={choose} unsubscribe={() => setSheet("unsubscribe")} onChecked={() => all && void loadAll()} />}
+        items={(choose) => <PodcastMenuItems podcast={podcast} choose={choose} unsubscribe={() => setSheet("unsubscribe")} />}
       />
       {/* Replaced, not pushed: Back mustn't return to a show you've left. */}
       <UnsubscribeSheet podcast={podcast} open={sheet === "unsubscribe"} onClose={() => setSheet(null)} after={() => router.replace("/podcasts")} />

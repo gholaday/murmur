@@ -20,7 +20,9 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       <QualityPrefProvider initial={prefs.videoQuality}>
         <PlayerProvider>
           <VideoProvider>
-            <Shell tabs={prefs.tabs}>{children}</Shell>
+            <Shell tabs={prefs.tabs} stamp={Date.now()}>
+              {children}
+            </Shell>
           </VideoProvider>
         </PlayerProvider>
       </QualityPrefProvider>

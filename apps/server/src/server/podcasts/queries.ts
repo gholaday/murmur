@@ -1,4 +1,4 @@
-import type { EpisodeDto, EpisodeWithShow, PodcastDetail, PodcastSummary } from "@murmur/shared";
+import type { EpisodeDto, EpisodeWithShow, Page, PodcastDetail, PodcastSummary } from "@murmur/shared";
 import { adsEnabled } from "../ads";
 import type { Sqlite } from "../db";
 import { coverColors } from "../library/covers";
@@ -175,6 +175,64 @@ export function listEpisodes(sqlite: Sqlite, podcastId: string, userId: number, 
     )
     .all(userId, podcastId, limit) as EpisodeRow[];
   return rows.map(toEpisode);
+}
+
+/** How a show's paged episode list is ordered and narrowed; the web and the app ask the same way. */
+export interface EpisodeListQuery {
+  oldest: boolean;
+  /** Only episodes not finished, in progress ones included. */
+  unplayed: boolean;
+  /** Search in the title and the start of the notes, as `matchesEpisode` does. */
+  q: string | null;
+}
+
+/**
+ * Where a page of episodes starts. The cursor is the last episode sent, as "published.id":
+ * episodes are ordered by date then id, so a new episode arriving while you scroll neither
+ * repeats nor skips a row.
+ */
+function afterEpisode(cursor: string, oldest: boolean): { sql: string; params: unknown[] } {
+  const cut = cursor.indexOf(".");
+  const at = Number(cursor.slice(0, cut));
+  if (!cursor || cut < 0 || !Number.isFinite(at)) return { sql: "", params: [] };
+  const op = oldest ? ">" : "<";
+  return { sql: `AND (e.published_at ${op} ? OR (e.published_at = ? AND e.id ${op} ?))`, params: [at, at, cursor.slice(cut + 1)] };
+}
+
+const episodeCursor = (rows: EpisodeRow[], limit: number) => {
+  const last = rows[rows.length - 1];
+  return last && rows.length === limit ? `${last.published_at}.${last.id}` : null;
+};
+
+/** One page of a show's episodes, with how many the whole (narrowed) list has. */
+export function pageEpisodes(sqlite: Sqlite, podcastId: string, userId: number, query: EpisodeListQuery, cursor: string, limit: number): Page<EpisodeDto> {
+  const where = ["e.podcast_id = ?"];
+  const params: unknown[] = [userId, podcastId];
+  if (query.unplayed) where.push("COALESCE(pr.finished, 0) = 0");
+  if (query.q) {
+    const like = `%${query.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    where.push(`(e.title LIKE ? ESCAPE '\\' OR substr(COALESCE(e.description, ''), 1, ${SHORT_NOTES}) LIKE ? ESCAPE '\\')`);
+    params.push(like, like);
+  }
+  const from = `FROM episodes e ${EPISODE_JOINS} WHERE ${where.join(" AND ")}`;
+  const total = (sqlite.prepare(`SELECT COUNT(*) AS n ${from}`).get(...params) as { n: number }).n;
+  const after = afterEpisode(cursor, query.oldest);
+  const dir = query.oldest ? "ASC" : "DESC";
+  const rows = sqlite
+    .prepare(`SELECT ${EPISODE_COLUMNS} ${from} ${after.sql} ORDER BY e.published_at ${dir}, e.id ${dir} LIMIT ?`)
+    .all(...params, ...after.params, limit) as EpisodeRow[];
+  return { items: rows.map(toEpisode), next: episodeCursor(rows, limit), total };
+}
+
+/** One page of the newest unplayed episodes across your shows. */
+export async function pageNewEpisodes(sqlite: Sqlite, userId: number, cursor: string, limit: number): Promise<Page<EpisodeWithShow>> {
+  const from = `FROM episodes e ${EPISODE_JOINS} WHERE ${IS_NEW} AND NOT (${IS_STARTED})`;
+  const total = (sqlite.prepare(`SELECT COUNT(*) AS n ${from}`).get(userId) as { n: number }).n;
+  const after = afterEpisode(cursor, false);
+  const rows = sqlite
+    .prepare(`SELECT ${EPISODE_WITH_SHOW_COLUMNS} ${from} ${after.sql} ORDER BY e.published_at DESC, e.id DESC LIMIT ?`)
+    .all(userId, ...after.params, limit) as EpisodeWithShowRow[];
+  return { items: await withShow(rows), next: episodeCursor(rows, limit), total };
 }
 
 /** Newest unplayed, unarchived episodes across every show the user follows. */
