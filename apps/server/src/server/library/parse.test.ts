@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBookMetadata, parseBookPath, parseTitleFolder, type ScannedAudioFile } from "./parse";
+import { buildBookMetadata, isIgnoredName, parseBookPath, parseTitleFolder, type ScannedAudioFile } from "./parse";
 
 describe("parseTitleFolder", () => {
   it.each([
@@ -70,5 +70,15 @@ describe("buildBookMetadata", () => {
       { title: "Two", startSec: 100, endSec: 120 },
       { title: "Three", startSec: 120, endSec: 150 },
     ]);
+  });
+});
+
+describe("isIgnoredName", () => {
+  it("skips files still being downloaded or copied", () => {
+    expect(isIgnoredName("Song.mp3.part")).toBe(true);
+    expect(isIgnoredName("Movie.mkv.!qB")).toBe(true);
+    expect(isIgnoredName("Book.m4b.crdownload")).toBe(true);
+    expect(isIgnoredName("Song.mp3")).toBe(false);
+    expect(isIgnoredName("Part 3")).toBe(false);
   });
 });

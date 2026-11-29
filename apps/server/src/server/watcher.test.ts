@@ -1,4 +1,7 @@
 import { EventEmitter } from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
 // A fake chokidar: each watch() is an emitter the test can send events and errors through.
@@ -30,6 +33,19 @@ it("skips a file it may not read and keeps watching the rest", async () => {
   expect(w.mode()).toBe("events");
   expect(w.problem()).toBeNull();
   await w.close();
+});
+
+it("warns about a folder it may not read, but not a file its folder still covers", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "murmur-watch-"));
+  fs.writeFileSync(path.join(dir, "song.mp3"), "");
+  const w = startWatcher(options);
+  made[0]!.emit("ready");
+  made[0]!.emit("error", errno("EACCES", path.join(dir, "song.mp3")));
+  expect(log.warn).not.toHaveBeenCalled();
+  made[0]!.emit("error", errno("EACCES", dir));
+  expect(log.warn).toHaveBeenCalledTimes(1);
+  await w.close();
+  fs.rmSync(dir, { recursive: true });
 });
 
 it("counts a library folder it may not read as a failure", async () => {

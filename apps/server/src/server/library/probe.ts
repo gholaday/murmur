@@ -265,20 +265,27 @@ export function createLimiter(limit: number) {
 
 const UNREADABLE_RETRY_MS = 24 * 60 * 60 * 1000;
 
+interface FileStamp {
+  size: number;
+  mtimeMs: number;
+  ctimeMs: number;
+}
+
 /**
  * Files that couldn't be read, so each scan doesn't wait on the same broken file again (a probe
- * can take a minute to time out). One is tried again once it changes, after a day, or when an admin
- * presses Rescan (`forget`), say after fixing its permissions.
+ * can take a minute to time out). One is tried again once it changes (its permissions included),
+ * after a day, or when an admin presses Rescan (`forget`).
  */
 export function createUnreadable() {
   const failed = new Map<string, { sig: string; at: number }>();
-  const sig = (f: { size: number; mtimeMs: number }) => `${f.size}:${f.mtimeMs}`;
+  // The change time moves when only the permissions are fixed, which size and mtime don't show.
+  const sig = (f: FileStamp) => `${f.size}:${f.mtimeMs}:${f.ctimeMs}`;
   return {
-    skip(key: string, file: { size: number; mtimeMs: number }): boolean {
+    skip(key: string, file: FileStamp): boolean {
       const seen = failed.get(key);
       return !!seen && seen.sig === sig(file) && Date.now() - seen.at < UNREADABLE_RETRY_MS;
     },
-    failed(key: string, file: { size: number; mtimeMs: number }) {
+    failed(key: string, file: FileStamp) {
       failed.set(key, { sig: sig(file), at: Date.now() });
     },
     read(key: string) {

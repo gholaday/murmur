@@ -18,8 +18,11 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 /** Folders created by NAS software, recycle bins and dotfiles are never part of the library. */
+/** A file still being downloaded or copied, renamed once it's done (song.mp3.part, movie.mkv.!qB). */
+const PARTIAL_FILE = /\.(part|partial|crdownload|download|tmp|temp|filepart|!qb|!ut|aria2)$/i;
+
 export function isIgnoredName(name: string): boolean {
-  return name.startsWith(".") || name.startsWith("@") || name.startsWith("#") || name === "lost+found";
+  return name.startsWith(".") || name.startsWith("@") || name.startsWith("#") || name === "lost+found" || PARTIAL_FILE.test(name);
 }
 
 export function extname(name: string): string {

@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import path from "node:path";
 import { watch, type FSWatcher } from "chokidar";
 import { errorMessage, type Logger } from "../log";
@@ -34,6 +35,15 @@ export interface LibraryWatcher {
 const isPermissionError = (err: unknown) => {
   const code = (err as NodeJS.ErrnoException | null)?.code;
   return code === "EACCES" || code === "EPERM";
+};
+
+/** Whether a path is a folder. One that's gone isn't; one that can't be looked at counts as one, so it's still reported. */
+const isFolder = (p: string) => {
+  try {
+    return statSync(p).isDirectory();
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== "ENOENT";
+  }
 };
 
 /**
@@ -96,10 +106,13 @@ export function startWatcher(opts: WatcherOptions): LibraryWatcher {
 
   const skipUnreadable = (err: NodeJS.ErrnoException) => {
     const where = err.path ?? errorMessage(err);
+    // A file its folder's watch still covers (one being copied in, say, before its permissions are
+    // set): nothing is missed, and the scan says if it can't read the song.
+    if (err.path && !isFolder(err.path)) return log.debug("can't watch this file, its folder still is", { path: where });
     if (unreadable.has(where)) return;
     unreadable.add(where);
-    if (unreadable.size <= MAX_LOGGED_UNREADABLE) log.warn("can't read this to watch it, skipping it", { path: where });
-    else if (unreadable.size === MAX_LOGGED_UNREADABLE + 1) log.warn("more files can't be read to watch them; skipping those too without logging each");
+    if (unreadable.size <= MAX_LOGGED_UNREADABLE) log.warn("can't read this folder to watch it, skipping it", { path: where });
+    else if (unreadable.size === MAX_LOGGED_UNREADABLE + 1) log.warn("more folders can't be read to watch them; skipping those too without logging each");
   };
 
   const start = () => {

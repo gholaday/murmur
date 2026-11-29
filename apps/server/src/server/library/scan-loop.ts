@@ -104,12 +104,14 @@ export interface FoundFile {
   relPath: string;
   size: number;
   mtimeMs: number;
+  /** When the file's details last changed, its permissions included; a file that couldn't be read is tried again once this moves. */
+  ctimeMs: number;
 }
 
 /** A file's details for telling whether it changed. */
 export async function fileDetails(root: string, relPath: string): Promise<FoundFile> {
   const st = await fsLimit(() => fs.stat(path.join(root, relPath)));
-  return { relPath, size: st.size, mtimeMs: Math.floor(st.mtimeMs) };
+  return { relPath, size: st.size, mtimeMs: Math.floor(st.mtimeMs), ctimeMs: Math.floor(st.ctimeMs) };
 }
 
 /**
