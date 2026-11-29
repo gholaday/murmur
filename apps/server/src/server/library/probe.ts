@@ -112,6 +112,8 @@ function flattenTags(meta: IAudioMetadata): Record<string, string> {
   set("originaldate", c.originaldate);
   set("track", c.track.no);
   set("disc", c.disk.no);
+  set("tracktotal", c.track.of);
+  set("disctotal", c.disk.of);
   set("genre", c.genre?.[0]);
   set("compilation", c.compilation ? "1" : null);
   set("comment", textOf(c.comment?.[0]));

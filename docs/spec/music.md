@@ -10,6 +10,7 @@ Music is optional. It comes from one or more music folders, set up like the book
 - **Untagged files:** the folder is the album, its parent folder the artist, and the file name the title. A leading `01 - ` is the track number, and `CD 1`, `Disc 2` or `Part 3` folders belong to the album above them.
 - **Covers:** `cover.jpg`, `folder.jpg` or `front.jpg` in the album folder, else the first song's embedded picture.
 - Older ID3 tags (v2.3 and before) split artists on "/", so their values are always joined back: "AC/DC" is one artist.
+- **Incomplete albums:** the tagged totals are kept (`track_total` and `disc_total`, the "12" of "3/12"). An album is incomplete when its track numbers have gaps, stop short of the total, or a disc up to the disc total is missing; numbers from its Match win over the tags. Albums with an unnumbered song are left out, and so are gaps bigger than the songs there when no total backs them ("101" numbering). Admins see them on the Dashboard (`music/incomplete.ts`, with unit tests).
 - The grouping rules are in `music/parse.ts`, with unit tests.
 
 ## The Music section

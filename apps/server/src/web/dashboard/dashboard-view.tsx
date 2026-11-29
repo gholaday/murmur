@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   adsLine,
@@ -22,7 +23,8 @@ import {
 import { api } from "../api";
 import { Cover } from "../cover";
 import { TopItems } from "../profile/stats";
-import { Chip, Chips, CountPill, NestedHead, Setting, SettingLink, SettingsGroup } from "../ui";
+import { Chip, Chips, CountPill, NestedHead, SectionTitle, Setting, SettingLink, SettingsGroup } from "../ui";
+import { IncompleteRow } from "./incomplete";
 
 /** Playing now moves on its own, so the page asks again this often. */
 const REFRESH_MS = 30_000;
@@ -83,6 +85,7 @@ function Body({ dto }: { dto: DashboardDto }) {
   const now = Date.now();
   const period = STATS_PERIOD_CHOICES.find((p) => p.id === dto.period)!;
   const lib = dto.library;
+  const router = useRouter();
   return (
     <div className="dash-body">
       <div className="dash-tiles">
@@ -191,6 +194,17 @@ function Body({ dto }: { dto: DashboardDto }) {
               <span className="dash-swatch other" />
               Everything else
             </span>
+          </div>
+        </section>
+      ) : null}
+
+      {dto.incomplete.count ? (
+        <section className="dash-section">
+          <SectionTitle title="Incomplete albums" count={dto.incomplete.count} noun="album" onOpen={() => router.push("/dashboard/incomplete")} />
+          <div className="dash-rows">
+            {dto.incomplete.albums.map((a) => (
+              <IncompleteRow key={a.album.id} item={a} />
+            ))}
           </div>
         </section>
       ) : null}

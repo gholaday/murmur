@@ -1,5 +1,6 @@
 import type { StatsPeriod, StatsSplit, StatsTop } from "./stats";
 import { shortDate } from "./format";
+import type { IncompleteAlbum } from "./music";
 
 // The admin dashboard on the web: who's using the server and how it's doing.
 
@@ -59,7 +60,12 @@ export interface DashboardDto {
     video: { text: string; ok: boolean } | null;
   };
   activity: Array<{ at: number; text: string }>;
+  /** Albums with songs missing: how many, and the first few; the rest are at incompleteAlbums. */
+  incomplete: { count: number; albums: IncompleteAlbum[] };
 }
+
+/** How many incomplete albums the dashboard lists before its title leads to the rest. */
+export const DASHBOARD_INCOMPLETE_COUNT = 5;
 
 /** A disk this full or more says "Almost full". */
 export const DISK_ALMOST_FULL = 0.9;

@@ -171,6 +171,8 @@ export const apiPaths = {
     `/api/stats?${new URLSearchParams({ period: q.period, today: q.today, tz: q.tz, ...(q.year ? { year: String(q.year) } : {}) })}`,
   /** Admins: the server dashboard for a Stats period (DashboardDto, web only). */
   dashboard: (q: { period: string; today: string; tz: string }) => `/api/server/dashboard?${new URLSearchParams(q)}`,
+  /** Admins: every album with songs missing (IncompleteAlbum[], web only). */
+  incompleteAlbums: "/api/server/incomplete-albums",
   /** LibraryAdminDto: counts and scan status. */
   libraryAdmin: "/api/library/admin",
   /** POST starts a scan. */

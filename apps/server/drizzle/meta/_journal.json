@@ -246,6 +246,13 @@
       "when": 1795928249690,
       "tag": "0034_track_artists",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1795970409244,
+      "tag": "0035_track_totals",
+      "breakpoints": true
     }
   ]
 }

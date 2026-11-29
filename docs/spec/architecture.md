@@ -85,7 +85,7 @@ Podcast episodes are served from the server's episode cache, falling back to rel
 | Queue | `GET /up-next`, `PUT /up-next` (the whole list), `PATCH /up-next` (where it's at), `POST /up-next` (add one item, or several in order) |
 | Play next | `POST/DELETE /books/:id/play-next`, `PUT /play-next` (order) |
 | Hiding and likes | `GET/PUT/DELETE /hidden` (`{ kind, id }`), `PUT/DELETE /music/likes` (`{ trackIds, albumIds }`), `GET /music/liked`. `PUT/DELETE /music/mine` and the lists' `scope=` do nothing until 2.0 |
-| Admin | `GET/POST/DELETE /users`, `GET /library/admin` (You > Library's counts and scans), `GET /library/folders`, `GET /server/dashboard?period=&today=&tz=` (the Dashboard, the same query as Stats) |
+| Admin | `GET/POST/DELETE /users`, `GET /library/admin` (You > Library's counts and scans), `GET /library/folders`, `GET /server/dashboard?period=&today=&tz=` (the Dashboard, the same query as Stats), `GET /server/incomplete-albums` (every album with songs missing) |
 | Video editing (admin) | `PATCH /watch/{movies,shows}/:id` (title, year, description), `POST /watch/{movies,shows}/:id/{poster,backdrop}` (upload, `{ url }` or `{ tmdbPath }`), `DELETE` the same to remove a chosen one, `GET .../{poster,backdrop}/options` (TMDB's pictures) |
 | Episode cache, chapters and ads | `GET /episodes/:id/chapters`, `GET /episodes/:id/ads`; admin: `GET/PUT /server/cache`, `POST /server/ads/retry` |
 | Add-on (shared secret) | `POST /addon/ads/next`, `POST /addon/ads/:fileId`, `POST /addon/status` |

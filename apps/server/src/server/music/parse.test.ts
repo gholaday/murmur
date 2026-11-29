@@ -19,6 +19,8 @@ describe("trackInfo", () => {
       album: "Currents",
       trackNo: 1,
       discNo: 1,
+      trackTotal: 13,
+      discTotal: null,
       year: "2015",
       genre: "Psychedelic",
     });

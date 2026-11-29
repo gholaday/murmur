@@ -36,8 +36,19 @@
 .dash-disk-head .error { font-weight: 700; }
 .dash-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px; }
 .dash .stats-top { margin-top: 0; }
+/* Incomplete albums: songs had over what's missing; on a phone what's missing takes the artist's line. */
+.dash-link { color: inherit; text-decoration: none; }
+.dash-link:hover .dash-title { color: var(--accent); }
+.dash-missing { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; max-width: 40%; text-align: right; }
+.dash-missing .dash-num { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dash-have { font-size: 14px; font-weight: 700; }
+.dash-phone { display: none; }
+.dash-page { margin-top: 8px; }
 @media (max-width: 599px) {
   .dash-device { width: 96px; }
+  .dash-wide { display: none; }
+  .dash-phone { display: block; }
+  .dash-have { font-size: 12px; font-weight: 400; color: var(--muted); }
 }
 .dash .setting-value.error { color: var(--danger); }
 /* Murmur's share of a big disk can be a sliver; it still shows. */

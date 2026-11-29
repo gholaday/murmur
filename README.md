@@ -21,7 +21,7 @@ Murmur is inspired by [Audiobookshelf](https://www.audiobookshelf.org/) and [Ple
 - **Search everywhere:** one box finds books, podcast episodes, music and movies at once.
 - **Stats:** time spent on books, podcasts, music and video by week, month, year or all time, your streak, and what you played most.
 - **Players:** a web player and an Android app with background playback, offline downloads, speed control, a sleep timer and bookmarks with notes on books and episodes, and for video, picture in picture and a landscape player. On an iPhone, the web player can be added to the home screen to open like an app.
-- **Multiple users,** each with their own progress, subscriptions, queue and likes. Admins get a Dashboard on the web: who is playing what, everyone's time and top things, disk space and the server's health. Podcasts, Music and Watch can each be hidden by anyone who doesn't use them, and any book, album, artist, movie or show can be hidden from your lists.
+- **Multiple users,** each with their own progress, subscriptions, queue and likes. Admins get a Dashboard on the web: who is playing what, everyone's time and top things, disk space, incomplete albums and the server's health. Podcasts, Music and Watch can each be hidden by anyone who doesn't use them, and any book, album, artist, movie or show can be hidden from your lists.
 - **Optional podcast ad skipping:** a separate add-on finds the ads in episodes. Each device then chooses to play them as usual, mark them on the seek bar with a Skip ad button, or skip them automatically with Undo. Set up in [addons/adscan](addons/adscan/README.md).
 
 ## Get started

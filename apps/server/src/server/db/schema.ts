@@ -164,6 +164,9 @@ export const tracks = sqliteTable(
     title: text("title").notNull(),
     discNo: integer("disc_no"),
     trackNo: integer("track_no"),
+    /** How many songs its disc has, and how many discs the album has, as tagged ("3/12"); for telling which albums are incomplete. */
+    trackTotal: integer("track_total"),
+    discTotal: integer("disc_total"),
     durationSec: real("duration_sec").notNull(),
     size: integer("size").notNull(),
     mtimeMs: integer("mtime_ms").notNull(),

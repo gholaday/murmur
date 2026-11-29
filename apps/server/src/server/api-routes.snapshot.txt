@@ -86,6 +86,7 @@
 /api/server/ads/retry POST
 /api/server/cache GET PUT
 /api/server/dashboard GET
+/api/server/incomplete-albums GET
 /api/server/version GET
 /api/stats GET
 /api/stream/book/[id]/[fileIndex] GET HEAD

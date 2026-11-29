@@ -71,13 +71,14 @@ export function createMusicScanner(deps: MusicScannerDeps) {
   );
   const upsertTrack = sqlite.prepare(`
     INSERT INTO tracks (id, album_id, artist_id, artist_credit, folder_id, rel_path, title, disc_no, track_no,
-                        duration_sec, size, mtime_ms, mime_type, has_embedded_cover, added_at, missing_since)
+                        track_total, disc_total, duration_sec, size, mtime_ms, mime_type, has_embedded_cover, added_at, missing_since)
     VALUES (@id, @albumId, @artistId, @artistCredit, @folderId, @relPath, @title, @discNo, @trackNo,
-            @durationSec, @size, @mtimeMs, @mimeType, @hasEmbeddedCover, @now, NULL)
+            @trackTotal, @discTotal, @durationSec, @size, @mtimeMs, @mimeType, @hasEmbeddedCover, @now, NULL)
     ON CONFLICT (folder_id, rel_path) DO UPDATE SET
       album_id = excluded.album_id, artist_id = excluded.artist_id, artist_credit = excluded.artist_credit,
       title = excluded.title,
-      disc_no = excluded.disc_no, track_no = excluded.track_no, duration_sec = excluded.duration_sec,
+      disc_no = excluded.disc_no, track_no = excluded.track_no,
+      track_total = excluded.track_total, disc_total = excluded.disc_total, duration_sec = excluded.duration_sec,
       size = excluded.size, mtime_ms = excluded.mtime_ms, mime_type = excluded.mime_type,
       has_embedded_cover = excluded.has_embedded_cover, missing_since = NULL`);
 
@@ -130,6 +131,8 @@ export function createMusicScanner(deps: MusicScannerDeps) {
         title: info.title,
         discNo: info.discNo,
         trackNo: info.trackNo,
+        trackTotal: info.trackTotal,
+        discTotal: info.discTotal,
         durationSec: probe.durationSec,
         size: file.size,
         mtimeMs: file.mtimeMs,

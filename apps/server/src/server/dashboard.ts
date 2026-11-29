@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   adScanStatus,
   apiPaths,
+  DASHBOARD_INCOMPLETE_COUNT,
   type DashboardDisk,
   type DashboardDto,
   type DashboardPlaying,
@@ -19,6 +20,7 @@ import { booksByIds } from "./books";
 import type { AppContext } from "./context";
 import { env } from "./env";
 import { libraryAdmin } from "./library-admin";
+import { incompleteAlbums } from "./music/incomplete";
 import { tracksByIds } from "./music/queries";
 import { playingNow } from "./now-playing";
 import { cacheStatus } from "./podcasts/cache-status";
@@ -72,6 +74,7 @@ export async function dashboard(ctx: AppContext, viewerId: number, period: Stats
   const ads = adScanStatus(cache.ads, now);
   const scan = [admin.books.scan, admin.music.scan, admin.watch.scan];
   const watchFolders = (db.prepare("SELECT COUNT(*) AS n FROM library_folders WHERE kind IN ('movies', 'shows')").get() as { n: number }).n;
+  const incomplete = await incompleteAlbums(ctx, viewerId);
 
   return {
     period,
@@ -102,6 +105,7 @@ export async function dashboard(ctx: AppContext, viewerId: number, period: Stats
       video: watchFolders ? await videoLine() : null,
     },
     activity: await activity(ctx, viewerId, now, tzMinutes),
+    incomplete: { count: incomplete.length, albums: incomplete.slice(0, DASHBOARD_INCOMPLETE_COUNT) },
   };
 }
 

@@ -14,6 +14,9 @@ interface TrackInfo {
   album: string;
   trackNo: number | null;
   discNo: number | null;
+  /** The "12" of "3/12": songs on its disc, and discs in the album. */
+  trackTotal: number | null;
+  discTotal: number | null;
   year: string | null;
   genre: string | null;
 }
@@ -105,6 +108,8 @@ export function trackInfo(relPath: string, tags: Record<string, string>): TrackI
     album: clean(tags.album) ?? folderAlbum ?? UNKNOWN_ALBUM,
     trackNo: firstNumber(tags.track) ?? (numbered ? Number(numbered[2]) : null),
     discNo: firstNumber(tags.disc) ?? discFromFolder ?? (numbered?.[1] ? Number(numbered[1]) : null),
+    trackTotal: firstNumber(tags.tracktotal ?? tags.totaltracks) ?? firstNumber(tags.track?.split("/")[1]),
+    discTotal: firstNumber(tags.disctotal ?? tags.totaldiscs) ?? firstNumber(tags.disc?.split("/")[1]),
     year,
     genre: clean(tags.genre),
   };

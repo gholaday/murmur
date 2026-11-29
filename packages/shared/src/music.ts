@@ -389,6 +389,43 @@ export function albumDiscs(tracks: TrackDto[]): Array<{ disc: number | null; tra
   return out.length > 1 ? out : [{ disc: null, tracks }];
 }
 
+/** An album with songs missing, for admins (the dashboard, web only). */
+export interface IncompleteAlbum {
+  album: AlbumSummary;
+  /** Songs on the server. */
+  have: number;
+  /** Songs it should have; null when a whole disc is missing, since its length isn't known. */
+  expected: number | null;
+  missingDiscs: number[];
+  /** `disc` is null on a one-disc album. */
+  missingSongs: Array<{ disc: number | null; track: number }>;
+}
+
+/** Past this many runs, the rest are counted: "Missing 2, 5, 9 and 6 more". */
+const MISSING_SHOWN = 3;
+
+/** "Missing 7 and 22", "Missing disc 2", "Missing 2-3 to 2-8": runs of three or more read as a range. */
+export function missingText(a: Pick<IncompleteAlbum, "missingDiscs" | "missingSongs">): string {
+  const name = (s: { disc: number | null; track: number }) => (s.disc ? `${s.disc}-${s.track}` : String(s.track));
+  const runs: Array<{ text: string; songs: number }> = a.missingDiscs.map((d) => ({ text: `disc ${d}`, songs: 0 }));
+  for (let i = 0; i < a.missingSongs.length; ) {
+    let j = i;
+    const next = (k: number) => a.missingSongs[k + 1];
+    while (next(j) && next(j)!.disc === a.missingSongs[i]!.disc && next(j)!.track === a.missingSongs[j]!.track + 1) j++;
+    const first = a.missingSongs[i]!;
+    const length = j - i + 1;
+    if (length >= 3) runs.push({ text: `${name(first)} to ${name(a.missingSongs[j]!)}`, songs: length });
+    else for (let k = i; k <= j; k++) runs.push({ text: name(a.missingSongs[k]!), songs: 1 });
+    i = j + 1;
+  }
+  const shown = runs.length > MISSING_SHOWN + 1 ? runs.slice(0, MISSING_SHOWN) : runs;
+  const rest = runs.slice(shown.length);
+  const texts = shown.map((r) => r.text);
+  if (rest.length) texts.push(`${rest.reduce((n, r) => n + Math.max(1, r.songs), 0)} more`);
+  const list = texts.length > 1 ? `${texts.slice(0, -1).join(", ")} and ${texts.at(-1)}` : (texts[0] ?? "");
+  return `Missing ${list}`;
+}
+
 // ---------- Search and sort on the device ----------
 
 const has = (q: string, ...fields: Array<string | null>) => fields.some((f) => f?.toLowerCase().includes(q));
