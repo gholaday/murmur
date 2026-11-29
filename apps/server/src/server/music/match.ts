@@ -322,9 +322,11 @@ export async function fillArtistPhotos(sqlite: Sqlite): Promise<void> {
 async function fillPhotos(sqlite: Sqlite): Promise<void> {
   const pending = sqlite
     .prepare(
-      `SELECT DISTINCT ar.name, ar.name_key FROM artists ar JOIN albums a ON a.artist_id = ar.id
+      // Album artists and everyone credited on a song, featured ones too.
+      `SELECT ar.name, ar.name_key FROM artists ar
        LEFT JOIN artist_photos p ON p.name_key = ar.name_key
-       WHERE ar.name_key != 'various artists' AND (p.name_key IS NULL OR (p.source = 'none' AND p.checked_at < ?))`,
+       WHERE ar.name_key != 'various artists' AND (p.name_key IS NULL OR (p.source = 'none' AND p.checked_at < ?))
+         AND (EXISTS (SELECT 1 FROM albums a WHERE a.artist_id = ar.id) OR EXISTS (SELECT 1 FROM track_artists ta WHERE ta.artist_id = ar.id))`,
     )
     .all(Date.now() - RETRY_PHOTO_MS) as Array<{ name: string; name_key: string }>;
   if (pending.length === 0) return;

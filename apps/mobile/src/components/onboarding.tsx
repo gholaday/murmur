@@ -18,7 +18,7 @@ import { finishOnboarding, importOpml, saveTabPrefs, useBooks, useMusicSummary, 
 import { useSession } from "@/lib/session";
 import { useMovies, useShows, useWatchHome } from "@/lib/watch";
 import { fonts, useTheme } from "@/theme";
-import { Logo, UploadIcon } from "./icons";
+import { AppIcon, UploadIcon } from "./icons";
 import { PAD } from "./library";
 import { Group, OnOffRow, RowAction, ScanBar, SetRow, Sub, useFolders, useLibraryAdmin, Value } from "./settings";
 import { FadeIn } from "./skeleton";
@@ -56,7 +56,7 @@ export function Onboarding() {
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: PAD, minHeight: 44 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Logo color={t.accent} width={28} />
+          <AppIcon size={29} />
           <Text style={{ fontFamily: fonts.extrabold, fontSize: 17, color: t.text }}>Murmur</Text>
         </View>
         {last ? null : (

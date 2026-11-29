@@ -105,10 +105,7 @@ function flattenTags(meta: IAudioMetadata): Record<string, string> {
   };
   set("title", c.title);
   set("album", c.album);
-  // ID3v2.3 and older split the artist on "/", so "AC/DC" comes back as AC and DC. Put it back when
-  // the album artist says that's one name; real duets keep the "A feat. B" form.
-  const rejoined = c.artists?.join("/");
-  set("artist", rejoined && c.albumartist && rejoined.toLowerCase() === c.albumartist.toLowerCase() ? rejoined : c.artist);
+  set("artist", creditOf(c.artist?.trim(), artistsOf(meta)));
   set("album_artist", c.albumartist);
   set("composer", c.composer?.join(", "));
   set("date", c.date ?? c.year);
@@ -120,6 +117,40 @@ function flattenTags(meta: IAudioMetadata): Record<string, string> {
   set("comment", textOf(c.comment?.[0]));
   set("description", c.longDescription ?? c.description?.join("\n"));
   return tags;
+}
+
+/**
+ * The song's artists as separate tag values. Picard's ARTISTS wins; for MP3s it's read from the
+ * native TXXX frames whatever its case (music-metadata maps only "TXXX:Artists"). Then the artist
+ * tag's own values (several ID3v2.4 TPE1 values, Contributing artists). A "/" is never a split: ID3v2.3 and
+ * older split on it, so "AC/DC" comes back as AC and DC and is put back together here.
+ */
+function artistsOf(meta: IAudioMetadata): string[] {
+  const picard = Object.values(meta.native)
+    .flat()
+    .filter((t) => /^TXXX:ARTISTS$/i.test(t.id))
+    .map((t) => textOf(t.value)?.trim())
+    .filter((s): s is string => !!s);
+  const list = picard.length ? picard : (meta.common.artists ?? []).map((s) => s.trim()).filter(Boolean);
+  const splitOnSlash = "ID3v2.3" in meta.native || "ID3v2.2" in meta.native;
+  return splitOnSlash && list.length > 1 ? [list.join("/")] : list;
+}
+
+/**
+ * The credit as tagged ("A feat. B"). When the artist tag held several values music-metadata keeps
+ * only the first as `artist`, so the credit is made from all of them ("A & B"); a name put back
+ * together from "/" (AC/DC) is used whole.
+ */
+function creditOf(artist: string | undefined, artists: string[]): string | undefined {
+  const first = artists[0];
+  if (!first) return artist;
+  if (artists.length > 1) return !artist || artist === first ? joinNames(artists) : artist;
+  return !artist || first.toLowerCase().startsWith(`${artist.toLowerCase()}/`) ? first : artist;
+}
+
+/** "A & B", "A, B & C": how several separate artists read as one credit. */
+function joinNames(names: string[]): string {
+  return names.length > 2 ? `${names.slice(0, -1).join(", ")} & ${names.at(-1)}` : names.join(" & ");
 }
 
 function chapterSeconds(c: IChapter, at: "start" | "end", sampleRate: number | undefined): number | null {
@@ -186,9 +217,11 @@ export async function probeFile(file: string): Promise<ProbeResult> {
   const cbr = container === "MPEG" && codecProfile === "CBR" && bitrate ? await cbrMp3Seconds(file, bitrate) : null;
   const durationSec = cbr ?? meta.format.duration ?? 0;
   if (!Number.isFinite(durationSec) || durationSec <= 0) throw new Error("couldn't tell how long this file is");
+  const artists = artistsOf(meta);
   return {
     durationSec,
     tags: flattenTags(meta),
+    artists: artists.length > 1 ? artists : [],
     chapters: chaptersOf(meta, durationSec),
     hasEmbeddedCover: !!first.common.picture?.length,
   };

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "../toast";
-import { albumCover, apiPaths, errorText, type LikedMusicDto, type PlaylistSummary, ROW_PAGE, songSub, type TrackDto } from "@murmur/shared/client";
+import { albumCover, apiPaths, errorText, type LikedMusicDto, type PlaylistSummary, ROW_PAGE, type TrackDto } from "@murmur/shared/client";
 import { api } from "../api";
 import { More, useDebounced, usePaged, useShown } from "../paged";
 import { RowsSkeleton } from "../skeletons";
@@ -108,7 +108,7 @@ export function AddSongsView({ playlist, trackIds }: { playlist: PlaylistSummary
                     <Cover src={albumCover(t.albumId, t.coverHash)} color={null} title={t.album} className="thumb" />
                     <span className="list-row-main">
                       <span className="list-row-title">{t.title}</span>
-                      <span className="list-row-sub">{songSub(t)}</span>
+                      <span className="list-row-sub">{t.artist}</span>
                     </span>
                   </span>
                   <button

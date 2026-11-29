@@ -40,7 +40,8 @@ interface TrackRow {
   album_id: string;
   album: string;
   artist_id: string;
-  artist: string;
+  artist_name: string;
+  artists_json: string;
   disc_no: number | null;
   track_no: number | null;
   duration_sec: number;
@@ -76,12 +77,18 @@ const ALBUM_ORDER: Record<AlbumSort, string> = {
 
 /** Songs as shown: titles and numbers from an album's Match win over the tags. */
 const TRACKS = `(
-  SELECT t.id, t.album_id, t.artist_id, COALESCE(o.title, t.title) AS title, COALESCE(o.disc_no, t.disc_no) AS disc_no,
+  SELECT t.id, t.album_id, t.artist_id, t.artist_credit, COALESCE(o.title, t.title) AS title, COALESCE(o.disc_no, t.disc_no) AS disc_no,
          COALESCE(o.track_no, t.track_no) AS track_no, t.duration_sec, t.mime_type, t.missing_since
   FROM tracks t LEFT JOIN track_overrides o ON o.track_id = t.id)`;
 
+/** Everyone credited on a song, main artist first, as a JSON list of { id, name }. */
+const CREDITED = (trackId: string) => `
+  SELECT json_group_array(json_object('id', x.id, 'name', x.name)) FROM (
+    SELECT ca.id, ca.name FROM track_artists ta JOIN artists ca ON ca.id = ta.artist_id
+    WHERE ta.track_id = ${trackId} ORDER BY ta.position) x`;
+
 const TRACK_SELECT = `
-  SELECT t.id, t.title, t.album_id, al.title AS album, t.artist_id, ar.name AS artist,
+  SELECT t.id, t.title, t.album_id, al.title AS album, t.artist_id, ar.name AS artist_name, (${CREDITED("t.id")}) AS artists_json,
          t.disc_no, t.track_no, t.duration_sec, t.mime_type, al.cover_hash, ${LIKED("track", "t.id")} AS liked
   FROM ${TRACKS} t
   JOIN ${ALBUMS} al ON al.id = t.album_id
@@ -113,21 +120,32 @@ async function toAlbums(rows: AlbumRow[]): Promise<AlbumSummary[]> {
   }));
 }
 
-const toTrack = (r: TrackRow): TrackDto => ({
-  id: r.id,
-  title: r.title,
-  albumId: r.album_id,
-  album: r.album,
-  artistId: r.artist_id,
-  artist: r.artist,
-  discNo: r.disc_no,
-  trackNo: r.track_no,
-  durationSec: r.duration_sec,
-  mimeType: r.mime_type,
-  coverHash: r.cover_hash,
-  inMusic: true,
-  liked: r.liked === 1,
-});
+/** Everyone credited on a song; one linked to no one yet is credited to its main artist. */
+function credited(r: TrackRow): Array<{ id: string; name: string }> {
+  const list = JSON.parse(r.artists_json) as Array<{ id: string; name: string }>;
+  return list.length ? list : [{ id: r.artist_id, name: r.artist_name }];
+}
+
+const toTrack = (r: TrackRow): TrackDto => {
+  const artists = credited(r);
+  return {
+    id: r.id,
+    title: r.title,
+    albumId: r.album_id,
+    album: r.album,
+    artistId: r.artist_id,
+    // Shown as "A, B" rather than the tagged "A feat. B".
+    artist: artists.map((a) => a.name).join(", "),
+    artists,
+    discNo: r.disc_no,
+    trackNo: r.track_no,
+    durationSec: r.duration_sec,
+    mimeType: r.mime_type,
+    coverHash: r.cover_hash,
+    inMusic: true,
+    liked: r.liked === 1,
+  };
+};
 
 export function musicSummary(ctx: AppContext): MusicSummaryDto {
   const all = ctx.sqlite
@@ -216,16 +234,20 @@ const ARTIST_SELECT = `
   SELECT ar.id, ar.name,
     (SELECT COUNT(DISTINCT t.album_id) FROM tracks t JOIN albums a ON a.id = t.album_id
      WHERE a.artist_id = ar.id AND t.missing_since IS NULL) AS album_count,
-    -- Their own songs, plus others' songs on their albums; two halves so each uses an index.
-    (SELECT COUNT(*) FROM tracks t WHERE t.artist_id = ar.id AND t.missing_since IS NULL)
+    -- Songs crediting them, plus others' songs on their albums; two halves so each uses an index.
+    (SELECT COUNT(*) FROM track_artists ta JOIN tracks t ON t.id = ta.track_id WHERE ta.artist_id = ar.id AND t.missing_since IS NULL)
     + (SELECT COUNT(*) FROM tracks t JOIN albums a ON a.id = t.album_id
-       WHERE a.artist_id = ar.id AND t.artist_id != ar.id AND t.missing_since IS NULL) AS track_count,
+       WHERE a.artist_id = ar.id AND t.missing_since IS NULL
+         AND NOT EXISTS (SELECT 1 FROM track_artists ta WHERE ta.track_id = t.id AND ta.artist_id = ar.id)) AS track_count,
     p.photo_hash, c.id AS cover_album_id, c.cover_hash
   FROM artists ar
   LEFT JOIN artist_photos p ON p.name_key = ar.name_key
-  LEFT JOIN ${ALBUMS} c ON c.id = (
-    SELECT a.id FROM ${ALBUMS} a WHERE a.artist_id = ar.id AND a.cover_hash IS NOT NULL
-    ORDER BY a.year IS NULL, a.year DESC LIMIT 1)`;
+  -- Their newest album's cover; for someone only featured, the newest album they're on.
+  LEFT JOIN ${ALBUMS} c ON c.id = COALESCE(
+    (SELECT a.id FROM ${ALBUMS} a WHERE a.artist_id = ar.id AND a.cover_hash IS NOT NULL
+     ORDER BY a.year IS NULL, a.year DESC LIMIT 1),
+    (SELECT a.id FROM track_artists ta JOIN tracks t ON t.id = ta.track_id JOIN ${ALBUMS} a ON a.id = t.album_id
+     WHERE ta.artist_id = ar.id AND a.cover_hash IS NOT NULL ORDER BY a.year IS NULL, a.year DESC LIMIT 1))`;
 
 const toArtist = (r: ArtistRow): ArtistSummary => ({
   id: r.id,
@@ -237,13 +259,13 @@ const toArtist = (r: ArtistRow): ArtistSummary => ({
   coverHash: r.cover_hash,
 });
 
-/** These artists, by id, in the order given; ones with no albums left are skipped. */
+/** These artists, by id, in the order given; ones with no songs left are skipped. */
 export function artistsByIds(ctx: AppContext, userId: number, ids: string[]): ArtistSummary[] {
   if (!ids.length) return [];
   const rows = ctx.sqlite
     .prepare(`${ARTIST_SELECT} WHERE ar.id IN (SELECT value FROM json_each(@ids))`)
     .all({ user: userId, ids: JSON.stringify(ids) }) as ArtistRow[];
-  const byId = new Map(rows.filter((r) => r.album_count > 0).map((r) => [r.id, toArtist(r)]));
+  const byId = new Map(rows.filter((r) => r.track_count > 0).map((r) => [r.id, toArtist(r)]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
@@ -275,7 +297,10 @@ export async function getArtist(ctx: AppContext, userId: number, id: string): Pr
       .all({ user: userId, id }) as AlbumRow[],
   );
   const appearsOn = ctx.sqlite
-    .prepare(`${TRACK_SELECT} AND t.artist_id = @id AND al.artist_id != @id ORDER BY al.title_key, ${PLAY_ORDER}`)
+    .prepare(
+      `${TRACK_SELECT} AND al.artist_id != @id AND EXISTS (SELECT 1 FROM track_artists ta WHERE ta.track_id = t.id AND ta.artist_id = @id)
+       ORDER BY al.title_key, ${PLAY_ORDER}`,
+    )
     .all({ user: userId, id }) as TrackRow[];
   return { ...toArtist(row), albums, appearsOn: appearsOn.map(toTrack) };
 }
@@ -283,7 +308,7 @@ export async function getArtist(ctx: AppContext, userId: number, id: string): Pr
 /** Songs A to Z, or those whose title, artist or album contains `q`. */
 export function listTracks(ctx: AppContext, userId: number, q: string | null): TrackDto[] {
   const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
-  const match = like ? "AND (t.title LIKE @like ESCAPE '\\' OR ar.name LIKE @like ESCAPE '\\' OR al.title LIKE @like ESCAPE '\\')" : "";
+  const match = like ? "AND (t.title LIKE @like ESCAPE '\\' OR COALESCE(t.artist_credit, ar.name) LIKE @like ESCAPE '\\' OR al.title LIKE @like ESCAPE '\\')" : "";
   const rows = ctx.sqlite
     .prepare(`${TRACK_SELECT} ${match} ORDER BY t.title COLLATE NOCASE LIMIT ${MAX_TRACKS}`)
     .all(like ? { user: userId, like } : { user: userId }) as TrackRow[];
@@ -307,7 +332,7 @@ export function pageTracks(
   const where: string[] = [];
   const params: Record<string, unknown> = { user: userId };
   if (q) {
-    where.push("AND (t.title LIKE @like ESCAPE '\\' OR ar.name LIKE @like ESCAPE '\\' OR al.title LIKE @like ESCAPE '\\')");
+    where.push("AND (t.title LIKE @like ESCAPE '\\' OR COALESCE(t.artist_credit, ar.name) LIKE @like ESCAPE '\\' OR al.title LIKE @like ESCAPE '\\')");
     params.like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   }
   where.push(notHidden(hidden, params));

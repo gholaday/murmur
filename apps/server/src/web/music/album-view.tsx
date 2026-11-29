@@ -16,11 +16,12 @@ import {
   plural,
   songLength,
   songNumber,
-  songSub,
+  songArtists,
 } from "@murmur/shared/client";
 import { useAdmin } from "../admin";
 import { Cover } from "../cover";
 import { MoreIcon, PauseIcon, PlayIcon } from "../icons";
+import { Credit } from "./credit";
 import { ShuffleButton } from "./shuffle-button";
 import { MixerBars } from "../mixer";
 import { BackRow, HeroBar, SectionTitle } from "../ui";
@@ -105,9 +106,9 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
                     {t.title}
                   </button>
                   {guestArtist(t, album.artistId) ? (
-                    <Link className="track-artist" href={`/music/artist/${t.artistId}`}>
-                      {t.artist}
-                    </Link>
+                    <span className="track-artist">
+                      <Credit credit={t.artist} artists={songArtists(t)} />
+                    </span>
                   ) : null}
                 </span>
                 <span className="muted small">{songLength(t)}</span>
@@ -180,8 +181,7 @@ export function ArtistView({ artist }: { artist: ArtistDetail }) {
             {artist.appearsOn.map((t) => (
               <SongRow
                 key={t.id}
-                track={t}
-                sub={songSub(t)}
+                track={t}
                 onPlay={() => p.playMusic({ kind: "artist", refId: artist.id, title: artist.name, tracks: artist.appearsOn }, artist.appearsOn.indexOf(t))}
               />
             ))}

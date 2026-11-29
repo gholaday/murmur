@@ -147,6 +147,8 @@ export interface ProbeResult {
   durationSec: number;
   /** Lower-cased tag names, container tags merged over audio stream tags. */
   tags: Record<string, string>;
+  /** The song's artists when the tags hold them as separate values; empty when there's one. */
+  artists: string[];
   chapters: ProbedChapter[];
   hasEmbeddedCover: boolean;
 }

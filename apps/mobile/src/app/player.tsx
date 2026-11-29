@@ -30,7 +30,7 @@ import { BookmarkNoteSheet, BookmarkRows } from "@/components/bookmarks";
 import { Cover } from "@/components/cover";
 import { HeroBackdrop } from "@/components/hero";
 import { MarqueeText } from "@/components/marquee";
-import { LikeButton } from "@/components/music";
+import { Credit, LikeButton } from "@/components/music";
 import {
   BookmarkIcon,
   CheckIcon,
@@ -306,7 +306,13 @@ function PlayerScreen({ item }: { item: Playable }) {
               )}
             </View>
             <Text variant="small" numberOfLines={1} style={{ fontSize: 14, color: soft }}>
-              {multiChapter && !segmented && chapter ? chapter.title : item.subtitle}
+              {multiChapter && !segmented && chapter ? (
+                chapter.title
+              ) : song && item.artists && item.subtitle ? (
+                <Credit credit={item.subtitle} artists={item.artists} onNavigate={() => router.back()} />
+              ) : (
+                item.subtitle
+              )}
             </Text>
           </View>
 

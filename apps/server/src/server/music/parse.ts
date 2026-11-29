@@ -35,6 +35,39 @@ export function sortName(name: string): string {
   return nameKey(name).replace(/^the\s+/, "");
 }
 
+/** "(feat. X)", "[ft. X]": a guest named in brackets. */
+const BRACKETED_GUEST = /\s*[([]\s*(?:feat\.?|ft\.?|featuring)\s+([^)\]]+)[)\]]/gi;
+const GUEST = /\s+(?:feat\.?|ft\.?|featuring)\s+/i;
+
+/**
+ * Everyone credited on a song, main artist first. Separate values in the tags win when there are
+ * several; otherwise the credit is split only on "feat.", so names like "Simon & Garfunkel" stay
+ * whole and the tags are trusted for the rest.
+ */
+export function splitArtists(credit: string, tagArtists: string[]): string[] {
+  const tagged = unique(tagArtists);
+  if (tagged.length > 1) return tagged;
+  const guests: string[] = [];
+  const main = credit.replace(BRACKETED_GUEST, (_, name: string) => {
+    guests.push(name);
+    return "";
+  });
+  return unique([...main.split(GUEST), ...guests]);
+}
+
+function unique(names: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of names) {
+    const name = raw.trim();
+    const key = nameKey(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out;
+}
+
 const firstNumber = (s: string | undefined): number | null => {
   const m = s?.match(/\d+/);
   const n = m ? Number(m[0]) : NaN;

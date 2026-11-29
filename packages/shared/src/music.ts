@@ -106,14 +106,22 @@ export interface AlbumSummary {
   liked?: boolean;
 }
 
+export interface TrackArtist {
+  id: string;
+  name: string;
+}
+
 export interface TrackDto {
   id: string;
   title: string;
   albumId: string;
   album: string;
-  /** The song's own artist; differs from the album's on compilations and features. */
+  /** The song's main artist; differs from the album's on compilations. */
   artistId: string;
+  /** Everyone credited, comma-separated ("Daft Punk, Pharrell Williams"); from older servers, the artist tag as it is. */
   artist: string;
+  /** Everyone credited, main artist first. Missing from servers before 1.10. */
+  artists?: TrackArtist[];
   discNo: number | null;
   trackNo: number | null;
   durationSec: number;
@@ -319,17 +327,44 @@ export const artistImage = (a: ArtistSummary, size: 200 | 600 = 200): string | n
       ? apiPaths.albumCoverUrl(a.coverAlbumId, a.coverHash, size)
       : null;
 
-/** The line under a song in mixed lists: "Artist, Album". */
-export const songSub = (t: TrackDto): string => `${t.artist}, ${t.album}`;
-
 /** A song's length as 3:42, or blank when unknown. */
 export const songLength = (t: TrackDto): string => (t.durationSec > 0 ? clock(t.durationSec) : "");
 
 /** The number shown beside a song on its album: its track number, else its place in the list. */
 export const songNumber = (t: TrackDto, index: number): number => t.trackNo ?? index + 1;
 
-/** A song by someone other than the album's artist shows its own artist under the title. */
-export const guestArtist = (t: TrackDto, albumArtistId: string): string | null => (t.artistId !== albumArtistId ? t.artist : null);
+/** A song by someone other than the album's artist, or with a guest, shows its credit under the title. */
+export const guestArtist = (t: TrackDto, albumArtistId: string): string | null =>
+  t.artistId !== albumArtistId || songArtists(t).length > 1 ? t.artist : null;
+
+/** Everyone credited on a song, main artist first; just the main artist from older servers. */
+export const songArtists = (t: TrackDto): TrackArtist[] => t.artists ?? [{ id: t.artistId, name: t.artist }];
+
+export interface CreditPart {
+  text: string;
+  /** Set on an artist's name, which links to their page. */
+  artistId?: string;
+}
+
+/**
+ * A credit ("The Midnight feat. Nikki Flores") cut into its artists' names and the text between,
+ * so each name can link to its own page. A credit naming none of them links whole to the first.
+ */
+export function creditParts(credit: string, artists: TrackArtist[]): CreditPart[] {
+  const lower = credit.toLowerCase();
+  const parts: CreditPart[] = [];
+  let at = 0;
+  for (const a of artists) {
+    const i = lower.indexOf(a.name.toLowerCase(), at);
+    if (i < 0) continue;
+    if (i > at) parts.push({ text: credit.slice(at, i) });
+    parts.push({ text: credit.slice(i, i + a.name.length), artistId: a.id });
+    at = i + a.name.length;
+  }
+  if (!parts.length) return [{ text: credit, artistId: artists[0]?.id }];
+  if (at < credit.length) parts.push({ text: credit.slice(at) });
+  return parts;
+}
 
 /** The facts line under an album page's artist: year, song count, length. */
 export function albumFacts(a: AlbumSummary): string[] {

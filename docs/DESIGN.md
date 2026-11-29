@@ -108,7 +108,7 @@ Murmur draws its own line icons in the Lucide style: 24px viewBox, 2px round str
 
 ## Logo
 
-[`apps/server/src/app/icon.svg`](../apps/server/src/app/icon.svg) is the mark: five rounded bars in `#8e9bff` on a `#141833` rounded square. It's the browser icon and sits beside "Murmur" (22 / 800) at the top of the wide-screen sidebar. `apps/mobile/assets/icon.png` is the Android launcher icon. Don't recolour or redraw either.
+[`apps/server/src/app/icon.svg`](../apps/server/src/app/icon.svg) is the mark: five rounded bars in `#8e9bff` on a `#141833` rounded square. It's the browser icon and sits beside "Murmur" (22 / 800) at the top of the wide-screen sidebar and on first run, and at 56 above "Sign in to Murmur". `AppIcon` draws it on the web and in the app, the same in both. `apps/mobile/assets/icon.png` is the Android launcher icon. Don't recolour or redraw any of them.
 
 ## Components
 

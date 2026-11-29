@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { Pressable, type StyleProp, View, type ViewStyle } from "react-native";
+import { Pressable, Text as RNText, type StyleProp, View, type ViewStyle } from "react-native";
 import { router } from "expo-router";
 import {
   ALBUM_SORTS,
@@ -8,12 +8,14 @@ import {
   type AlbumSummary,
   artistImage,
   type ArtistSummary,
+  creditParts,
   guestArtist,
   plural,
   type UpNextSource,
+  songArtists,
   songLength,
-  songSub,
   storageKeys,
+  type TrackArtist,
   type TrackDto,
 } from "@murmur/shared/client";
 import { setLiked, useAlbum } from "@/lib/data";
@@ -34,8 +36,7 @@ import { DragHandle } from "./sortable-list";
 import { toast } from "./toast";
 import { ACTION_HEIGHT, IconButton, Text } from "./ui";
 
-// Shared by the Music tab, Album and Artist screens. The text helpers (songSub, albumPills and so
-// on) live in @murmur/shared, so the web and the app say the same thing.
+// Shared by the Music tab, Album and Artist screens. The text helpers (albumPills and so on) live in @murmur/shared, so the web and the app say the same thing.
 
 const openAlbum =(id: string) => router.push(`/album/${id}`);
 
@@ -49,6 +50,30 @@ export const addSongsToUpNext = (tracks: TrackDto[]) =>
     (err: unknown) => toast.error(err instanceof Error ? err.message : "Couldn't do that."),
   );
 export const openArtist = (id: string) => router.push(`/artist/${id}`);
+
+/**
+ * A song's credit with each artist's name opening their page, for inside a Text. A tap on a name
+ * goes to the artist; a tap anywhere else falls through to the row around it.
+ */
+export function Credit({ credit, artists, onNavigate }: { credit: string; artists: TrackArtist[]; onNavigate?: () => void }) {
+  return creditParts(credit, artists).map((part, i) =>
+    part.artistId ? (
+      // A bare RN Text, so the name keeps the line's size and colour.
+      <RNText
+        key={i}
+        accessibilityRole="link"
+        onPress={() => {
+          onNavigate?.();
+          openArtist(part.artistId!);
+        }}
+      >
+        {part.text}
+      </RNText>
+    ) : (
+      part.text
+    ),
+  );
+}
 
 /**
  * An album's menu, the same from a card's long press and the album page's ⋯ (like the web's):
@@ -384,7 +409,7 @@ function SongSheetItems({ track, onClose, hideAlbum, onAddToPlaylist }: { track:
 const usePlayingSong = (id: string) => useNowPlaying((s) => isCurrent(s, "track", id));
 
 /**
- * A song with its album's cover, title, "Artist, Album", length and heart. With `onPlay` a tap
+ * A song with its album's cover, title, artists, length and heart. With `onPlay` a tap
  * plays it, otherwise it opens its album.
  */
 export const SongRow = memo(function SongRow({
@@ -421,7 +446,7 @@ export const SongRow = memo(function SongRow({
           {track.title}
         </Text>
         <Text variant="small" numberOfLines={1}>
-          {songSub(track)}
+          <Credit credit={track.artist} artists={songArtists(track)} />
         </Text>
       </View>
       <Length track={track} />
@@ -518,7 +543,7 @@ export function TrackRow({
           </Text>
           {guest ? (
             <Text variant="small" numberOfLines={1}>
-              {guest}
+              <Credit credit={guest} artists={songArtists(track)} />
             </Text>
           ) : null}
         </View>

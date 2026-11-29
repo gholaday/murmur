@@ -8,7 +8,7 @@ import type { LibraryFolder } from "../library/folders";
 import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, extname, mimeTypeFor } from "../library/parse";
 import { createLimiter, createUnreadable, extractEmbeddedCover, probeFile } from "../library/probe";
 import { addToScan, counted, emptyStats, fileDetails, fileRows, type FoundFile, runScan, type ScanState, walkTree } from "../library/scan-loop";
-import { nameKey, sortName, trackInfo } from "./parse";
+import { nameKey, sortName, splitArtists, trackInfo } from "./parse";
 import { bumpChanges } from "../changes";
 
 // The music scanner. Unlike books, music is read file by file: a song is probed only when
@@ -58,6 +58,10 @@ export function createMusicScanner(deps: MusicScannerDeps) {
 
   const findArtist = sqlite.prepare("SELECT id FROM artists WHERE name_key = ?");
   const insertArtist = sqlite.prepare("INSERT INTO artists (id, name, name_key, sort_name, created_at) VALUES (?, ?, ?, ?, ?)");
+  const findTrack = sqlite.prepare("SELECT id FROM tracks WHERE folder_id = ? AND rel_path = ?");
+  const unlinkTrack = sqlite.prepare("DELETE FROM track_artists WHERE track_id = ?");
+  // OR IGNORE: two names in one credit can come out as the same artist.
+  const linkTrack = sqlite.prepare("INSERT OR IGNORE INTO track_artists (track_id, artist_id, position) VALUES (?, ?, ?)");
   const findAlbum = sqlite.prepare("SELECT id FROM albums WHERE artist_id = ? AND title_key = ?");
   const insertAlbum = sqlite.prepare(
     "INSERT INTO albums (id, artist_id, title, title_key, year, genre, added_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -66,12 +70,13 @@ export function createMusicScanner(deps: MusicScannerDeps) {
     "UPDATE albums SET year = COALESCE(year, ?), genre = COALESCE(genre, ?), updated_at = ? WHERE id = ?",
   );
   const upsertTrack = sqlite.prepare(`
-    INSERT INTO tracks (id, album_id, artist_id, folder_id, rel_path, title, disc_no, track_no, duration_sec,
-                        size, mtime_ms, mime_type, has_embedded_cover, added_at, missing_since)
-    VALUES (@id, @albumId, @artistId, @folderId, @relPath, @title, @discNo, @trackNo, @durationSec,
-            @size, @mtimeMs, @mimeType, @hasEmbeddedCover, @now, NULL)
+    INSERT INTO tracks (id, album_id, artist_id, artist_credit, folder_id, rel_path, title, disc_no, track_no,
+                        duration_sec, size, mtime_ms, mime_type, has_embedded_cover, added_at, missing_since)
+    VALUES (@id, @albumId, @artistId, @artistCredit, @folderId, @relPath, @title, @discNo, @trackNo,
+            @durationSec, @size, @mtimeMs, @mimeType, @hasEmbeddedCover, @now, NULL)
     ON CONFLICT (folder_id, rel_path) DO UPDATE SET
-      album_id = excluded.album_id, artist_id = excluded.artist_id, title = excluded.title,
+      album_id = excluded.album_id, artist_id = excluded.artist_id, artist_credit = excluded.artist_credit,
+      title = excluded.title,
       disc_no = excluded.disc_no, track_no = excluded.track_no, duration_sec = excluded.duration_sec,
       size = excluded.size, mtime_ms = excluded.mtime_ms, mime_type = excluded.mime_type,
       has_embedded_cover = excluded.has_embedded_cover, missing_since = NULL`);
@@ -112,11 +117,14 @@ export function createMusicScanner(deps: MusicScannerDeps) {
     const info = trackInfo(file.relPath, probe.tags);
     sqlite.transaction(() => {
       const albumArtist = artistId(info.albumArtist, now);
-      const songArtist = nameKey(info.artist) === nameKey(info.albumArtist) ? albumArtist : artistId(info.artist, now);
+      const albumArtistKey = nameKey(info.albumArtist);
+      const credited = splitArtists(info.artist, probe.artists).map((name) => (nameKey(name) === albumArtistKey ? albumArtist : artistId(name, now)));
+      const songArtist = credited[0] ?? artistId(info.artist, now);
       upsertTrack.run({
         id: newId(),
         albumId: albumId(albumArtist, info.album, info.year, info.genre, now),
         artistId: songArtist,
+        artistCredit: info.artist,
         folderId: folder.id,
         relPath: file.relPath,
         title: info.title,
@@ -129,6 +137,10 @@ export function createMusicScanner(deps: MusicScannerDeps) {
         hasEmbeddedCover: probe.hasEmbeddedCover ? 1 : 0,
         now,
       });
+      // Everyone credited, main artist first. The row keeps its id on a rescan, so look it up.
+      const { id } = findTrack.get(folder.id, file.relPath) as { id: string };
+      unlinkTrack.run(id);
+      (credited.length ? credited : [songArtist]).forEach((artist, i) => linkTrack.run(id, artist, i));
     })();
     return true;
   }
@@ -205,7 +217,10 @@ export function createMusicScanner(deps: MusicScannerDeps) {
     stats.removed = rows.removeExpired(now, deps.missingGraceMs);
     sqlite.prepare("DELETE FROM albums WHERE id NOT IN (SELECT album_id FROM tracks)").run();
     sqlite
-      .prepare("DELETE FROM artists WHERE id NOT IN (SELECT artist_id FROM albums) AND id NOT IN (SELECT artist_id FROM tracks)")
+      .prepare(
+        `DELETE FROM artists WHERE id NOT IN (SELECT artist_id FROM albums) AND id NOT IN (SELECT artist_id FROM tracks)
+           AND id NOT IN (SELECT artist_id FROM track_artists)`,
+      )
       .run();
 
     await fillCovers(images);

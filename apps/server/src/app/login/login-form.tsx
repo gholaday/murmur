@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { apiPaths, MIN_PASSWORD, SHORT_PASSWORD } from "@murmur/shared/client";
-import { EyeIcon, EyeOffIcon } from "@/web/icons";
+import { AppIcon, EyeIcon, EyeOffIcon } from "@/web/icons";
 
 export function LoginForm({ setup }: { setup: boolean }) {
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +31,10 @@ export function LoginForm({ setup }: { setup: boolean }) {
 
   return (
     <form className="login" onSubmit={onSubmit}>
-      <h1>{setup ? "Create your admin account" : "Sign in to Murmur"}</h1>
+      <div className="login-head">
+        <AppIcon size={56} />
+        <h1>{setup ? "Create your admin account" : "Sign in to Murmur"}</h1>
+      </div>
       <label className="label">
         Username
         <input className="input" name="username" autoComplete="username" required />

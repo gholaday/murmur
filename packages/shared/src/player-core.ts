@@ -9,7 +9,7 @@ import { apiPaths } from "./api-paths";
 import { storageKeys } from "./storage-keys";
 import { holdEnded, type JumpHold, offersGoBack } from "./bookmarks";
 import type { BookDetail, ChapterDto, EpisodeAdsDto, EpisodeWithShow, PlayType, ProgressItem, QueueRef, UpNextInput, UserPrefs } from "./index";
-import { albumCover, PLAY_COUNTS_AFTER_SEC, type RepeatMode, type TrackDto } from "./music";
+import { albumCover, PLAY_COUNTS_AFTER_SEC, type RepeatMode, songArtists, type TrackArtist, type TrackDto } from "./music";
 import {
   ADS_POLL_MS,
   chapterAt,
@@ -53,6 +53,8 @@ export interface Playable {
   id: string;
   title: string;
   subtitle: string | null;
+  /** A song's credited artists, for "Go to" them. Missing on songs queued before 1.10. */
+  artists?: TrackArtist[];
   coverPath: string | null;
   coverPathLarge: string | null;
   color: string | null;
@@ -123,6 +125,7 @@ export function trackToPlayable(t: TrackDto): Playable {
     chapters: [],
     podcastId: null,
     album: { id: t.albumId, title: t.album },
+    artists: songArtists(t),
     liked: !!t.liked,
     startAt: 0,
     speed: 1,

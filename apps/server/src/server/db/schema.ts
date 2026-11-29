@@ -151,10 +151,12 @@ export const tracks = sqliteTable(
     albumId: text("album_id")
       .notNull()
       .references(() => albums.id, { onDelete: "cascade" }),
-    /** The song's own artist, which differs from the album's on compilations and features. */
+    /** The song's main artist, which differs from the album's on compilations. Everyone credited is in track_artists. */
     artistId: text("artist_id")
       .notNull()
       .references(() => artists.id, { onDelete: "cascade" }),
+    /** The artist credit as tagged ("Daft Punk feat. Pharrell Williams"), for display. Null on rows from before it was kept. */
+    artistCredit: text("artist_credit"),
     /** Null once its music folder is removed; the next scan then removes the track. */
     folderId: integer("folder_id").references(() => libraryFolders.id, { onDelete: "set null" }),
     /** Relative to the music folder, forward slashes. */
@@ -175,6 +177,21 @@ export const tracks = sqliteTable(
     index("tracks_album_idx").on(t.albumId),
     index("tracks_artist_idx").on(t.artistId),
   ],
+);
+
+/** Everyone credited on a song, from splitting its credit after each music scan. Position 0 is the main artist. */
+export const trackArtists = sqliteTable(
+  "track_artists",
+  {
+    trackId: text("track_id")
+      .notNull()
+      .references(() => tracks.id, { onDelete: "cascade" }),
+    artistId: text("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.trackId, t.artistId] }), index("track_artists_artist_idx").on(t.artistId)],
 );
 
 /**

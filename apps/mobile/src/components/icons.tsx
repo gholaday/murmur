@@ -263,17 +263,20 @@ export const DragIcon = (p: IconProps) => (
     <Path d="M5 9h14M5 15h14" />
   </Icon>
 );
-/** The app icon's five-bar waveform, 64 wide unless `width` says otherwise. */
-export function Logo({ color, width = 64 }: { color: string; width?: number }) {
-  const bars = [10, 22, 34, 22, 14];
-  return (
-    <Svg width={width} height={(width * 44) / 64} viewBox="0 0 64 44">
-      {bars.map((h, i) => (
-        <Rect key={i} x={4 + i * 12} y={(44 - h) / 2} width={8} height={h} rx={4} fill={color} />
-      ))}
-    </Svg>
-  );
-}
+/**
+ * The app icon: audio bars whose tops trace an M, on deep navy, as on the web and the launcher.
+ * Fixed colours, not the theme's. Drawn on a 29 unit grid so the bar edges stay sharp.
+ */
+export const AppIcon = ({ size = 29 }: { size?: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 29 29">
+    <Rect width={29} height={29} rx={7} fill="#141833" />
+    <Rect x={3} y={7} width={3} height={15} rx={1.5} fill="#8E9BFF" />
+    <Rect x={8} y={11} width={3} height={11} rx={1.5} fill="#8E9BFF" />
+    <Rect x={13} y={14} width={3} height={8} rx={1.5} fill="#8E9BFF" />
+    <Rect x={18} y={11} width={3} height={11} rx={1.5} fill="#8E9BFF" />
+    <Rect x={23} y={7} width={3} height={15} rx={1.5} fill="#8E9BFF" />
+  </Svg>
+);
 export const UploadIcon = (p: IconProps) => (
   <Icon {...p}>
     <Path d="M12 16V4M7 9l5-5 5 5M4 20h16" />

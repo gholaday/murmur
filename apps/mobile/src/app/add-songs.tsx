@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FlatList, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { albumCover, type PlaylistDetail, songSub, type TrackDto } from "@murmur/shared/client";
+import { albumCover, type PlaylistDetail, type TrackDto } from "@murmur/shared/client";
 import { Cover } from "@/components/cover";
 import { AddCircleIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
@@ -145,7 +145,7 @@ function AddSongRow({ song, added, name, onToggle }: { song: TrackDto; added: bo
           {song.title}
         </Text>
         <Text variant="small" numberOfLines={1}>
-          {songSub(song)}
+          {song.artist}
         </Text>
       </View>
       <IconButton label={added ? `Remove ${song.title} from ${name}` : `Add ${song.title} to ${name}`} onPress={onToggle} style={{ width: 44, height: 44, marginRight: -10 }}>

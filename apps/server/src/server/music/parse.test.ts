@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nameKey, sortName, trackInfo, UNKNOWN_ALBUM, UNKNOWN_ARTIST, VARIOUS_ARTISTS } from "./parse";
+import { nameKey, sortName, splitArtists, trackInfo, UNKNOWN_ALBUM, UNKNOWN_ARTIST, VARIOUS_ARTISTS } from "./parse";
 
 describe("trackInfo", () => {
   it("takes everything from tags when they're there", () => {
@@ -65,5 +65,30 @@ describe("names", () => {
   it("sorts without a leading The", () => {
     expect(sortName("The Beatles")).toBe("beatles");
     expect(sortName("Theory of a Deadman")).toBe("theory of a deadman");
+  });
+});
+
+describe("splitArtists", () => {
+  it("uses separate tag values when there are several", () => {
+    expect(splitArtists("Daft Punk", ["Daft Punk", "Pharrell Williams"])).toEqual(["Daft Punk", "Pharrell Williams"]);
+    expect(splitArtists("Daft Punk", ["Daft Punk"])).toEqual(["Daft Punk"]);
+  });
+
+  it("splits the credit on feat. only", () => {
+    expect(splitArtists("Daft Punk feat. Pharrell Williams", [])).toEqual(["Daft Punk", "Pharrell Williams"]);
+    expect(splitArtists("A ft. B", [])).toEqual(["A", "B"]);
+    expect(splitArtists("A Featuring B", [])).toEqual(["A", "B"]);
+    expect(splitArtists("Mumford & Sons feat. Tyler, The Creator", [])).toEqual(["Mumford & Sons", "Tyler, The Creator"]);
+    expect(splitArtists("Simon & Garfunkel", [])).toEqual(["Simon & Garfunkel"]);
+  });
+
+  it("finds guests in brackets", () => {
+    expect(splitArtists("A (feat. B)", [])).toEqual(["A", "B"]);
+    expect(splitArtists("A [ft. B]", [])).toEqual(["A", "B"]);
+  });
+
+  it("drops repeated names", () => {
+    expect(splitArtists("A feat. a", [])).toEqual(["A"]);
+    expect(splitArtists("Solo", [])).toEqual(["Solo"]);
   });
 });

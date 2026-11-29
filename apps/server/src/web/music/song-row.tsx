@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { albumCover, songLength, songSub, type TrackDto } from "@murmur/shared/client";
+import { albumCover, songArtists, songLength, type TrackDto } from "@murmur/shared/client";
+import { Credit } from "./credit";
 import { Cover } from "../cover";
 import { Mixer } from "../mixer";
 import { useNowPlaying } from "../player/engine";
@@ -10,19 +11,17 @@ import { LikeButton } from "./likes";
 import { SongMenuButton } from "./song-menu";
 
 /**
- * A song with its album's cover, title, "Artist, Album" and length. With `onPlay` the row plays it,
+ * A song with its album's cover, title, artists (each linking to their page) and length. With `onPlay` the row plays it,
  * otherwise it opens the album. Every row has its heart. In a list that's dragged into order,
  * `sortable` gives the row its place and a drag handle.
  */
 export function SongRow({
   track,
-  sub,
   onPlay,
   menuExtra,
   sortable,
 }: {
   track: TrackDto;
-  sub?: string;
   onPlay?: () => void;
   /** More items for the song's ⋯ menu, such as removing it from a playlist. */
   menuExtra?: (close: () => void) => React.ReactNode;
@@ -37,7 +36,9 @@ export function SongRow({
       </span>
       <span className="list-row-main">
         <span className="list-row-title">{track.title}</span>
-        <span className="list-row-sub">{sub ?? songSub(track)}</span>
+        <span className="list-row-sub">
+          <Credit credit={track.artist} artists={songArtists(track)} nested />
+        </span>
       </span>
     </>
   );

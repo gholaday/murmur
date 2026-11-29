@@ -30,7 +30,7 @@ it("takes author and series from folders, not tags", () => {
 });
 
 function file(name: string, durationSec: number, tags: Record<string, string> = {}, chapters: ScannedAudioFile["probe"]["chapters"] = []): ScannedAudioFile {
-  return { name, relPath: `A/B/${name}`, size: 1, mtimeMs: 1, probe: { durationSec, tags, chapters, hasEmbeddedCover: false } };
+  return { name, relPath: `A/B/${name}`, size: 1, mtimeMs: 1, probe: { durationSec, tags, artists: [], chapters, hasEmbeddedCover: false } };
 }
 
 describe("buildBookMetadata", () => {

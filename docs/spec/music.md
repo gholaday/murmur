@@ -5,10 +5,11 @@ Music is optional. It comes from one or more music folders, set up like the book
 ## Scanning
 
 - Music is read file by file, not folder by folder, and a file is probed again only when its size or modified time changes. One that can't be read isn't tried again for a day unless it changes or an admin taps Rescan (books and videos too; for videos, not when the add-on was down). It has its own watcher, and a song whose file is gone is removed after `MISSING_GRACE_DAYS` (7 days).
-- Albums are grouped by album artist plus album title. The album artist falls back to the song's artist. A song by someone other than the album artist (a compilation or a feature) is filed under the album and listed on its own artist's page under Appears on.
+- Albums are grouped by album artist plus album title. The album artist falls back to the song's artist.
+- **Several artists:** a song is linked to everyone credited on it (`track_artists`, main artist first; `tracks.artist_id` is the main one). They come from the tags' separate artist values when there are several: Picard's ARTISTS (read from `TXXX:ARTISTS` in MP3s, which music-metadata doesn't map) or an artist tag with several values, such as Contributing artists. Otherwise the credit is split only on "feat.", "ft." and "featuring", bare or in brackets; "&", ",", ";" and "/" never split, so "Simon & Garfunkel" stays one. Songs show their artists comma-separated ("The Midnight, Nikki Flores"), each name linking to its artist (web and app); the tagged credit is kept for search (`artist_credit`). A song credited to someone other than the album artist is listed on their page under Appears on. The Artists list shows only artists with albums of their own; ones who only feature are reached from songs and search.
 - **Untagged files:** the folder is the album, its parent folder the artist, and the file name the title. A leading `01 - ` is the track number, and `CD 1`, `Disc 2` or `Part 3` folders belong to the album above them.
 - **Covers:** `cover.jpg`, `folder.jpg` or `front.jpg` in the album folder, else the first song's embedded picture.
-- Older ID3 tags split "AC/DC" on the slash. The parts are joined back when the joined name is the album artist.
+- Older ID3 tags (v2.3 and before) split artists on "/", so their values are always joined back: "AC/DC" is one artist.
 - The grouping rules are in `music/parse.ts`, with unit tests.
 
 ## The Music section
@@ -79,7 +80,7 @@ The books pattern, for albums: matched on their own after each scan when a resul
 
 ## Artist photos
 
-- After each music scan, Deezer is searched by name for album artists with no photo. A match counts only when the names are the same once normalised; with several, the one with the most fans wins. Nothing found is tried again after 30 days.
+- After each music scan, Deezer is searched by name for artists with no photo, featured ones included. A match counts only when the names are the same once normalised; with several, the one with the most fans wins. Nothing found is tried again after 30 days.
 - Photos are kept in `artist_photos` by name key, so a rescan that recreates the artist keeps them. Without one, the artist shows their newest album's cover.
 - "Change photo…" on the artist page (admins) picks another or goes back to the album cover.
 

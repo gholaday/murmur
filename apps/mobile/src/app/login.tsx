@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { EyeIcon, EyeOffIcon, Logo } from "@/components/icons";
+import { AppIcon, EyeIcon, EyeOffIcon } from "@/components/icons";
 import { Button, Field, IconButton, Text, type TextInputRef } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { useTheme } from "@/theme";
@@ -48,7 +48,7 @@ export default function Login() {
         }}
       >
         <View style={{ alignItems: "center", gap: 14 }}>
-          <Logo color={t.accent} />
+          <AppIcon size={56} />
           <Text variant="title">Sign in to Murmur</Text>
         </View>
 

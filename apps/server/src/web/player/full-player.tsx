@@ -55,6 +55,7 @@ import {
 import { Sheet, SheetItem } from "../sheet";
 import { Chip, Chips, CountPill, EmptyState } from "../ui";
 import { UpNextSheet } from "../up-next";
+import { Credit } from "../music/credit";
 import { AD_MODES, adBreak, adModeFor, adPrefsStore, setShowMode, useAdPrefs } from "./ad-prefs";
 import { CastButton } from "../cast/cast-button";
 import { cssMs, isNarrow } from "../css-vars";
@@ -316,7 +317,15 @@ export function FullPlayer() {
             <h1 className="player-title">
               <Marquee text={item.title} />
             </h1>
-            <div className="player-sub">{multiChapter && !segmented && chapter ? chapter.title : item.subtitle}</div>
+            <div className="player-sub">
+              {multiChapter && !segmented && chapter ? (
+                chapter.title
+              ) : song && item.artists && item.subtitle ? (
+                <Credit credit={item.subtitle} artists={item.artists} onNavigate={() => setExpanded(false)} />
+              ) : (
+                item.subtitle
+              )}
+            </div>
           </div>
           {song ? (
             <LikeButton key={item.id} title={item.title} liked={!!item.liked} change={{ trackIds: [item.id] }} size={24} />
