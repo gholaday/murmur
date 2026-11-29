@@ -27,8 +27,11 @@ const MAX_DAYS_AHEAD = 2;
 /** The most finished books a period names. */
 const MAX_FINISHED = 50;
 
-/** Stores a device's running totals; each row keeps the larger of what it had and what came in. */
-export function saveListening(ctx: AppContext, userId: number, report: ListeningReport): number {
+/**
+ * Stores a device's running totals; each row keeps the larger of what it had and what came in.
+ * Also says which item grew most, the one playing now, or null when nothing grew.
+ */
+export function saveListening(ctx: AppContext, userId: number, report: ListeningReport): { saved: number; grew: { itemType: StatsType; itemId: string } | null } {
   const latest = localDay(Date.now() + MAX_DAYS_AHEAD * 86_400_000);
   const upsert = ctx.sqlite.prepare(`
     INSERT INTO listening_days (user_id, client_id, day, item_type, item_id, listened_sec, content_sec)
@@ -36,15 +39,23 @@ export function saveListening(ctx: AppContext, userId: number, report: Listening
     ON CONFLICT (user_id, client_id, day, item_type, item_id) DO UPDATE SET
       listened_sec = MAX(listened_sec, excluded.listened_sec),
       content_sec = MAX(content_sec, excluded.content_sec)`);
+  const had = ctx.sqlite.prepare("SELECT listened_sec AS sec FROM listening_days WHERE user_id = ? AND client_id = ? AND day = ? AND item_type = ? AND item_id = ?");
   let saved = 0;
+  let grew: { itemType: StatsType; itemId: string } | null = null;
+  let most = 0;
   ctx.sqlite.transaction(() => {
     for (const item of report.items) {
       if (item.day > latest) continue;
+      const before = (had.get(userId, report.clientId, item.day, item.itemType, item.itemId) as { sec: number } | undefined)?.sec ?? 0;
+      if (item.listenedSec - before > most) {
+        most = item.listenedSec - before;
+        grew = { itemType: item.itemType, itemId: item.itemId };
+      }
       upsert.run({ userId, clientId: report.clientId, ...item });
       saved++;
     }
   })();
-  return saved;
+  return { saved, grew };
 }
 
 interface DayRow {
@@ -219,6 +230,15 @@ export async function getStats(ctx: AppContext, userId: number, period: StatsPer
   };
 }
 
+/**
+ * The top things in a set of totals ("type:id" to seconds), as Stats builds them. The dashboard
+ * passes everyone's totals added up, with `everyone` so a song's plays are everyone's too; `userId`
+ * is whose view of the library (edits and hiding) names them.
+ */
+export async function statsTop(ctx: AppContext, userId: number, byItem: Map<string, number>, count: number, everyone = false): Promise<StatsTop[]> {
+  return [...(await topBooks(ctx, userId, byItem, count)), ...topPodcasts(ctx, byItem, count), ...musicStats(ctx, userId, byItem, count, everyone).top, ...watchStats(ctx, byItem, count).top];
+}
+
 /** The items of one type, longest first. */
 function longest(byItem: Map<string, number>, type: StatsType): Array<[string, number]> {
   return [...byItem]
@@ -264,7 +284,7 @@ function topPodcasts(ctx: AppContext, byItem: Map<string, number>, count: number
 }
 
 /** The albums and songs you spent longest on, songs with how many times you've played them; and songs and albums played. */
-function musicStats(ctx: AppContext, userId: number, byItem: Map<string, number>, count: number): { top: StatsTop[]; songsPlayed: number; albumsPlayed: number } {
+function musicStats(ctx: AppContext, userId: number, byItem: Map<string, number>, count: number, everyone = false): { top: StatsTop[]; songsPlayed: number; albumsPlayed: number } {
   const trackIds = longest(byItem, "track").map(([id]) => id);
   const tracks = tracksByIds(ctx, userId, trackIds);
   if (!tracks.length) return { top: [], songsPlayed: 0, albumsPlayed: 0 };
@@ -275,7 +295,9 @@ function musicStats(ctx: AppContext, userId: number, byItem: Map<string, number>
   const playedAlbums = [...albums].filter(([, sec]) => sec >= STATS_MIN_SEC.album);
   const topAlbums = playedAlbums.sort((a, b) => b[1] - a[1]).slice(0, count);
   const topSongs = [...played].sort((a, b) => secOf(b.id) - secOf(a.id)).slice(0, count);
-  const plays = ctx.sqlite.prepare("SELECT count FROM track_plays WHERE user_id = ? AND track_id = ?");
+  const everyones = ctx.sqlite.prepare("SELECT SUM(count) AS count FROM track_plays WHERE track_id = ?");
+  const yours = ctx.sqlite.prepare("SELECT count FROM track_plays WHERE user_id = ? AND track_id = ?");
+  const plays = (id: string) => (everyone ? everyones.get(id) : yours.get(userId, id)) as { count: number | null } | undefined;
   return {
     songsPlayed: played.length,
     albumsPlayed: playedAlbums.length,
@@ -285,7 +307,7 @@ function musicStats(ctx: AppContext, userId: number, byItem: Map<string, number>
         return { kind: "album" as const, id, title: album.album, coverHash: album.coverHash, sec: Math.round(sec) };
       }),
       ...topSongs.map((song) => {
-        const played = plays.get(userId, song.id) as { count: number } | undefined;
+        const played = plays(song.id);
         return { kind: "song" as const, id: song.id, title: song.title, coverHash: song.coverHash, albumId: song.albumId, plays: played?.count ?? 0, sec: Math.round(secOf(song.id)) };
       }),
     ],

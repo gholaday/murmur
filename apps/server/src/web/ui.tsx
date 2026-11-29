@@ -106,12 +106,12 @@ export function Description({ text, longerThan = 220, lines }: { text: string; l
 }
 
 /** Goes back, or to `fallback` when the page was opened directly. */
-function BackButton({ fallback = "/", onClick }: { fallback?: string; onClick?: () => void }) {
+function BackButton({ fallback = "/", onClick, className = "" }: { fallback?: string; onClick?: () => void; className?: string }) {
   const router = useRouter();
   return (
     <button
       type="button"
-      className="icon-btn"
+      className={className ? `icon-btn ${className}` : "icon-btn"}
       aria-label="Back"
       onClick={onClick ?? (() => (window.history.length > 1 ? router.back() : router.push(fallback)))}
     >
@@ -156,16 +156,19 @@ export function NestedHead({
   actions,
   fallback,
   onBack,
+  backOnPhoneOnly,
 }: {
   title: string;
   sub?: React.ReactNode;
   actions?: React.ReactNode;
   fallback?: string;
   onBack?: () => void;
+  /** For a page the wide sidebar opens (the Dashboard): no back arrow there, only on phones. */
+  backOnPhoneOnly?: boolean;
 }) {
   return (
-    <div className="nested-head">
-      <BackButton fallback={fallback} onClick={onBack} />
+    <div className={`nested-head${backOnPhoneOnly ? " back-phone-only" : ""}`}>
+      <BackButton fallback={fallback} onClick={onBack} className={backOnPhoneOnly ? "nested-back" : ""} />
       <div className="nested-text">
         <h1 className="page-title nested-title" title={title}>
           {title}

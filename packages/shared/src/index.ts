@@ -883,6 +883,7 @@ export * from "./bookmarks";
 export * from "./bulk";
 export * from "./cast";
 export * from "./changes";
+export * from "./dashboard";
 export * from "./edit";
 export * from "./format";
 export * from "./hidden";

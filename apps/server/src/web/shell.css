@@ -45,6 +45,7 @@
   white-space: nowrap;
 }
 .tab[aria-current="page"] { color: var(--accent); font-weight: 700; }
+.tab-wide { display: none; }
 
 /* The search page's box: stays at the top while the results scroll, under a StickyHead if the page has one. */
 .search-bar { position: sticky; top: var(--sticky-head, 0px); z-index: 5; display: flex; align-items: center; padding: 8px 0; margin: -8px 0 4px; background: var(--bg); }
@@ -86,6 +87,7 @@
     align-items: stretch;
     gap: 4px;
   }
+  .tab-wide { display: flex; }
   .tabs-brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: -0.4px; padding: 0 12px 20px; }
   .tab { flex: none; align-self: auto; flex-direction: row; justify-content: flex-start; gap: 14px; height: 46px; padding: 0 12px; border-radius: 12px; font-size: 14px; }
   .tab:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }

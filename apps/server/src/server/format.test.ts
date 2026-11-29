@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { changedFields, changedRows, clock, duration, saveLabel, shortDate, timeLeft } from "@murmur/shared/client";
+import { changedFields, changedRows, clock, duration, formatSize, saveLabel, shortDate, timeAgo, timeLeft, upFor } from "@murmur/shared/client";
 
 it("counts an edit sheet's changes, one per added, removed or changed row", () => {
   const same = (a: string, b: string) => a === b;
@@ -43,4 +43,26 @@ it("says Today and Yesterday by calendar day, across a daylight saving change", 
   expect(shortDate(at(2026, 11, 1), at(2026, 11, 2, 0))).toBe("Yesterday");
   expect(shortDate(at(2026, 10, 24), at(2026, 10, 25, 23))).toBe("Yesterday");
   expect(shortDate(at(2026, 10, 25), at(2026, 10, 26, 0))).toBe("Yesterday");
+});
+
+it("says how long ago and how long up in plain words", () => {
+  const now = Date.UTC(2026, 10, 28, 12);
+  expect(timeAgo(now - 20_000, now)).toBe("Just now");
+  expect(timeAgo(now - 12 * 60_000, now)).toBe("12m ago");
+  expect(timeAgo(now - 3 * 3_600_000, now)).toBe("3h ago");
+  // By the calendar, like the backup line: two days back is never Yesterday.
+  const noon = new Date(2026, 10, 28, 12).getTime();
+  expect(timeAgo(new Date(2026, 10, 27, 1).getTime(), noon)).toBe("Yesterday");
+  expect(timeAgo(new Date(2026, 10, 26, 23).getTime(), noon)).not.toBe("Yesterday");
+  expect(upFor(30)).toBe("1 minute");
+  expect(upFor(40 * 60)).toBe("40 minutes");
+  expect(upFor(5 * 3600 + 120)).toBe("5 hours");
+  expect(upFor(6 * 86_400 + 4 * 3600)).toBe("6 days, 4 hours");
+  expect(upFor(86_400)).toBe("1 day");
+});
+
+it("sizes files in KB, MB, GB and TB", () => {
+  expect(formatSize(340 * 1024 ** 2)).toBe("340 MB");
+  expect(formatSize(1.2 * 1024 ** 3)).toBe("1.2 GB");
+  expect(formatSize(1.8 * 1024 ** 4)).toBe("1.8 TB");
 });

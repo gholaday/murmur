@@ -317,8 +317,8 @@ function Ring({ stats, kinds, today, year, eyebrow, note }: { stats: StatsDto; k
   );
 }
 
-/** The period's top things, longest first. */
-function TopItems({ stats, picked, kinds, year }: { stats: StatsDto; picked: StatsKind | null; kinds: StatsKind[]; year?: number }) {
+/** The period's top things, longest first. The dashboard shows everyone's with it. */
+export function TopItems({ stats, picked, kinds, year }: { stats: Pick<StatsDto, "period" | "top">; picked: StatsKind | null; kinds: StatsKind[]; year?: number }) {
   const { title, items } = statsTopItems(stats, picked, kinds, year);
   if (!items.length) return null;
   return (

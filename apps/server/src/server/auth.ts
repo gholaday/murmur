@@ -147,3 +147,12 @@ export function requireAdmin(ctx: AppContext, req: Request): UserDto {
 export function isSecureRequest(req: Request): boolean {
   return req.headers.get("x-forwarded-proto") === "https" || new URL(req.url).protocol === "https:";
 }
+
+/** The device a request comes from, as the dashboard names it: the app's device name, else "Android app" or "Web player". */
+export function requestDevice(ctx: AppContext, req: Request): string {
+  const found = tokenFromRequest(req);
+  const s = found
+    ? (ctx.sqlite.prepare("SELECT kind, device_name AS name FROM sessions WHERE id = ?").get(sha256(found.token)) as { kind: "web" | "app"; name: string | null } | undefined)
+    : undefined;
+  return s?.name || (s?.kind === "app" ? "Android app" : "Web player");
+}

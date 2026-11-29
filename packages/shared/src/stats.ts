@@ -280,7 +280,7 @@ export const statsTotalLabel = (picked: StatsKind | null, period: StatsPeriod): 
  * All kinds: the top of each kind, labelled as such, then the rest longest first, leaving songs out
  * as the top song's album card names it. One kind: its own longest first, songs included.
  */
-export function statsTopItems(s: StatsDto, picked: StatsKind | null, kinds: StatsKind[], year?: number): { title: string; items: Array<{ top: StatsTop; label: string; sub: string }> } {
+export function statsTopItems(s: Pick<StatsDto, "period" | "top">, picked: StatsKind | null, kinds: StatsKind[], year?: number): { title: string; items: Array<{ top: StatsTop; label: string; sub: string }> } {
   const mine = s.top.filter((t) => kinds.includes(statsTopKind(t)));
   const song = mine.find((t) => t.kind === "song");
   const ranked = mine.filter((t) => (picked ? statsTopKind(t) === picked : t.kind !== "song")).sort((a, b) => b.sec - a.sec);

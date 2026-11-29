@@ -117,6 +117,7 @@ Optional. More in [Watch](watch.md).
 
 - Multiple users, each with their own progress, subscriptions, queue, music and playlists
 - The first account is the admin, who manages users and library settings
+- Admins have a Dashboard on the web (the sidebar on wide screens, You > Server on a phone; not in the app): time played by everyone for Week, Month, Year or All time split by kind, how many people were active, the library's size, the episode cache, who is playing what now and on which device, how full each disk under Murmur's folders is (Murmur's own files shown apart, and "Almost full" from 90%), each person's time and when they were last seen, recent activity (finished things, follows, sign-ins, what scans added), everyone's top things, and the server's state: uptime, scans, ad detection, the video add-on and the database size. It asks again every 30 seconds while open. Its totals are each person's Stats added up, so they always agree
 - Login with username and password; the app keeps a long-lived token
 
 ---

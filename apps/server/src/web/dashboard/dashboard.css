@@ -1,0 +1,45 @@
+/* ---------- Dashboard (admins, web only) ---------- */
+
+.dash-body { display: flex; flex-direction: column; gap: 32px; margin-top: 24px; animation: fade-in 0.2s ease-out; }
+.dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.dash-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px; border-radius: var(--radius); background: var(--surface); }
+.dash-big { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dash-tile .dash-bar { margin-top: 8px; }
+.dash-split { display: flex; gap: 2px; height: 6px; margin-top: 8px; border-radius: 3px; overflow: hidden; }
+.dash-split span { flex-basis: 0; }
+.dash-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.dash-key > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dash-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dash-section > .section-title { display: flex; align-items: center; gap: 8px; margin: 0; }
+.dash-rows { display: flex; flex-direction: column; }
+.dash-rows > * { border-bottom: 1px solid var(--line); }
+.dash-rows > :last-child { border-bottom: 0; }
+.dash-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 0; }
+.dash-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.dash-title { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-num { flex-shrink: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dash-activity { min-width: 0; font-size: 14px; }
+.dash-playing { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+.dash-cover { width: 48px; height: 48px; flex-shrink: 0; border-radius: 8px; object-fit: cover; }
+.dash-cover.poster { width: 34px; }
+.dash-device { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; width: 180px; flex-shrink: 0; min-width: 0; text-align: right; }
+.dash-device .muted { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-bar { display: flex; width: 100%; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.dash-bar.thin { height: 3px; }
+.dash-bar > span { flex-shrink: 0; height: 100%; }
+.dash-bar .accent, .dash-swatch.accent { background: var(--accent); }
+.dash-bar .other, .dash-swatch.other { background: var(--faint); }
+.dash-swatch { width: 10px; height: 10px; border-radius: 3px; }
+.dash-disk { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; }
+.dash-disk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.dash-disk-head .error { font-weight: 700; }
+.dash-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px; }
+.dash .stats-top { margin-top: 0; }
+@media (max-width: 599px) {
+  .dash-device { width: 96px; }
+}
+.dash .setting-value.error { color: var(--danger); }
+/* Murmur's share of a big disk can be a sliver; it still shows. */
+.dash-bar > .accent { min-width: 3px; }
+.dash-failed { margin: 12px 0 0; }

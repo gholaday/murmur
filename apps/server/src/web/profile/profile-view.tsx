@@ -181,6 +181,9 @@ export function ProfileView({
           <UsersCard me={user} users={users} onChanged={refresh} />
         ) : tab === "server" ? (
           <>
+            <SettingsGroup>
+              <SettingLink title="Dashboard" href="/dashboard" />
+            </SettingsGroup>
             <VersionCard version={server.version} devBuild={server.devBuild} updates={server.updates} backup={server.backup} />
             <AppCard version={server.version} devBuild={server.devBuild} />
             {watch.enabled ? <TmdbCredit /> : null}

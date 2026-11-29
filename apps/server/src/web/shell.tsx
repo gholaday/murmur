@@ -8,7 +8,8 @@ import { librarySections, type LibrarySection, storageKeys, type UserPrefs } fro
 import { startCast } from "./cast/cast";
 import { useDragToScroll } from "./drag-scroll";
 import { useLiveChanges } from "./live-changes";
-import { AppIcon, LibraryIcon, PodcastIcon, ProfileIcon, SearchIcon } from "./icons";
+import { useAdmin } from "./admin";
+import { AppIcon, DashboardIcon, LibraryIcon, PodcastIcon, ProfileIcon, SearchIcon } from "./icons";
 import { forgetLikes } from "./music/likes";
 import { FullPlayer } from "./player/full-player";
 import { MiniPlayer } from "./player/mini-player";
@@ -66,6 +67,7 @@ export function Shell({ tabs, stamp, children }: { tabs: UserPrefs["tabs"]; /** 
   useEffect(() => forgetLikes(), [pathname]);
 
   // Library opens the section you were last in.
+  const { isAdmin } = useAdmin();
   const sections = librarySections(tabs);
   const here = sectionOf(pathname);
   const [last, setLast] = useState<LibrarySection | null>(null);
@@ -86,6 +88,8 @@ export function Shell({ tabs, stamp, children }: { tabs: UserPrefs["tabs"]; /** 
     { href: libraryHref, label: "Library", Icon: LibraryIcon, current: here !== null, shown: sections.length > 0 },
     { href: "/podcasts", label: "Podcasts", Icon: PodcastIcon, current: pathname.startsWith("/podcasts"), shown: !!tabs.podcasts },
     { href: "/you", label: "You", Icon: ProfileIcon, current: pathname.startsWith("/you"), shown: true },
+    // Wide screens only (shell.css); phones open it from You > Server.
+    { href: "/dashboard", label: "Dashboard", Icon: DashboardIcon, current: pathname.startsWith("/dashboard"), shown: isAdmin, wide: true },
   ].filter((t) => t.shown);
 
   const video = useVideo();
@@ -100,8 +104,8 @@ export function Shell({ tabs, stamp, children }: { tabs: UserPrefs["tabs"]; /** 
             <AppIcon />
             Murmur
           </div>
-          {items.map(({ href, label, Icon, current }) => (
-            <Link key={label} href={href} className="tab" aria-current={current ? "page" : undefined}>
+          {items.map(({ href, label, Icon, current, wide }) => (
+            <Link key={label} href={href} className={wide ? "tab tab-wide" : "tab"} aria-current={current ? "page" : undefined}>
               <Icon />
               <span>{label}</span>
             </Link>

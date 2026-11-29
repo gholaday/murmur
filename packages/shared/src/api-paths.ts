@@ -169,6 +169,8 @@ export const apiPaths = {
   /** StatsDto. */
   stats: (q: { period: string; today: string; tz: string; year?: number | null }) =>
     `/api/stats?${new URLSearchParams({ period: q.period, today: q.today, tz: q.tz, ...(q.year ? { year: String(q.year) } : {}) })}`,
+  /** Admins: the server dashboard for a Stats period (DashboardDto, web only). */
+  dashboard: (q: { period: string; today: string; tz: string }) => `/api/server/dashboard?${new URLSearchParams(q)}`,
   /** LibraryAdminDto: counts and scan status. */
   libraryAdmin: "/api/library/admin",
   /** POST starts a scan. */

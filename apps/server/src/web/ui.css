@@ -17,6 +17,7 @@
 .back-row { margin: -12px 0 4px -8px; }
 /* A nested screen's head: back arrow, title and actions on one row. A long title ends in "…". */
 .nested-head { display: flex; align-items: center; gap: 6px; min-height: 48px; margin: -12px 0 14px -8px; }
+@media (min-width: 900px) { .back-phone-only { margin-left: 0; } .back-phone-only > .nested-back { display: none; } }
 .nested-text { flex: 1; min-width: 0; }
 .nested-title { font-size: 22px; letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nested-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0; }
