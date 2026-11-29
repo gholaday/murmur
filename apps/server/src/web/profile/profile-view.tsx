@@ -9,6 +9,7 @@ import {
   errorText,
   gigabytes,
   KEEP_PER_SHOW_OPTIONS,
+  scanProblem,
   scanStatusText,
   type LibraryAdminDto,
   type ScanStatusDto,
@@ -484,7 +485,7 @@ function TmdbCredit() {
 function ScanRow({ title, scan: initial, kind }: { title: string; scan: ScanStatusDto; kind: ScanKind }) {
   const { scan, running, rescan } = useLiveScan(kind, initial);
   return (
-    <Setting title={title} sub={<SettingSub error={!running && !!scan.lastError}>{scanStatusText(scan, kind)}</SettingSub>}>
+    <Setting title={title} sub={<SettingSub error={!!scanProblem(scan)}>{scanStatusText(scan, kind)}</SettingSub>}>
       <button type="button" className={`btn ${running ? "spinning" : ""}`} disabled={running} onClick={() => void rescan()}>
         <RefreshIcon size={16} /> Rescan
       </button>

@@ -10,6 +10,7 @@ import {
   plural,
   type ScanKind,
   type ScanStatusDto,
+  scanProblem,
   scanStatusText,
   stepLabel,
 } from "@murmur/shared/client";
@@ -122,7 +123,7 @@ function KindRow({ kind, title, list, scan, count, empty }: { kind: ScanKind; ti
                   {f.path}
                 </Text>
               ))}
-              <Sub danger={!scan.running && !!scan.lastError}>{scanStatusText(scan, kind)}</Sub>
+              <Sub danger={!!scanProblem(scan)}>{scanStatusText(scan, kind)}</Sub>
             </>
           ) : (
             <Sub>{empty}</Sub>

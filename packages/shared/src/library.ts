@@ -41,7 +41,15 @@ export interface ScanStatusDto {
   lastError: string | null;
   /** While running, once it has found what to scan: items done of the total (1.7.1 on; absent before). */
   progress?: { done: number; total: number } | null;
+  /**
+   * Set when the folders aren't being watched for changes, so new files only show at the next
+   * periodic scan: the line You > Library shows in red (1.9.1 on; absent before).
+   */
+  watchProblem?: string | null;
 }
+
+/** The scan's problem to show in red, if any: a failed scan, or folders not being watched. */
+export const scanProblem = (scan: ScanStatusDto): string | null => (scan.running ? null : (scan.lastError ?? scan.watchProblem ?? null));
 
 export type ScanKind = "books" | "music" | "watch";
 
@@ -69,7 +77,8 @@ export function scanStatusText(scan: ScanStatusDto, kind?: ScanKind, now = Date.
     const [one, many] = SCAN_NOUN[kind];
     return `Scanning, ${p.done.toLocaleString("en-US")} of ${p.total.toLocaleString("en-US")} ${p.total === 1 ? one : many}`;
   }
-  if (scan.lastError) return scan.lastError;
+  const problem = scanProblem(scan);
+  if (problem) return problem;
   if (!scan.lastFinishedAt) return "Not scanned yet";
   const mins = Math.round((now - scan.lastFinishedAt) / 60_000);
   if (mins < 1) return "Scanned just now";

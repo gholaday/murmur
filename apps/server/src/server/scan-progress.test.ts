@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { scanShare, scanStatusText, type ScanStatusDto } from "@murmur/shared";
+import { scanProblem, scanShare, scanStatusText, type ScanStatusDto } from "@murmur/shared";
 import { addToScan, counted, createScanState } from "./library/scan-loop";
 
 const running = (progress: ScanStatusDto["progress"]): ScanStatusDto => ({ running: true, lastFinishedAt: null, lastError: null, progress });
@@ -26,4 +26,13 @@ it("counts each item once however its import ends, as folders add to the total",
   })).map((p) => p.catch(() => undefined)));
   addToScan(state, 3);
   expect(state.progress).toEqual({ done: 2, total: 5 });
+});
+
+it("says when the folders aren't watched, after a failed scan and never over a running one", () => {
+  const idle: ScanStatusDto = { running: false, lastFinishedAt: Date.now(), lastError: null, watchProblem: "Not watching" };
+  expect(scanStatusText(idle)).toBe("Not watching");
+  expect(scanProblem(idle)).toBe("Not watching");
+  expect(scanProblem({ ...idle, lastError: "Folder missing" })).toBe("Folder missing");
+  expect(scanProblem({ ...idle, running: true })).toBeNull();
+  expect(scanProblem({ ...idle, watchProblem: undefined })).toBeNull();
 });

@@ -27,6 +27,7 @@ import {
   type ScanKind,
   scanShare,
   type ScanStatusDto,
+  scanProblem,
   scanStatusText,
   SHORT_NEW_PASSWORD,
   SHORT_PASSWORD,
@@ -784,7 +785,7 @@ function ScanRow({ kind, title, scan: live }: { kind: ScanKind; title: string; s
 
   return (
     <View>
-      <SetRow title={title} sub={<Sub danger={!scan.running && !!scan.lastError}>{scanStatusText(scan, kind)}</Sub>}>
+      <SetRow title={title} sub={<Sub danger={!!scanProblem(scan)}>{scanStatusText(scan, kind)}</Sub>}>
         <RowAction label="Rescan" icon={<RefreshIcon size={18} color={t.accent} />} spinning={scan.running} onPress={() => void rescan()} />
       </SetRow>
       <ScanBar scan={scan} />

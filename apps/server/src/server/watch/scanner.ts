@@ -449,7 +449,10 @@ export function createWatchScanner(deps: WatchScannerDeps) {
     });
   }
 
-  return { scan };
+  /** Lets the next scan try files it skipped for being unreadable (Rescan does this). */
+  const retryUnreadable = () => unreadable.forget();
+
+  return { scan, retryUnreadable };
 }
 
 export type WatchScanner = ReturnType<typeof createWatchScanner>;

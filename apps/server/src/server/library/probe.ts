@@ -234,7 +234,8 @@ const UNREADABLE_RETRY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Files that couldn't be read, so each scan doesn't wait on the same broken file again (a probe
- * can take a minute to time out). One is tried again once it changes, or after a day.
+ * can take a minute to time out). One is tried again once it changes, after a day, or when an admin
+ * presses Rescan (`forget`), say after fixing its permissions.
  */
 export function createUnreadable() {
   const failed = new Map<string, { sig: string; at: number }>();
@@ -249,6 +250,10 @@ export function createUnreadable() {
     },
     read(key: string) {
       failed.delete(key);
+    },
+    /** Tries every file again on the next scan. */
+    forget() {
+      failed.clear();
     },
   };
 }

@@ -432,7 +432,10 @@ export function createScanner(deps: ScannerDeps) {
     return scopes.size ? scan(scopes) : Promise.resolve();
   }
 
-  return { scan, scanChanged };
+  /** Lets the next scan try files it skipped for being unreadable (Rescan does this). */
+  const retryUnreadable = () => unreadable.forget();
+
+  return { scan, scanChanged, retryUnreadable };
 }
 
 export type Scanner = ReturnType<typeof createScanner>;

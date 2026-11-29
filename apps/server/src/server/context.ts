@@ -33,11 +33,13 @@ export interface AppContext {
   music: {
     scanner: MusicScanner;
     state: ScanState;
+    watcher: LibraryWatcher;
     folders: () => LibraryFolder[];
   };
   watch: {
     scanner: WatchScanner;
     state: ScanState;
+    watcher: LibraryWatcher;
     folders: () => { movies: LibraryFolder[]; shows: LibraryFolder[] };
     /** TMDB matching; null without a TMDB key. */
     matcher: WatchMatcher | null;
@@ -113,6 +115,7 @@ async function boot(): Promise<AppContext> {
   const currentWatcher = startWatch();
   const watcher: LibraryWatcher = {
     mode: () => currentWatcher.mode(),
+    problem: () => currentWatcher.problem(),
     // Closes the music watcher too, which is set up below.
     close: async () => {
       await currentWatcher.close();
@@ -152,6 +155,7 @@ async function boot(): Promise<AppContext> {
   const music: AppContext["music"] = {
     scanner: musicScanner,
     state: musicState,
+    watcher: musicWatcher,
     folders: () => listFolders(db, "music"),
   };
 
@@ -188,6 +192,7 @@ async function boot(): Promise<AppContext> {
   const watch: AppContext["watch"] = {
     scanner: watchScanner,
     state: watchState,
+    watcher: videoWatcher,
     folders: watchFolders,
     matcher,
     tmdb,

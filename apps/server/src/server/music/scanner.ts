@@ -225,7 +225,10 @@ export function createMusicScanner(deps: MusicScannerDeps) {
     });
   }
 
-  return { scan };
+  /** Lets the next scan try files it skipped for being unreadable (Rescan does this). */
+  const retryUnreadable = () => unreadable.forget();
+
+  return { scan, retryUnreadable };
 }
 
 export type MusicScanner = ReturnType<typeof createMusicScanner>;

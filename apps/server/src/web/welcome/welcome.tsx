@@ -14,6 +14,7 @@ import {
   ONBOARDING_TITLES,
   onboardingSteps,
   plural,
+  scanProblem,
   scanStatusText,
   type ScanStatusDto,
   stepLabel,
@@ -158,7 +159,7 @@ function LibraryStep({
                 {f.path}
               </span>
             ))}
-            <SettingSub error={!scan.running && !!scan.lastError}>{scanStatusText(scan, kind)}</SettingSub>
+            <SettingSub error={!!scanProblem(scan)}>{scanStatusText(scan, kind)}</SettingSub>
           </>
         ) : (
           <SettingSub>{empty}</SettingSub>

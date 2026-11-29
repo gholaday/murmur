@@ -151,9 +151,12 @@ The example compose file uses the `latest` images, so updating is pulling them a
 ```bash
 docker compose pull
 docker compose up -d
+docker image prune -f
 ```
 
 In Portainer, use **Update the stack** as described in step 2. Database changes run on start, after a copy of the database is saved to `data/backups`.
+
+Each update leaves the previous version behind as an untagged image (`<none>` in Portainer). Most of its layers are shared with the new one, but Docker keeps it until it's removed: `docker image prune -f` above, or in Portainer, **Images**, filter by **Unused**, and remove the untagged `<none>` ones (that filter also lists tagged images other stacks aren't using).
 
 **Updating from 0.10 or earlier with add-ons:** `ADDON_SECRET` now has to be at least 32 characters. If yours is shorter, make a new one with `openssl rand -hex 32` and set it on Murmur and both add-ons before updating; otherwise the add-ons stop and Murmur keeps them off until it's fixed. Books, podcasts and music keep working either way.
 

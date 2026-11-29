@@ -6,6 +6,7 @@ import { json, route } from "@/server/http";
 export const POST = route(async (req) => {
   const ctx = await getContext();
   requireAdmin(ctx, req);
+  ctx.scanner.retryUnreadable();
   void ctx.scanner.scan();
   return json({ started: true }, { status: 202 });
 });
