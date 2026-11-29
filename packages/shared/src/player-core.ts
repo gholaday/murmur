@@ -672,14 +672,25 @@ export function createPlayerCore(platform: PlayerPlatform) {
   /** Turns shuffle on or off, reordering the album's or list's songs still to come. */
   function toggleShuffle() {
     platform.haptic?.();
-    setMusicPrefs({ shuffle: !state.shuffle }, true);
+    shuffleTo(!state.shuffle);
+  }
+
+  /** Sets shuffle from outside the player, like a car's button; the same as toggling it. */
+  function shuffleTo(on: boolean) {
+    if (on === state.shuffle) return;
+    setMusicPrefs({ shuffle: on }, true);
     if (state.upNext.source) setList(setShuffle(state.upNext, state.shuffle), "list");
   }
 
   /** Repeat off, then all, then one. */
   function cycleRepeat() {
     platform.haptic?.();
-    setMusicPrefs({ repeat: nextRepeatMode(state.repeat) }, true);
+    repeatTo(nextRepeatMode(state.repeat));
+  }
+
+  /** Sets repeat from outside the player, like a car's button. */
+  function repeatTo(repeat: RepeatMode) {
+    if (repeat !== state.repeat) setMusicPrefs({ repeat }, true);
   }
 
   // ---------- Up Next ----------
@@ -1008,7 +1019,9 @@ export function createPlayerCore(platform: PlayerPlatform) {
     playAt,
     trackStep,
     toggleShuffle,
+    shuffleTo,
     cycleRepeat,
+    repeatTo,
     addToUpNext,
     removeFromUpNext,
     moveUpNext,

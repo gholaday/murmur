@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { requireOptionalNativeModule } from "expo";
 import { type AudioPlayer, type AudioStatus, createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { onlineManager } from "@tanstack/react-query";
 import {
@@ -18,6 +19,7 @@ import {
   type PlayerState,
   type PlayRef,
   type PlayType,
+  type RepeatMode,
   type SavedPlace,
   type TrackDto,
   trackToPlayable,
@@ -29,6 +31,7 @@ import { addBookmark, bookmarksFor, newBookmark, refreshBookmarks } from "@/lib/
 import { fetchBook, fetchEpisode, fetchPrefs, keys } from "@/lib/data";
 import { downloadTypeOf, getDownload, localTrackUri, localUri, savedTrack, saveDownloadAds } from "@/lib/downloads";
 import { tapHaptic } from "@/lib/haptics";
+import { isIOS } from "@/lib/platform";
 import { queryClient } from "@/lib/query";
 import { getJson, removeKey, setJson } from "@/lib/storage";
 import { createStore } from "@/lib/store";
@@ -345,6 +348,32 @@ core.init(queryClient.getQueryData<UserPrefs>(keys.prefs), queryClient.getQueryD
 // The core's state in the app's stores, for the hooks below.
 const store = createStore(core.getState());
 core.subscribe(() => store.set(core.getState()));
+
+// Android's media session shows the app's Shuffle and Repeat to a car's buttons, which set them
+// here (the patched expo-audio's MusicModes); the native players never loop on their own.
+type ModesModule = {
+  setMusicModes(shuffle: boolean, repeat: RepeatMode): void;
+  addListener(event: "musicModes", fn: (e: { shuffle?: boolean; repeat?: RepeatMode }) => void): unknown;
+};
+// A build without that patch has the module but not the method, so check for the method itself.
+const modes = isIOS ? null : requireOptionalNativeModule<Partial<ModesModule>>("ExpoAudio");
+const setMusicModes = modes?.setMusicModes?.bind(modes);
+if (modes?.addListener && setMusicModes) {
+  let sent = "";
+  const send = () => {
+    const { shuffle, repeat } = core.getState();
+    if (`${shuffle}${repeat}` === sent) return;
+    sent = `${shuffle}${repeat}`;
+    setMusicModes(shuffle, repeat);
+  };
+  send();
+  core.subscribe(send);
+  modes.addListener("musicModes", ({ shuffle, repeat }) => {
+    if (typeof shuffle === "boolean") core.shuffleTo(shuffle);
+    if (repeat) core.repeatTo(repeat);
+  });
+}
+
 // Ticks skip React with the app in the background (screen off, another app open).
 const place = createStore(core.getPosition(), { foregroundOnly: true });
 core.subscribePosition(() => place.set(core.getPosition()));

@@ -56,13 +56,14 @@ export function createLockScreen(now: NowPlaying) {
   let shownMetadata: AudioMetadata | undefined;
 
   /**
-   * Songs get previous and next on the lock screen; books and episodes get the skip buttons,
-   * jumping as far as the player's own (iOS; Android has its own).
+   * Songs get previous and next on the lock screen, and Shuffle and Repeat for a car's buttons;
+   * books and episodes get the skip buttons, jumping as far as the player's own (iOS; Android has
+   * its own).
    */
   const options = (): AudioLockScreenOptions => {
     const { back, forward } = now.skip();
     return now.item()?.type === "track"
-      ? { showSeekBackward: false, showSeekForward: false, showPreviousTrack: true, showNextTrack: true }
+      ? { showSeekBackward: false, showSeekForward: false, showPreviousTrack: true, showNextTrack: true, showShuffleRepeat: true }
       : { showSeekBackward: true, showSeekForward: true, seekBackwardInterval: back, seekForwardInterval: forward, showBookmark: true };
   };
 
