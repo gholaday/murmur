@@ -64,7 +64,7 @@ export function UpNextSheet({ open, onClose }: { open: boolean; onClose: () => v
   const head = (
     <View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 40 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "baseline", gap: 7 }}>
           <Text variant="heading">Queue</Text>
           {waiting ? <CountPill count={waiting} /> : null}
         </View>

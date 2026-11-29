@@ -211,12 +211,13 @@ export function EmptyState({ title, children, style }: { title?: React.ReactNode
 }
 
 /**
- * The grey badge counting what's in a list, read out as "12 books". Grey counts, accent flags
- * something new; never inside a chip or next to a page title.
+ * A small grey number beside a heading, read out as "12 books". Only where the number is worth
+ * acting on (new, waiting, to fix), never on a plain list; never inside a chip or next to a page
+ * title.
  */
 export function CountPill({ count, noun }: { count: number; noun?: string }) {
   return (
-    <span className="count-pill" aria-label={noun ? plural(count, noun) : undefined}>
+    <span className="list-count" aria-label={noun ? plural(count, noun) : undefined}>
       {count}
     </span>
   );

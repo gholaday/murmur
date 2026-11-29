@@ -6,7 +6,7 @@ import { CastButton as NativeCastButton } from "react-native-google-cast";
 import { pickCastDevice, useCast, useCastScan } from "@/player/cast";
 import { fonts, useTheme } from "@/theme";
 import { CastIcon } from "./icons";
-import { IconButton, NumberBadge, Text } from "./ui";
+import { CountPill, IconButton, Text } from "./ui";
 
 // Pieces of the full players, shared by the audio and video ones.
 
@@ -106,7 +106,7 @@ export function Tile({
   children,
 }: {
   label: string;
-  /** A grey count in the corner, e.g. how much is in Up Next. */
+  /** A grey count after the label, e.g. how much is still to come in Up Next. */
   count?: number;
   onPress: () => void;
   active?: boolean;
@@ -136,10 +136,12 @@ export function Tile({
       })}
     >
       {children}
-      <Text numberOfLines={1} style={{ fontFamily: filled ? fonts.bold : fonts.semibold, fontSize: 11, color: filled ? t.onAccent : active ? t.accent : t.isDark ? t.muted : t.text2 }}>
-        {label}
-      </Text>
-      {count ? <NumberBadge value={count > 99 ? "99+" : count} style={{ position: "absolute", top: 6, right: 8 }} /> : null}
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4, maxWidth: "100%" }}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: filled ? fonts.bold : fonts.semibold, fontSize: 11, color: filled ? t.onAccent : active ? t.accent : t.isDark ? t.muted : t.text2 }}>
+          {label}
+        </Text>
+        {count ? <CountPill count={count} size={11} /> : null}
+      </View>
     </Pressable>
   );
 }

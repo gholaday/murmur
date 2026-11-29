@@ -81,7 +81,7 @@ export const EpisodeRow = memo(function EpisodeRow({
               hitSlop={8}
               style={({ pressed }) => ({ marginLeft: "auto", opacity: pressed ? 0.85 : 1 })}
             >
-              <NumberBadge tone="new" value={`${newCount} new`} />
+              <NumberBadge value={`${newCount} new`} />
             </Pressable>
           ) : null}
         </View>

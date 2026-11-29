@@ -39,7 +39,7 @@ export default function GroupScreen() {
         ) : (
           <>
             {groups.map(([name, items]) => (
-              <Group key={name} title={name} count={items.length} onOpen={() => openGroup({ series: name })}>
+              <Group key={name} title={name} onOpen={() => openGroup({ series: name })}>
                 {[...items].sort(bySeriesOrder).map((b) => (
                   <BookCard key={b.id} book={b} width={shelfWidth} sub={b.seriesPosition !== null ? `Book ${b.seriesPosition}` : null} />
                 ))}
@@ -49,7 +49,7 @@ export default function GroupScreen() {
               <>
                 {groups.length ? (
                   <>
-                    <SectionTitle title="Standalone" count={standalone.length} />
+                    <SectionTitle title="Standalone" />
                     <Shelf>{standaloneCards}</Shelf>
                   </>
                 ) : (

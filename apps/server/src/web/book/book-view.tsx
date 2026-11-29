@@ -150,7 +150,7 @@ export function BookView({ book, bookmarks: firstBookmarks }: { book: BookDetail
       {bookmarks.length ? (
         <section className="section">
           <div className="section-head">
-            <SectionTitle title="Bookmarks" count={bookmarks.length} noun="bookmark" />
+            <SectionTitle title="Bookmarks" />
           </div>
           <BookmarkRows bookmarks={bookmarks} onJump={(b) => void player.jumpTo({ itemType: "book", itemId: book.id }, b.positionSec)} />
         </section>
@@ -159,7 +159,7 @@ export function BookView({ book, bookmarks: firstBookmarks }: { book: BookDetail
       {book.chapters.length > 1 ? (
         <section className="section">
           <div className="section-head">
-            <SectionTitle title="Chapters" count={book.chapters.length} noun="chapter" />
+            <SectionTitle title="Chapters" />
           </div>
           <ChapterList chapters={book.chapters} current={currentChapter} onPick={playChapter} />
         </section>

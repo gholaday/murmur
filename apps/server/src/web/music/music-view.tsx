@@ -214,7 +214,7 @@ function LikedTab({ albums, songs: first }: { albums: AlbumSummary[]; songs: Pag
     <>
       {albums.length ? (
         <section className="section" style={{ marginTop: 0 }}>
-          <SectionTitle title="Albums" count={albums.length} noun="album" />
+          <SectionTitle title="Albums" />
           <div className="grid">
             {albums.map((a) => (
               <AlbumCard key={a.id} album={a} />
@@ -224,7 +224,7 @@ function LikedTab({ albums, songs: first }: { albums: AlbumSummary[]; songs: Pag
       ) : null}
       {total ? (
         <section className="section" style={albums.length ? undefined : { marginTop: 0 }}>
-          <SectionTitle title="Songs" count={total} noun="song" />
+          <SectionTitle title="Songs" />
           <div className="songs-actions">
             <button type="button" className="btn btn-primary" onClick={() => (from ? player.toggle() : play(-1))}>
               {playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
@@ -338,7 +338,7 @@ export function MusicView({
             <>
               {artists.items.map((a) => (
                 // Like the Books tab's authors: the name opens the artist, then a row of their albums.
-                <GroupGrid key={a.id} title={a.name} noun="album" count={a.albumCount} onOpen={() => router.push(`/music/artist/${a.id}`)}>
+                <GroupGrid key={a.id} title={a.name} onOpen={() => router.push(`/music/artist/${a.id}`)}>
                   {a.albums.map((al) => (
                     <AlbumCard key={al.id} album={al} sub={al.year} />
                   ))}

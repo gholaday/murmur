@@ -206,12 +206,11 @@ export function Field({
 }
 
 /**
- * Every number badge, like the web's: grey ("count") for how many are in a list, solid accent
- * ("new") for something new or waiting (Up Next tab, unplayed on covers, "N new").
+ * The solid accent badge for something new or waiting (unplayed on covers, "N new"), like the
+ * web's. Counts in a list are a CountPill.
  */
-export function NumberBadge({ value, tone = "count", style }: { value: number | string; tone?: "count" | "new"; style?: StyleProp<ViewStyle> }) {
+export function NumberBadge({ value, style }: { value: number | string; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
-  const isNew = tone === "new";
   return (
     // Sized by its text rather than a fixed height, and without Android's font padding, so the
     // number stays centred at any system text size.
@@ -226,7 +225,7 @@ export function NumberBadge({ value, tone = "count", style }: { value: number | 
           paddingBottom: 3.5,
           // Stays a pill when a larger system text size makes it taller than 20.
           borderRadius: 999,
-          backgroundColor: isNew ? t.accent : t.chip,
+          backgroundColor: t.accent,
           alignItems: "center",
           justifyContent: "center",
         },
@@ -240,7 +239,7 @@ export function NumberBadge({ value, tone = "count", style }: { value: number | 
           lineHeight: 14,
           includeFontPadding: false,
           fontVariant: ["tabular-nums"],
-          color: isNew ? t.onAccent : t.muted,
+          color: t.onAccent,
           textAlign: "center",
         }}
       >
@@ -251,11 +250,17 @@ export function NumberBadge({ value, tone = "count", style }: { value: number | 
 }
 
 /**
- * The grey badge counting what's in a list. Grey counts, accent only flags something new; never
- * inside a chip or next to a screen title.
+ * A small grey number beside a heading, on its baseline (put it in a row with alignItems
+ * "baseline"). Only where the number is worth acting on (new, waiting, to fix), never on a plain
+ * list; never inside a chip or next to a page title. `size` defaults to a heading's count.
  */
-export function CountPill({ count }: { count: number }) {
-  return <NumberBadge value={count} />;
+export function CountPill({ count, size = 13 }: { count: number; size?: number }) {
+  const t = useTheme();
+  return (
+    <RNText style={{ fontFamily: fonts.semibold, fontSize: size, color: t.muted, fontVariant: ["tabular-nums"], includeFontPadding: false }}>
+      {count}
+    </RNText>
+  );
 }
 
 /**

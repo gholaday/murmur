@@ -176,12 +176,12 @@ export function ArtistView({ artist }: { artist: ArtistDetail }) {
       ) : null}
       {artist.appearsOn.length ? (
         <section className="section">
-          <SectionTitle title="Appears on" count={artist.appearsOn.length} noun="song" />
+          <SectionTitle title="Appears on" />
           <div className="list">
             {artist.appearsOn.map((t) => (
               <SongRow
                 key={t.id}
-                track={t}
+                track={t}
                 onPlay={() => p.playMusic({ kind: "artist", refId: artist.id, title: artist.name, tracks: artist.appearsOn }, artist.appearsOn.indexOf(t))}
               />
             ))}

@@ -75,6 +75,8 @@ export const keys = {
     [...root.episodes, podcastId, "list", list.oldest ? "oldest" : "newest", list.unplayed ? "unplayed" : "all", list.q] as const,
   episode: (id: string) => [...root.episode, id] as const,
   newEpisodes: root.newEpisodes,
+  /** Home's first page of new episodes, with how many there are in all; under `newEpisodes`. */
+  newEpisodeHome: [...root.newEpisodes, "home"] as const,
   /** Every new episode, a page at a time; under `newEpisodes`, so refreshing that covers it. */
   newEpisodeList: [...root.newEpisodes, "list"] as const,
   continueEpisodes: root.continueEpisodes,

@@ -17,12 +17,9 @@
 .stats-spark { display: block; width: 100%; aspect-ratio: 358 / 64; overflow: visible; }
 /* The chart stretches with the card; its lines keep their width. */
 .stats-spark-track, .stats-spark-line { vector-effect: non-scaling-stroke; }
-.stats-spark-wrap { position: relative; }
 .stats-spark-track { stroke: var(--track); stroke-width: 2; stroke-linecap: round; }
 .stats-spark-area { fill: var(--accent); fill-opacity: 0.12; }
 .stats-spark-line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.stats-spark-dot { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); transform: translate(-50%, -50%); pointer-events: none; }
-.stats-entry .stats-spark-dot { box-shadow: 0 0 0 2px var(--surface); }
 .stats-axis { position: relative; height: 14px; margin-top: 6px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .stats-axis span { position: absolute; top: 0; white-space: nowrap; }
 .stats-axis .today { color: var(--text); }

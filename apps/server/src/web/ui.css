@@ -8,10 +8,9 @@
 .section { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .section-title { font-size: 17px; font-weight: 700; }
-/* A long group name ends in … and keeps its count pill. */
-.group-title { display: flex; align-items: center; text-align: left; min-width: 0; white-space: nowrap; }
+/* A long group name ends in … and keeps its count. */
+.group-title { display: flex; align-items: baseline; text-align: left; min-width: 0; white-space: nowrap; }
 .group-title .section-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.group-title .count-pill { flex-shrink: 0; vertical-align: 0; }
 .group-title:hover { color: var(--accent); }
 /* Nested pages: the back arrow sits on its own row above the title. */
 .back-row { margin: -12px 0 4px -8px; }
@@ -28,10 +27,11 @@
 .group-sub-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-side { flex-shrink: 0; white-space: nowrap; }
 /*
- * Number badges share one shape and come in two colours: grey (.count-pill) counts what's in
- * a list; solid accent (.badge-count, .episode-more) flags something new or waiting.
+ * A count is a small grey number on the title's baseline (.list-count), only where the number is
+ * worth acting on. An accent badge (.badge-count, .episode-more) flags something new or waiting.
  */
-.count-pill, .badge-count, .episode-more {
+.list-count { margin-left: 7px; color: var(--muted); font-size: 0.76em; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0; }
+.badge-count, .episode-more {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -45,7 +45,6 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.count-pill { background: var(--chip); color: var(--muted); margin-left: 8px; vertical-align: 3px; }
 .badge-count, .episode-more { background: var(--accent); color: var(--on-accent); }
 .eyebrow { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 0.6px; text-transform: uppercase; }
 

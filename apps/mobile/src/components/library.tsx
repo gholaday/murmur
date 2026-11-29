@@ -2,7 +2,7 @@ import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { type BookSummary, SHELF_TITLES, shelfBooks, type ShelfId, shelfTitle } from "@murmur/shared/client";
 import { useTheme } from "@/theme";
-import { NumberBadge, Text } from "./ui";
+import { CountPill, Text } from "./ui";
 
 export const PAD = 20;
 export const GAP = 14;
@@ -97,14 +97,12 @@ export function openGroup(params: { author: string } | { series: string }) {
 /** A titled shelf of books; the heading opens that author or series. */
 export function Group({
   title,
-  count,
   sub,
   side,
   onOpen,
   children,
 }: {
   title: string;
-  count: number;
   sub?: string | null;
   side?: string | null;
   onOpen: () => void;
@@ -112,15 +110,15 @@ export function Group({
 }) {
   return (
     <View style={{ marginTop: 24 }}>
-      <SectionHead title={title} count={count} sub={sub} side={side} onOpen={onOpen} />
+      <SectionHead title={title} sub={sub} side={side} onOpen={onOpen} />
       <Shelf>{children}</Shelf>
     </View>
   );
 }
 
 /**
- * A section heading that opens the section's full list. The name ends in "…" before its count pill
- * is cut; the sub line (an author) and the note ("1 finished") share the line under it, the note
+ * A section heading that opens the section's full list. The name ends in "…" before its count is
+ * cut; the sub line (an author) and the note ("1 finished") share the line under it, the note
  * keeping its width.
  */
 export function SectionHead({
@@ -139,15 +137,11 @@ export function SectionHead({
   const t = useTheme();
   return (
     <Pressable accessibilityRole="link" onPress={onOpen} style={{ gap: 2, marginBottom: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 7 }}>
         <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
           {title}
         </Text>
-        {count !== undefined ? (
-          <View style={{ flexShrink: 0 }}>
-            <NumberBadge value={count} />
-          </View>
-        ) : null}
+        {count !== undefined ? <CountPill count={count} /> : null}
       </View>
       {sub || side ? (
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 12 }}>

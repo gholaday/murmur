@@ -7,5 +7,5 @@ import { incompleteAlbums } from "@/server/music/incomplete";
 export const GET = route(async (req) => {
   const ctx = await getContext();
   const user = requireAdmin(ctx, req);
-  return json(await incompleteAlbums(ctx, user.id));
+  return json((await incompleteAlbums(ctx, user.id)).albums);
 });

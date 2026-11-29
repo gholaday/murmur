@@ -624,7 +624,6 @@ export function FullPlayer() {
         open={sheet === "chapters"}
         onClose={() => setSheet(null)}
         title={chaptersTab === "chapters" ? "Chapters" : "Bookmarks"}
-        count={chaptersTab === "chapters" ? item.chapters.length : bookmarks.length}
       >
         <Chips kind="tabs" label="Chapters or bookmarks">
           <Chip selected={chaptersTab === "chapters"} onClick={() => setChaptersTab("chapters")}>
@@ -645,7 +644,7 @@ export function FullPlayer() {
         )}
       </Sheet>
 
-      <Sheet open={sheet === "bookmarks"} onClose={() => setSheet(null)} title="Bookmarks" count={bookmarks.length}>
+      <Sheet open={sheet === "bookmarks"} onClose={() => setSheet(null)} title="Bookmarks">
         {bookmarks.length ? <BookmarkRows bookmarks={bookmarks} onJump={jumpToBookmark} /> : noBookmarks}
       </Sheet>
 

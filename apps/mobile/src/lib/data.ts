@@ -491,9 +491,12 @@ export const useEpisodeList = (podcastId: string, list: EpisodeListOptions) =>
 
 // Lists ask for short notes (`short=1`); a row fetches the full notes when it's expanded.
 
-/** The newest new episodes, for Home's section. */
+/** The newest new episodes for Home's section, and how many there are in all, like the web's. */
 export const useNewEpisodes = () =>
-  useQuery({ queryKey: keys.newEpisodes, queryFn: () => api<EpisodeWithShow[]>(apiPaths.newEpisodes(50)) });
+  useQuery({
+    queryKey: keys.newEpisodeHome,
+    queryFn: async () => asPage(await api<Page<EpisodeWithShow> | EpisodeWithShow[]>(pagedPath(apiPaths.newEpisodeList, null, 50))),
+  });
 
 /** Every new episode, a page at a time, for the section's full list. */
 export const useNewEpisodeList = () =>

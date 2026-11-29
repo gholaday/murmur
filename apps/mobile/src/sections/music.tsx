@@ -133,10 +133,10 @@ export function MusicSection() {
       const l = liked.data;
       if (!l) return out;
       if (l.albums.length) {
-        out.push({ kind: "shelfTitle", key: "t:likedAlbums", title: "Albums", count: l.albums.length }, { kind: "albumShelf", key: "likedAlbums", albums: l.albums });
+        out.push({ kind: "shelfTitle", key: "t:likedAlbums", title: "Albums" }, { kind: "albumShelf", key: "likedAlbums", albums: l.albums });
       }
       if (l.tracks.length) {
-        out.push({ kind: "shelfTitle", key: "t:likedSongs", title: "Songs", count: l.tracks.length }, { kind: "likedPlay", key: "likedPlay" });
+        out.push({ kind: "shelfTitle", key: "t:likedSongs", title: "Songs" }, { kind: "likedPlay", key: "likedPlay" });
         for (const s of l.tracks) out.push({ kind: "liked", key: `liked:${s.id}`, track: s });
       }
       return out;
@@ -242,7 +242,7 @@ export function MusicSection() {
               </View>
             ) : item.kind === "artist" ? (
               // Like the Books section's authors: the name opens the artist, then a row of their albums.
-              <Group title={item.artist.name} count={item.artist.albumCount} onOpen={() => openArtist(item.artist.id)}>
+              <Group title={item.artist.name} onOpen={() => openArtist(item.artist.id)}>
                 {item.albums.map((a) => (
                   <AlbumCard key={a.id} album={a} width={shelfWidth} sub={a.year} />
                 ))}

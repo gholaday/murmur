@@ -184,6 +184,18 @@ export function albumsByIds(ctx: AppContext, userId: number, ids: string[]): Pro
   );
 }
 
+/** These album ids by artist, then title, as the Albums list sorts them; cheap, with no summaries. */
+export function sortAlbumIdsByArtist(ctx: AppContext, ids: string[]): string[] {
+  if (!ids.length) return [];
+  const rows = ctx.sqlite
+    .prepare(
+      `SELECT al.id FROM albums al JOIN artists ar ON ar.id = al.artist_id
+       WHERE al.id IN (SELECT value FROM json_each(@ids)) ORDER BY ar.sort_name, al.title_key`,
+    )
+    .all({ ids: JSON.stringify(ids) }) as Array<{ id: string }>;
+  return rows.map((r) => r.id);
+}
+
 /** Albums found since `since`, newest first. */
 export function listNewAlbums(ctx: AppContext, userId: number, since: number): Promise<AlbumSummary[]> {
   return toAlbums(

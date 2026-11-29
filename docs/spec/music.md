@@ -10,7 +10,7 @@ Music is optional. It comes from one or more music folders, set up like the book
 - **Untagged files:** the folder is the album, its parent folder the artist, and the file name the title. A leading `01 - ` is the track number, and `CD 1`, `Disc 2` or `Part 3` folders belong to the album above them.
 - **Covers:** `cover.jpg`, `folder.jpg` or `front.jpg` in the album folder, else the first song's embedded picture.
 - Older ID3 tags (v2.3 and before) split artists on "/", so their values are always joined back: "AC/DC" is one artist.
-- **Incomplete albums:** the tagged totals are kept (`track_total` and `disc_total`, the "12" of "3/12"). An album is incomplete when its track numbers have gaps, stop short of the total, or a disc up to the disc total is missing; numbers from its Match win over the tags. Albums with an unnumbered song are left out, and so are gaps bigger than the songs there when no total backs them ("101" numbering). Admins see them on the Dashboard (`music/incomplete.ts`, with unit tests).
+- **Incomplete albums:** the tagged totals are kept (`track_total` and `disc_total`, the "12" of "3/12"). An album is incomplete when its track numbers have gaps, stop short of the total, or a disc up to the disc total is missing; numbers from its Match win over the tags. On a multi-disc album, a total at least the songs on every disc together is the album's ("x/22" on 12 + 10, or numbering that runs on), so only gaps inside each disc count. Albums with an unnumbered song or a number past 999 are left out, and so are gaps bigger than the songs there when no total backs them ("101" numbering). Admins see them on the Dashboard (`music/incomplete.ts`, with unit tests).
 - The grouping rules are in `music/parse.ts`, with unit tests.
 
 ## The Music section
@@ -43,7 +43,7 @@ Music is optional. It comes from one or more music folders, set up like the book
   - Repeat goes off, all, one. Repeat one replays a song that ends by itself; pressing Next moves on and switches to Repeat all. Repeat all starts the queue over from the top.
 - Previous restarts the song after 3 seconds. Otherwise it goes back one item in the queue, and on Repeat all the first goes round to the last.
 - Two players take turns: the spare one loads the next song 10 seconds before the end and takes over at once.
-- Previous and next step through songs in the player, the media session and the notification. Speed is hidden. Shuffle and Repeat are only in the player, not the app's notification or Android Auto (both read the same media session).
+- Previous and next step through songs in the player, the media session and the notification. Speed is hidden. Shuffle and Repeat aren't on the app's notification, but the media session carries them for songs, so a car's own Shuffle and Repeat buttons (over Bluetooth) show and set the app's, the same as the player's. The phone's players never shuffle or loop on their own; the app picks what plays next.
 - Song time counts in the listening stats as Music.
 
 ## Playlists

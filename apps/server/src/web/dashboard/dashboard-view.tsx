@@ -23,7 +23,7 @@ import {
 import { api } from "../api";
 import { Cover } from "../cover";
 import { TopItems } from "../profile/stats";
-import { Chip, Chips, CountPill, NestedHead, SectionTitle, Setting, SettingLink, SettingsGroup } from "../ui";
+import { Chip, Chips, NestedHead, SectionTitle, Setting, SettingLink, SettingsGroup } from "../ui";
 import { IncompleteRow } from "./incomplete";
 
 /** Playing now moves on its own, so the page asks again this often. */
@@ -139,9 +139,7 @@ function Body({ dto }: { dto: DashboardDto }) {
       </div>
 
       <section className="dash-section">
-        <h2 className="section-title">
-          Playing now {dto.playing.length ? <CountPill count={dto.playing.length} /> : null}
-        </h2>
+        <SectionTitle title="Playing now" count={dto.playing.length || undefined} noun="person" />
         {dto.playing.length ? (
           <div className="dash-rows">
             {dto.playing.map((p) => (

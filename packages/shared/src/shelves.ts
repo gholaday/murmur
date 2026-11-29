@@ -222,6 +222,7 @@ export interface BookHome {
   shelves: Record<ShelfId, BookSummary[]>;
   /** All books' first cards, newest added first; another sort asks for its own. */
   all: BookSummary[];
+  /** Books on each shelf. Nothing shows them since 1.11; kept for older apps until 2.0. */
   counts: Record<BookSectionId, number>;
   likeTitle: string;
   /** Any book is in a series, so the Series tab has something to show. */

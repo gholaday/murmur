@@ -218,7 +218,7 @@ export function PodcastsView({
             {continueEpisodes.length ? (
               <section className="section">
                 <div className="section-head">
-                  <SectionTitle title={PODCAST_LIST_TITLES.continue} count={continueEpisodes.length} noun="episode" onOpen={() => open("continue")} />
+                  <SectionTitle title={PODCAST_LIST_TITLES.continue} onOpen={() => open("continue")} />
                 </div>
                 <ScrollRow className="row-scroll pod-continue-row">
                   {continueEpisodes.map((e) => (

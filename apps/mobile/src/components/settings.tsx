@@ -333,7 +333,7 @@ function LinkRow({ title, value, badge, href }: { title: string; value?: string 
   return (
     <SetRow title={title} a11y={badge ? `${title}, ${badge}` : value ? `${title}, ${value}` : title} onPress={() => router.push(href)}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 }}>
-        {badge ? <NumberBadge tone="new" value={badge} /> : null}
+        {badge ? <NumberBadge value={badge} /> : null}
         <Value text={value} />
       </View>
     </SetRow>

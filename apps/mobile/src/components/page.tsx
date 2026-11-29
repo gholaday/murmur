@@ -202,7 +202,7 @@ export function useTopInset(extra = 8) {
 export function SectionTitle({ title, count, right }: { title: string; count?: number; right?: React.ReactNode }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24, marginBottom: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 7, flexShrink: 1 }}>
         <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
           {title}
         </Text>

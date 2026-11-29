@@ -31,11 +31,11 @@ Murmur is a self-hosted audiobook, podcast and music server with a web player an
   - Switching views (To review / Applied, Home / Shows) is text tabs: `Chips kind="tabs"` on the web, `TextTabs` in the app. Never pill chips. Pills only turn things on and off, or pick one value inside a sheet.
   - Every menu, form and dialog is a `Sheet` (or `useSheetDialog` on the web for a big one), never a hand-made modal.
   - A setting with a few choices is a row that shows its value and opens a sheet, not chips or a dropdown.
-  - Counts are a grey `CountPill`; accent only flags something new.
+  - A count is a small grey number (`CountPill`), only where the number is worth acting on; accent only flags something new.
   - On phones, the bottom tab bar shows only on the tabs' own pages.
 - Never say "NAS" in the UI. Say "server", or just "Downloaded".
 - The music screens never mention the server.
-- No " · " dot separators. Use a count pill, a second line, or left and right placement instead.
+- No " · " dot separators. Use a grey count, a second line, or left and right placement instead.
 - On nested screens, the back arrow, the title and the action icons share one row. A long title ends in "…".
 - Keep the web player and the app matching: wording, chip order, empty states and hidden tabs. A change on one goes to the other too.
 - Keep UI text minimal. Cut helper text that states the obvious, and write errors that say plainly what went wrong.
@@ -43,7 +43,7 @@ Murmur is a self-hosted audiobook, podcast and music server with a web player an
 - Show actions as visible icons rather than hiding them behind a tap on the row.
 - Keep things compact: put related details on one line in a smaller font rather than adding rows, and scroll long text sideways in tight spots instead of wrapping.
 - Center icons in their buttons, and align icons with the text beside them.
-- Number badges: grey counts what's in a list, accent flags something new. No counts inside chips, and none next to page titles.
+- Numbers: a grey count only where it's worth acting on (new, waiting, to fix), never on a list you can see in full; accent flags something new. No counts inside chips, and none next to page titles.
 - Settings live on You as text tabs (Playback, Appearance, Podcasts, Account, then Library, Users and Server for admins): flat rows under eyebrow labels, a choice shows its value and opens a sheet, on/off says On or Off.
 - Content fades in as it loads. Use a skeleton only where it matches the real layout; no spinners for page loads.
 - Motion is smooth and nothing jumps: modes like Customize fade their controls in place without reloading, and dragged rows follow the pointer while the others move aside.

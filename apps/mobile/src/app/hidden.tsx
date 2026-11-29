@@ -25,7 +25,7 @@ export default function HiddenScreen() {
       <FadeIn when={fade}>
         {shown.map((s) => (
           <View key={s}>
-            <SectionTitle title={LIBRARY_SECTION_LABELS[s]} count={d[s].length} />
+            <SectionTitle title={LIBRARY_SECTION_LABELS[s]} />
             {d[s].map((item) => (
               <HiddenRow key={`${item.kind}:${item.id}`} item={item} section={s} />
             ))}

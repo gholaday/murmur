@@ -97,18 +97,14 @@ const SPARK = { width: 358, height: 64 };
 /** The days of the period so far as one line, with a faint track for those to come. */
 function Spark({ stats, kinds, today }: { stats: StatsDto; kinds: StatsKind[]; today: string }) {
   const { values, slots } = statsSpark(stats, kinds, today);
-  const { line, area, x, y } = sparkPaths(values, slots, SPARK.width, SPARK.height);
+  const { line, area, x } = sparkPaths(values, slots, SPARK.width, SPARK.height);
   return (
     <div>
-      <div className="stats-spark-wrap">
-        <svg className="stats-spark" viewBox={`0 0 ${SPARK.width} ${SPARK.height}`} role="img" aria-label={`Time per day ${statsTotalLabel(null, stats.period).toLowerCase()}`}>
-          {x < SPARK.width - 8 ? <line className="stats-spark-track" x1={x} y1={SPARK.height - 2} x2={SPARK.width - 4} y2={SPARK.height - 2} /> : null}
-          <path className="stats-spark-area" d={area} />
-          <path className="stats-spark-line" d={line} />
-        </svg>
-        {/* Outside the SVG, so it stays the same size however wide the chart gets. */}
-        <span className="stats-spark-dot" style={{ left: `${(x / SPARK.width) * 100}%`, top: `${(y / SPARK.height) * 100}%` }} />
-      </div>
+      <svg className="stats-spark" viewBox={`0 0 ${SPARK.width} ${SPARK.height}`} role="img" aria-label={`Time per day ${statsTotalLabel(null, stats.period).toLowerCase()}`}>
+        {x < SPARK.width - 8 ? <line className="stats-spark-track" x1={x} y1={SPARK.height - 2} x2={SPARK.width - 4} y2={SPARK.height - 2} /> : null}
+        <path className="stats-spark-area" d={area} />
+        <path className="stats-spark-line" d={line} />
+      </svg>
       <div className="stats-axis" aria-hidden="true">
         {statsSparkAxis(stats, today).map((l) => (
           <span key={l.text} className={l.today ? "today" : undefined} style={{ left: `${l.at * 100}%`, transform: `translateX(${-l.at * 100}%)` }}>

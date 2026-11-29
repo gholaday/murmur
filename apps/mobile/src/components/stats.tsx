@@ -1,7 +1,7 @@
 import { Component, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { router } from "expo-router";
-import Svg, { Circle, Line, Path } from "react-native-svg";
+import Svg, { Line, Path } from "react-native-svg";
 import { useQuery } from "@tanstack/react-query";
 import {
   apiPaths,
@@ -59,8 +59,6 @@ const kindColor = (t: Theme, k: StatsKind) => (k === "book" ? t.accent : STAT_CO
 // The card on You pads its content by this much.
 const CARD_PAD = 18;
 const SPARK_HEIGHT = 64;
-// Room around the line for its end dot, which can sit right at the edge.
-const SPARK_BLEED = 6;
 // The day labels under the line.
 const AXIS_GAP = 6;
 const AXIS_HEIGHT = 14;
@@ -141,7 +139,7 @@ export function StatsCard() {
       </View>
       {s ? (
         <FadeIn when={fade}>
-          <Spark stats={s} kinds={kinds} today={localDay()} width={width - CARD_PAD * 2} dotEdge={t.surface} />
+          <Spark stats={s} kinds={kinds} today={localDay()} width={width - CARD_PAD * 2} />
         </FadeIn>
       ) : (
         <View style={{ height: SPARK_HEIGHT + AXIS_GAP + AXIS_HEIGHT }} />
@@ -156,20 +154,17 @@ function Total({ children }: { children: string }) {
 }
 
 /** The days of the period so far as one line, with a faint track for those to come. */
-function Spark({ stats, kinds, today, width, dotEdge }: { stats: StatsDto; kinds: StatsKind[]; today: string; width: number; dotEdge: string }) {
+function Spark({ stats, kinds, today, width }: { stats: StatsDto; kinds: StatsKind[]; today: string; width: number }) {
   const t = useTheme();
   const { values, slots } = statsSpark(stats, kinds, today);
-  const { line, area, x, y } = sparkPaths(values, slots, width, SPARK_HEIGHT);
-  const fullWidth = width + SPARK_BLEED * 2;
-  const fullHeight = SPARK_HEIGHT + SPARK_BLEED * 2;
+  const { line, area, x } = sparkPaths(values, slots, width, SPARK_HEIGHT);
   return (
     <View>
       <View accessible accessibilityRole="image" accessibilityLabel={`Time per day ${statsTotalLabel(null, stats.period).toLowerCase()}`} style={{ height: SPARK_HEIGHT }}>
-        <Svg width={fullWidth} height={fullHeight} viewBox={`${-SPARK_BLEED} ${-SPARK_BLEED} ${fullWidth} ${fullHeight}`} style={{ margin: -SPARK_BLEED }}>
+        <Svg width={width} height={SPARK_HEIGHT}>
           {x < width - 8 ? <Line x1={x} y1={SPARK_HEIGHT - 2} x2={width - 4} y2={SPARK_HEIGHT - 2} stroke={t.track} strokeWidth={2} strokeLinecap="round" /> : null}
           <Path d={area} fill={t.accent} fillOpacity={0.12} />
           <Path d={line} fill="none" stroke={t.accent} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
-          <Circle cx={x} cy={y} r={4.5} fill={t.accent} stroke={dotEdge} strokeWidth={2} />
         </Svg>
       </View>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: AXIS_HEIGHT, marginTop: AXIS_GAP }}>
@@ -255,7 +250,7 @@ function SentencesView({ stats, kinds, today }: { stats: StatsDto; kinds: StatsK
   return (
     <>
       <Headline stats={stats} kinds={kinds} sub={stats.period === "all" ? statsSinceLine(stats, today) : statsCompared(stats, kinds)} />
-      {stats.period === "all" || !statsSum(stats.split, kinds) ? null : <Spark stats={stats} kinds={kinds} today={today} width={width} dotEdge={t.bg} />}
+      {stats.period === "all" || !statsSum(stats.split, kinds) ? null : <Spark stats={stats} kinds={kinds} today={today} width={width} />}
       {days.length ? (
         <View>
           {days.map((d) => (

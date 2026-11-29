@@ -54,17 +54,12 @@ const TABS: Array<{ id: Tab; label: string }> = [
 /** A titled row of cards, like an author on Books or an artist on Music: the heading opens it. */
 export function GroupGrid({
   title,
-  noun = "book",
-  count,
   sub,
   side,
   onOpen,
   children,
 }: {
   title: string;
-  /** What the count counts. */
-  noun?: string;
-  count: number;
   sub?: string | null;
   side?: string | null;
   onOpen: () => void;
@@ -74,7 +69,7 @@ export function GroupGrid({
     <section className="section">
       <div className="section-head">
         <div className="group-head">
-          <SectionTitle title={title} count={count} noun={noun} onOpen={onOpen} />
+          <SectionTitle title={title} onOpen={onOpen} />
           {/* The author at the left, a note like "1 finished" at the right of the same line. */}
           {sub || side ? (
             <div className="group-sub muted small">
@@ -90,7 +85,7 @@ export function GroupGrid({
 }
 
 interface LibraryProps {
-  /** Home's shelves and counts, worked out by the server. Every full list loads a page at a time. */
+  /** Home's shelves, worked out by the server. Every full list loads a page at a time. */
   home: BookHome;
   /** The first screen of All books, Finished and each shelf, and of Authors and Series, so they open at once. */
   firsts: Firsts<BookSummary>;
@@ -148,7 +143,7 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
     if (next.shelf || next.author || next.series) window.scrollTo(0, 0);
   };
 
-  const { shelves, counts } = home;
+  const { shelves } = home;
   const titleOf = (id: BookSectionId) => (id === "like" ? home.likeTitle : BOOK_SECTION_TITLES[id]);
 
   // The one full list on screen, if any: all books, a shelf, Finished, or one author's or series' books.
@@ -295,7 +290,7 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
             {groups.map(([name, items]) => (
               <section key={name} className="section">
                 <div className="section-head">
-                  <SectionTitle title={name} count={items.length} noun="book" onOpen={() => go({ series: name })} />
+                  <SectionTitle title={name} onOpen={() => go({ series: name })} />
                 </div>
                 <ScrollRow>
                   {[...items].sort(bySeriesOrder).map((b) => (
@@ -306,7 +301,7 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
             ))}
             {standalone.length ? (
               <section className="section">
-                {groups.length ? <SectionTitle title="Standalone" count={standalone.length} noun="book" /> : null}
+                {groups.length ? <SectionTitle title="Standalone" /> : null}
                 <ScrollRow>
                   {sortBooks(standalone, "title").map((b) => (
                     <BookCard key={b.id} book={b} sub={null} />
@@ -365,7 +360,6 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
             <>
               <BookSections
                 sections={sections}
-                counts={counts}
                 customizing={customizing}
                 onChange={saveSections}
                 onOpen={(id) => go({ shelf: id })}
@@ -384,7 +378,7 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
 
           {tab === "authors"
             ? groups.items.map(({ name, books: items }) => (
-                <GroupGrid key={name} title={name} count={items.length} onOpen={() => go({ author: name })}>
+                <GroupGrid key={name} title={name} onOpen={() => go({ author: name })}>
                   {items.map((b) => (
                     <BookCard key={b.id} book={b} sub={seriesLabel(b.series, b.seriesPosition)} />
                   ))}
@@ -400,7 +394,6 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
                   <GroupGrid
                     key={name}
                     title={name}
-                    count={ordered.length}
                     sub={ordered[0]?.author}
                     side={done ? `${done} finished` : null}
                     onOpen={() => go({ series: name })}>
@@ -445,7 +438,6 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
  */
 function BookSections({
   sections,
-  counts,
   customizing,
   onChange,
   onOpen,
@@ -453,7 +445,6 @@ function BookSections({
   titleOf,
 }: {
   sections: BookSection[];
-  counts: Record<BookSectionId, number>;
   customizing: boolean;
   onChange: (next: BookSection[]) => void;
   onOpen: (id: BookSectionId) => void;
@@ -483,8 +474,6 @@ function BookSections({
               <div className="section-head">
                 <SectionTitle
                   title={title}
-                  count={counts[s.id]}
-                  noun="book"
                   onOpen={() => {
                     if (!customizing) onOpen(s.id);
                   }}

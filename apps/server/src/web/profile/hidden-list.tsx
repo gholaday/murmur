@@ -42,7 +42,7 @@ export function HiddenList() {
     <div className="view-fade">
       {sections.map((s, i) => (
         <section key={s} className="section" style={i === 0 ? { marginTop: 0 } : undefined}>
-          <SectionTitle title={LIBRARY_SECTION_LABELS[s]} count={hidden[s].length} />
+          <SectionTitle title={LIBRARY_SECTION_LABELS[s]} />
           <div className="list">
             {hidden[s].map((item) => (
               <div key={`${item.kind}-${item.id}`} className="list-row">

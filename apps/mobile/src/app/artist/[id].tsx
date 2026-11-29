@@ -59,7 +59,7 @@ export default function ArtistScreen() {
         ) : null}
         {a.appearsOn.length ? (
           <>
-            <SectionTitle title="Appears on" count={a.appearsOn.length} />
+            <SectionTitle title="Appears on" />
             {a.appearsOn.map((tr) => (
               <SongRow
                 key={tr.id}

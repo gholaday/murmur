@@ -3,7 +3,7 @@ import { Animated, type LayoutChangeEvent, View } from "react-native";
 import { useTheme } from "@/theme";
 import { PAD } from "./library";
 import { useTopInset } from "./page";
-import { CountPill, Text } from "./ui";
+import { Text } from "./ui";
 
 /**
  * A section heading that sticks under the status bar while the list below it scrolls. Pass
@@ -38,14 +38,12 @@ export function useStickyHeading() {
 
 export function StickyHeading({
   title,
-  count,
   right,
   sticky,
   children,
 }: {
   /** Left out when the children make the heading, e.g. text tabs. */
   title?: string;
-  count?: number;
   right?: React.ReactNode;
   sticky: ReturnType<typeof useStickyHeading>["sticky"];
   /** Shown under the title and sticking with it, e.g. a search box. */
@@ -59,12 +57,9 @@ export function StickyHeading({
       <View style={{ backgroundColor: t.bg, paddingHorizontal: PAD, paddingBottom: 6 }}>
         {title !== undefined ? (
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
-              <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {title}
-              </Text>
-              {count !== undefined ? <CountPill count={count} /> : null}
-            </View>
+            <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {title}
+            </Text>
             {right}
           </View>
         ) : null}

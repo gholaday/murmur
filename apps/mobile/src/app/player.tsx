@@ -57,7 +57,7 @@ import { BarFill, CastButton, SeekThumb, SkipButton, Tile } from "@/components/p
 import { Sheet, SheetItem } from "@/components/sheet";
 import { CHAPTER_ROW, ChapterList } from "@/components/chapters";
 import { TextTabs } from "@/components/text-tabs";
-import { Caption, Chips, CountPill, IconButton, Text } from "@/components/ui";
+import { Caption, Chips, IconButton, Text } from "@/components/ui";
 import { UpNextSheet } from "@/components/up-next";
 import { newBookmark, useBookmarks } from "@/lib/bookmarks";
 import { setTrackLiked, useAlbumColor, useTrackLiked } from "@/lib/data";
@@ -580,10 +580,7 @@ function PlayerScreen({ item }: { item: Playable }) {
         onClose={() => setSheet(null)}
         head={
           <View style={{ gap: 4 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Text variant="heading">{chaptersTab === "chapters" ? "Chapters" : "Bookmarks"}</Text>
-              {chaptersTab === "chapters" || bookmarks.length ? <CountPill count={chaptersTab === "chapters" ? item.chapters.length : bookmarks.length} /> : null}
-            </View>
+            <Text variant="heading">{chaptersTab === "chapters" ? "Chapters" : "Bookmarks"}</Text>
             <TextTabs
               label="Chapters or bookmarks"
               options={[
@@ -606,12 +603,7 @@ function PlayerScreen({ item }: { item: Playable }) {
       <Sheet
         open={sheet === "bookmarks"}
         onClose={() => setSheet(null)}
-        head={
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text variant="heading">Bookmarks</Text>
-            {bookmarks.length ? <CountPill count={bookmarks.length} /> : null}
-          </View>
-        }
+        head={<Text variant="heading">Bookmarks</Text>}
       >
         {bookmarks.length ? <BookmarkRows bookmarks={bookmarks} onJump={jumpToBookmark} /> : noBookmarks}
       </Sheet>

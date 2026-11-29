@@ -230,14 +230,14 @@ function BookView({ book, download }: { book: BookDetail; download: Download | u
 
           {bookmarks.length ? (
             <>
-              <SectionTitle title="Bookmarks" count={bookmarks.length} />
+              <SectionTitle title="Bookmarks" />
               <BookmarkRows bookmarks={bookmarks} onJump={openBookmark} />
             </>
           ) : null}
 
           {book.chapters.length > 1 ? (
             <>
-              <SectionTitle title="Chapters" count={book.chapters.length} />
+              <SectionTitle title="Chapters" />
               <ChapterList chapters={book.chapters} current={currentChapter} onPick={playChapter} />
             </>
           ) : null}

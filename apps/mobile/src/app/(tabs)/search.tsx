@@ -13,7 +13,7 @@ import { SearchPill } from "@/components/search-pill";
 import { useKeyboardHeight } from "@/components/sheet";
 import { FadeIn, ListRowBone, Skeleton } from "@/components/skeleton";
 import { TextTabs, useTabFade } from "@/components/text-tabs";
-import { CountPill, IconButton, Text, type TextInputRef } from "@/components/ui";
+import { IconButton, Text, type TextInputRef } from "@/components/ui";
 import { PosterCard, StillCard } from "@/components/watch";
 import { keys, usePagedList, useTabPrefs } from "@/lib/data";
 import { forgetSearch, rememberSearch, searchKind, searchText, useDebounced, useRecentSearches, useSearch } from "@/lib/search";
@@ -40,7 +40,7 @@ type Row =
   | { type: "shelf"; key: string; cards: Card[] }
   | { type: "grid"; key: string; cards: Card[] }
   | { type: "stills"; key: string; cards: SearchResultsDto["tvEpisodes"] }
-  | { type: "name"; key: string; name: string; books: number; open: () => void }
+  | { type: "name"; key: string; name: string; open: () => void }
   | { type: "episode"; key: string; episode: SearchResultsDto["episodes"][number] }
   | { type: "song"; key: string; track: TrackDto };
 
@@ -204,10 +204,10 @@ function useRows(data: SearchResultsDto | undefined, kind: SearchKind): Row[] {
 
     group("books", "Books", "books", data.books.length, () => cards("books", data.books.map((item) => ({ kind: "book", item }))));
     group("authors", "Authors", "books", data.authors.length, () =>
-      data.authors.map((a) => ({ type: "name", key: `a:${a.name}`, name: a.name, books: a.books, open: () => openGroup({ author: a.name }) })),
+      data.authors.map((a) => ({ type: "name", key: `a:${a.name}`, name: a.name, open: () => openGroup({ author: a.name }) })),
     );
     group("series", "Series", "books", data.series.length, () =>
-      data.series.map((s) => ({ type: "name", key: `s:${s.name}`, name: s.name, books: s.books, open: () => openGroup({ series: s.name }) })),
+      data.series.map((s) => ({ type: "name", key: `s:${s.name}`, name: s.name, open: () => openGroup({ series: s.name }) })),
     );
     group("podcasts", "Podcasts", "podcasts", data.podcasts.length, () => cards("podcasts", data.podcasts.map((item) => ({ kind: "podcast", item }))));
     group("episodes", "Episodes", "podcasts", data.episodes.length, () => data.episodes.slice(0, rowCap).map((episode) => ({ type: "episode", key: `e:${episode.id}`, episode })));
@@ -275,7 +275,6 @@ function ResultRow({ row, q, songs, onSongMore }: { row: Row; q: string; songs: 
           <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
             {row.name}
           </Text>
-          <CountPill count={row.books} />
           <View style={{ flex: 1 }} />
           <ChevronIcon size={18} color={t.faint} />
         </Pressable>

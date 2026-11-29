@@ -195,7 +195,7 @@ interface StatsAxisLabel {
   today?: boolean;
 }
 
-/** Under a week's or month's line: its first and last day, a month's 15th, and Today under the dot, in place of any label it would crowd. */
+/** Under a week's or month's line: its first and last day, a month's 15th, and Today where the line ends, in place of any label it would crowd. */
 export function statsSparkAxis(s: StatsDto, today: string): StatsAxisLabel[] {
   const last = s.bars.length - 1;
   const name = (i: number) => (s.period === "week" ? s.bars[i]!.label : `${MONTH_NAMES[Number(s.from.slice(5, 7)) - 1]!.slice(0, 3)} ${s.bars[i]!.label}`);
@@ -206,7 +206,7 @@ export function statsSparkAxis(s: StatsDto, today: string): StatsAxisLabel[] {
 }
 
 /** A soft line through the values, as SVG paths, leaving room for the days to come. */
-export function sparkPaths(values: number[], slots: number, width: number, height: number): { line: string; area: string; x: number; y: number } {
+export function sparkPaths(values: number[], slots: number, width: number, height: number): { line: string; area: string; x: number } {
   const pad = 4;
   const low = Math.min(...values) * 0.6;
   const range = Math.max(...values) - low || 1;
@@ -219,7 +219,7 @@ export function sparkPaths(values: number[], slots: number, width: number, heigh
     const mid = round((x0 + x1) / 2);
     line += ` C${mid},${round(y0)} ${mid},${round(y1)} ${round(x1)},${round(y1)}`;
   }
-  return { line, area: `${line} L${round(end[0])},${height} L${round(start[0])},${height} Z`, x: round(end[0]), y: round(end[1]) };
+  return { line, area: `${line} L${round(end[0])},${height} L${round(start[0])},${height} Z`, x: round(end[0]) };
 }
 
 const round = (n: number) => Math.round(n * 10) / 10;

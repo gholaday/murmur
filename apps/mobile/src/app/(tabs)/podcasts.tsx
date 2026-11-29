@@ -39,8 +39,7 @@ export default function Podcasts() {
   const fade = useJustLoaded(!podcasts.isPending);
 
   const shows = useMemo(() => sortShows(podcasts.data ?? [], sort), [podcasts.data, sort]);
-  const fresh = newEpisodes.data ?? [];
-  const groups = useMemo(() => newByShow(newEpisodes.data ?? []), [newEpisodes.data]);
+  const groups = useMemo(() => newByShow(newEpisodes.data?.items ?? []), [newEpisodes.data]);
   const started = continueEpisodes.data ?? [];
 
   // With nothing followed yet, the tab is just Browse: it's where shows are found. Following one
@@ -107,7 +106,7 @@ export default function Podcasts() {
       <Animated.View style={tabFade}>
         {started.length ? (
           <View style={{ marginTop: 24 }}>
-            <SectionHead title={PODCAST_LIST_TITLES.continue} count={started.length} onOpen={() => openPodcastList("continue")} />
+            <SectionHead title={PODCAST_LIST_TITLES.continue} onOpen={() => openPodcastList("continue")} />
             <Shelf>
               {started.map((e) => (
                 <ContinueCard key={e.id} episode={e} width={continueWidth} />
@@ -117,7 +116,7 @@ export default function Podcasts() {
         ) : null}
         {groups.length ? (
           <View style={{ marginTop: 24 }}>
-            <SectionHead title={PODCAST_LIST_TITLES.new} count={fresh.length} onOpen={() => openPodcastList("new")} />
+            <SectionHead title={PODCAST_LIST_TITLES.new} count={newEpisodes.data?.total ?? 0} onOpen={() => openPodcastList("new")} />
             {groups.slice(0, PODCAST_SECTION_SIZE).map((g) => (
               <EpisodeRow key={g.episode.id} episode={g.episode} showThumb newCount={g.count} />
             ))}

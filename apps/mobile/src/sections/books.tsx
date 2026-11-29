@@ -36,7 +36,7 @@ import { SelectionProvider, useSelection } from "@/components/selection";
 import { DragHandle, SortableList, SortableScrollProvider, useSortableScroll } from "@/components/sortable-list";
 import { GAP, gridRows, Group, openAllBooks, openGroup, openShelf, PAD, safeShelf, safeShelfTitle, Shelf, todayKey, useGridWidth, useShelfWidth } from "@/components/library";
 import { TextTabs, useTabFade } from "@/components/text-tabs";
-import { Bar, Button, CountPill, IconButton, Text } from "@/components/ui";
+import { Bar, Button, IconButton, Text } from "@/components/ui";
 import { saveBookSections, useBookSections, useBooks } from "@/lib/data";
 import { librarySection, useSectionJumps } from "@/lib/library";
 import { withLongPressHaptic } from "@/lib/haptics";
@@ -214,7 +214,7 @@ export function BooksSection() {
         tabFade={tabFade}
         refresh={refresh}
         render={(g) => (
-          <Group title={g.name} count={g.books.length} sub={g.sub} side={g.side} onOpen={g.open}>
+          <Group title={g.name} sub={g.sub} side={g.side} onOpen={g.open}>
             {g.books.map((b) => (
               <BookCard key={b.id} book={b} width={shelfWidth} sub={g.cardSub(b)} />
             ))}
@@ -346,16 +346,6 @@ function BooksTab({
   const { scroll, props: scrollProps } = useSortableScroll<Animated.ScrollView>();
   const continuing = useMemo(() => continueListening(books), [books]);
   const likeTitle = useMemo(() => safeShelfTitle("like", books), [books]);
-  const counts: Record<BookSectionId, number> = {
-    continue: continuing.length,
-    playnext: shelves.playnext.length,
-    next: shelves.next.length,
-    like: shelves.like.length,
-    short: shelves.short.length,
-    added: shelves.added.length,
-    unstarted: shelves.unstarted.length,
-    all: books.length,
-  };
 
   /** A section's cards, or null when it has none. All books shows its first few; the heading opens the rest. */
   const cards = (id: BookSectionId): React.ReactNode => {
@@ -402,7 +392,6 @@ function BooksTab({
       <View style={{ paddingTop: 24 }}>
         <SectionHeading
           title={title}
-          count={counts[s.id]}
           faint={customizing && s.hidden}
           onOpen={customizing ? undefined : s.id === "all" ? openAllBooks : () => openShelf(s.id as ShelfId)}
           actions={
@@ -454,18 +443,16 @@ function BooksTab({
 }
 
 /**
- * A Books tab section's title and count. Customize controls sit over its right end, so
- * showing them moves nothing.
+ * A Books tab section's title. Customize controls sit over its right end, so showing them moves
+ * nothing.
  */
 function SectionHeading({
   title,
-  count,
   faint,
   onOpen,
   actions,
 }: {
   title: string;
-  count: number;
   faint?: boolean;
   onOpen?: () => void;
   actions?: React.ReactNode;
@@ -477,12 +464,11 @@ function SectionHeading({
         accessibilityRole={onOpen ? "link" : "header"}
         disabled={!onOpen}
         onPress={onOpen}
-        style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}
+        style={{ flexDirection: "row", alignItems: "center", flexShrink: 1 }}
       >
         <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1, color: faint ? t.faint : t.text }}>
           {title}
         </Text>
-        <CountPill count={count} />
       </Pressable>
       {actions ? (
         <Animated.View

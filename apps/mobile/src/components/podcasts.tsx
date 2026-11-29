@@ -337,7 +337,6 @@ export function ShowCard({ show, width }: { show: PodcastSummary; width: number 
         <Cover path={show.coverHash ? apiPaths.podcastCoverUrl(show.id, show.coverHash, 200) : null} title={show.title} color={show.coverColor} />
         {show.unplayedCount > 0 ? (
           <NumberBadge
-            tone="new"
             value={show.unplayedCount > 99 ? "99+" : show.unplayedCount}
             style={{ position: "absolute", top: 6, right: 6 }}
           />

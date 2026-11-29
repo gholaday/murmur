@@ -144,7 +144,7 @@ export default function PreviewScreen() {
                   <TextTabs options={PREVIEW_TABS} value={tab} onPick={setTab} gap={20} />
                 </StickyHeading>
               ) : (
-                <StickyHeading title="Episodes" count={preview.episodeCount} sticky={sticky.sticky} />
+                <StickyHeading title="Episodes" sticky={sticky.sticky} />
               )
             ) : item === "morelike" ? (
               <Reanimated.View style={[{ paddingHorizontal: PAD }, tabFade]}>
