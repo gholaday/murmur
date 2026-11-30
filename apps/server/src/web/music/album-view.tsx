@@ -100,7 +100,16 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
           <ol className="track-list">
             {d.tracks.map((t, i) => (
               <li key={t.id} className={nowId === t.id ? "playing" : undefined}>
-                <span className="track-num">{nowId === t.id ? <MixerBars playing={playing} /> : songNumber(t, i)}</span>
+                {/* The number turns into play (or pause, on the song that's on) under the pointer. */}
+                <button
+                  type="button"
+                  className="track-num"
+                  aria-label={nowId === t.id && playing ? "Pause" : `Play ${t.title}`}
+                  onClick={() => (nowId === t.id ? p.toggle() : p.playMusic(source, album.tracks.indexOf(t)))}
+                >
+                  <span className="track-num-label">{nowId === t.id ? <MixerBars playing={playing} /> : songNumber(t, i)}</span>
+                  <span className="track-num-play">{nowId === t.id && playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}</span>
+                </button>
                 <span className="track-main">
                   <button type="button" className="track-title" onClick={() => p.playMusic(source, album.tracks.indexOf(t))}>
                     {t.title}

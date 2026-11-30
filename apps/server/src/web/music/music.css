@@ -6,7 +6,14 @@
 .track-list { list-style: none; margin: 0; padding: 0; }
 .track-list li { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); }
 /* Centered in a fixed slot at the title's size, so one- and two-digit numbers and the mixer line up. */
-.track-num { width: 28px; text-align: center; font-size: 15px; font-weight: 500; line-height: 1; color: var(--muted); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.track-num { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; line-height: 1; color: var(--muted); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.track-num-play { display: none; color: var(--text); }
+@media (hover: hover) {
+  .track-list li:hover .track-num-label { display: none; }
+  .track-list li:hover .track-num-play { display: flex; }
+}
+.track-num:focus-visible .track-num-label { display: none; }
+.track-num:focus-visible .track-num-play { display: flex; }
 .track-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .track-title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .track-artist { font-size: 12px; color: var(--muted); }
@@ -32,7 +39,7 @@
 
 button.track-title { text-align: left; color: inherit; }
 button.track-title:hover { color: var(--accent); }
-.track-list li.playing .track-title, .track-list li.playing .track-num { color: var(--accent); }
+.track-list li.playing .track-title, .track-list li.playing .track-num, .track-list li.playing .track-num-play { color: var(--accent); }
 .list-row-play { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
 .list-row-play:hover .list-row-title, .list-row.playing .list-row-title, .queue-row.playing .list-row-title { color: var(--accent); }
 .playlist-cover { position: relative; overflow: hidden; aspect-ratio: 1; }
