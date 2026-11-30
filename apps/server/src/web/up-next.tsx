@@ -2,72 +2,38 @@
 
 import { toast } from "./toast";
 import { useEffect, useRef } from "react";
-import { chapterAt, queueEntryView, timeLeft, type UpNextEntry } from "@murmur/shared/client";
+import { queueEntryView, type UpNextEntry } from "@murmur/shared/client";
 import { Cover } from "./cover";
 import { CloseIcon } from "./icons";
 import { Marquee } from "./marquee";
 import { Mixer } from "./mixer";
-import { type Playable, usePlayerControls, usePlayerSelect, usePosition } from "./player/engine";
+import { usePlayerControls, usePlayerSelect } from "./player/engine";
 import { Sheet } from "./sheet";
 import { QueueRowsSkeleton } from "./skeletons";
 import { DragHandle, useSortable } from "./sortable";
 import { EmptyState } from "./ui";
 
-/**
- * A book playing isn't in Up Next, so it sits on its own above the list. Its own component so the
- * playhead ticks redraw this row, not the whole list below it.
- */
-function BookRow({ item }: { item: Playable }) {
-  const position = usePosition();
-  const playing = usePlayerSelect((p) => p.playing);
-  const { toggle } = usePlayerControls();
-  const where = item.chapters[chapterAt(item.chapters, position)]?.title ?? item.subtitle;
-  return (
-    <section>
-      <div className="eyebrow">Now playing</div>
-      {/* Tapping it pauses and resumes. */}
-      <button type="button" className="queue-row playing now-row" onClick={toggle} aria-label={`${playing ? "Pause" : "Play"} ${item.title}`}>
-        <span className="thumb-wrap">
-          <Cover className="thumb" src={item.coverPath} color={item.color} title={item.title} />
-          <Mixer playing={playing} thumb resume />
-        </span>
-        <span className="list-row-main">
-          <span className="list-row-title" style={{ fontSize: 14 }}>
-            {item.title}
-          </span>
-          {where ? <span className="list-row-sub">{where}</span> : null}
-          {item.durationSec ? <span className="list-row-sub">{timeLeft(item.durationSec, position)}</span> : null}
-        </span>
-      </button>
-    </section>
-  );
-}
-
-/**
- * Up Next as one running list, like YouTube Music's: what played stays above the item playing and
- * what's next follows it. Any row plays when tapped (the playing one pauses), and moves or comes out.
- */
-export function UpNextSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Clear, with Undo: shown while anything waits in the queue. */
+export function ClearQueueButton() {
   const player = usePlayerControls();
   const upNext = usePlayerSelect((p) => p.upNext);
-  const upNextLoaded = usePlayerSelect((p) => p.upNextLoaded);
-  const item = usePlayerSelect((p) => p.item);
-  const { items, index } = upNext;
-  const waiting = items.length - index - 1;
-  const sortable = useSortable(player.moveItem);
-
-  // Opens on the item playing, with a little of what played above it.
-  const playingRow = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (open) playingRow.current?.scrollIntoView({ block: "center" });
-  }, [open]);
-
+  if (upNext.items.length - upNext.index - 1 <= 0) return null;
   const clear = () => {
     const before = upNext;
     player.clearUpNext();
     toast("Queue cleared", { action: { label: "Undo", onClick: () => player.restoreUpNext(before) } });
   };
+  return (
+    <button type="button" className="btn" style={{ background: "none", color: "var(--accent)", padding: 0, minHeight: 0 }} onClick={clear}>
+      Clear
+    </button>
+  );
+}
 
+/** The queue in a sheet, over the full player on a phone or a narrow window. */
+export function UpNextSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const upNext = usePlayerSelect((p) => p.upNext);
+  const waiting = upNext.items.length - upNext.index - 1;
   return (
     <Sheet
       open={open}
@@ -75,19 +41,37 @@ export function UpNextSheet({ open, onClose }: { open: boolean; onClose: () => v
       title="Queue"
       count={Math.max(0, waiting)}
       sub={upNext.source ? `From ${upNext.source.title}` : null}
-      action={
-        waiting > 0 ? (
-          <button type="button" className="btn" style={{ background: "none", color: "var(--accent)", padding: 0, minHeight: 0 }} onClick={clear}>
-            Clear
-          </button>
-        ) : null
-      }
+      action={<ClearQueueButton />}
     >
-      {item?.type === "book" ? <BookRow item={item} /> : null}
+      <UpNextList active={open} />
+    </Sheet>
+  );
+}
+
+/**
+ * Up Next as one running list, like YouTube Music's: what played stays above the item playing and
+ * what's next follows it. Any row plays when tapped (the playing one pauses), and moves or comes out.
+ * In the queue sheet, and in the player's side panel on a wide window.
+ */
+export function UpNextList({ active }: { /** Showing now: it scrolls to the item playing. */ active: boolean }) {
+  const player = usePlayerControls();
+  const upNext = usePlayerSelect((p) => p.upNext);
+  const upNextLoaded = usePlayerSelect((p) => p.upNextLoaded);
+  const { items, index } = upNext;
+  const sortable = useSortable(player.moveItem);
+
+  // Opens on the item playing, with a little of what played above it.
+  const playingRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (active) playingRow.current?.scrollIntoView({ block: "center" });
+  }, [active]);
+
+  return (
+    <>
       {!upNextLoaded ? (
         <QueueRowsSkeleton />
       ) : items.length === 0 ? (
-        item?.type === "book" ? null : <EmptyState title="The queue is empty" />
+        <EmptyState title="The queue is empty" />
       ) : (
         <div ref={sortable.listRef} className={`list ${sortable.sorting ? "sorting" : ""}`}>
           {items.map((e, i) => (
@@ -102,7 +86,7 @@ export function UpNextSheet({ open, onClose }: { open: boolean; onClose: () => v
           ))}
         </div>
       )}
-    </Sheet>
+    </>
   );
 }
 

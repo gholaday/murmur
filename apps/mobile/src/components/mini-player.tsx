@@ -16,7 +16,7 @@ import { Cover, ServerImage, useRetryOnFail } from "./cover";
 import { CastIcon, CloseIcon, NextChapterIcon, PauseIcon, PlayIcon, PrevChapterIcon, SkipBackIcon, SkipForwardIcon } from "./icons";
 import { Marquee } from "./marquee";
 import { BarFill, BufferingRing } from "./player-controls";
-import { Text } from "./ui";
+import { PressScale, Text } from "./ui";
 
 /** Floating player above the tabs; tap to open the full player. */
 export function MiniPlayer() {
@@ -126,12 +126,7 @@ export function MiniPlayer() {
             <SkipBackIcon size={30} color={t.text} />
           </SkipButton>
         )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={playing ? "Pause" : "Play"}
-          onPress={toggle}
-          style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-        >
+        <StepButton label={playing ? "Pause" : "Play"} onPress={toggle}>
           {loading ? (
             <ActivityIndicator color={t.text} />
           ) : playing ? (
@@ -139,7 +134,7 @@ export function MiniPlayer() {
           ) : (
             <PlayIcon size={26} color={t.text} />
           )}
-        </Pressable>
+        </StepButton>
         {song ? (
           <StepButton label="Next song" onPress={() => trackStep(1)}>
             <NextChapterIcon size={26} color={t.text} />
@@ -201,7 +196,7 @@ function MiniBar({ fraction, dur }: { fraction: (dur: number) => number; dur: nu
 function SkipButton({ label, seconds, onPress, children }: { label: string; seconds: number; onPress: () => void; children: React.ReactNode }) {
   const t = useTheme();
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
@@ -211,7 +206,7 @@ function SkipButton({ label, seconds, onPress, children }: { label: string; seco
       <View pointerEvents="none" style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontFamily: fonts.bold, fontSize: 9, lineHeight: 10, includeFontPadding: false, color: t.text }}>{seconds}</Text>
       </View>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -228,16 +223,17 @@ function CastLine({ device }: { device: string }) {
   );
 }
 
+/** A mini player button; each presses in like the full player's. */
 function StepButton({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
     >
       {children}
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -312,15 +308,10 @@ function VideoMiniPlayer() {
         <SkipButton label={`Skip back ${skip.back} seconds`} seconds={skip.back} onPress={() => skipVideo(-skip.back)}>
           <SkipBackIcon size={30} color={t.text} />
         </SkipButton>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={v.playing ? "Pause" : "Play"}
-          onPress={toggleVideo}
-          style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-        >
+        <StepButton label={v.playing ? "Pause" : "Play"} onPress={toggleVideo}>
           {v.playing ? <PauseIcon size={26} color={t.text} /> : <PlayIcon size={26} color={t.text} />}
           <BufferingRing size={44} color={t.text} on={v.loading} />
-        </Pressable>
+        </StepButton>
         <StepButton label="Stop watching" onPress={closeVideo}>
           <CloseIcon size={22} color={t.text} />
         </StepButton>

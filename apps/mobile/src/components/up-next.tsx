@@ -1,10 +1,9 @@
 import { Pressable, View } from "react-native";
-import { chapterAt, queueEntryView, timeLeft, type UpNextEntry } from "@murmur/shared/client";
-import { clearUpNext, moveUpNext, type Playable, playAt, removeAt, restoreUpNext, toggle, usePlayerSelect, usePosition } from "@/player/engine";
+import { queueEntryView, type UpNextEntry } from "@murmur/shared/client";
+import { clearUpNext, moveUpNext, playAt, removeAt, restoreUpNext, toggle, usePlayerSelect } from "@/player/engine";
 import { useTheme } from "@/theme";
 import { Cover } from "./cover";
 import { CloseIcon, DragIcon } from "./icons";
-import { Eyebrow } from "./listening";
 import { MarqueeText } from "./marquee";
 import { Mixer } from "./mixer";
 import { Empty } from "./page";
@@ -47,13 +46,11 @@ function moved(before: string[], after: string[]): [number, number] | null {
  */
 export function UpNextSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTheme();
-  const item = usePlayerSelect((s) => s.item);
   const upNext = usePlayerSelect((s) => s.upNext);
   const upNextLoaded = usePlayerSelect((s) => s.upNextLoaded);
   const { items, index } = upNext;
   const waiting = Math.max(0, items.length - index - 1);
   const keys = rowKeys(items);
-  const book = item?.type === "book" ? item : null;
 
   const clear = () => {
     const before = upNext;
@@ -83,7 +80,6 @@ export function UpNextSheet({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <Sheet open={open} onClose={onClose} head={head} keepInView={index >= 0 ? { top: TOP + index * ROW, height: ROW } : undefined}>
       <View style={{ paddingHorizontal: 12, paddingTop: TOP }}>
-        {book ? <BookRow item={book} /> : null}
         {!upNextLoaded ? (
           <Skeleton>
             {[0, 1, 2].map((i) => (
@@ -97,7 +93,7 @@ export function UpNextSheet({ open, onClose }: { open: boolean; onClose: () => v
             ))}
           </Skeleton>
         ) : items.length === 0 ? (
-          book ? null : <Empty title="The queue is empty" />
+          <Empty title="The queue is empty" />
         ) : (
           <SortableList
             items={items.map((e, i) => ({ e, key: keys[i]! }))}
@@ -112,48 +108,6 @@ export function UpNextSheet({ open, onClose }: { open: boolean; onClose: () => v
         )}
       </View>
     </Sheet>
-  );
-}
-
-/**
- * A book playing isn't in Up Next, so it sits on its own above the list. Its own component so the
- * playhead ticks redraw this row, not the whole list below it. Tapping it pauses and resumes.
- */
-function BookRow({ item }: { item: Playable }) {
-  const t = useTheme();
-  const position = usePosition();
-  const playing = usePlayerSelect((s) => s.playing);
-  const where = item.chapters[chapterAt(item.chapters, position)]?.title ?? item.subtitle;
-  return (
-    <View style={{ marginBottom: 12 }}>
-      <Eyebrow>Now playing</Eyebrow>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${playing ? "Pause" : "Play"} ${item.title}`}
-        onPress={toggle}
-        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: ROW, opacity: pressed ? 0.7 : 1 })}
-      >
-        <View>
-          <Cover path={item.coverPath} title={item.title} color={item.color} size={48} radius={8} />
-          <Mixer thumb resume playing={playing} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <MarqueeText text={item.title} variant="bodyStrong" style={{ color: t.accent }} />
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {where ? (
-              <Text variant="small" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {where}
-              </Text>
-            ) : null}
-            {item.durationSec ? (
-              <Text variant="small" style={{ fontVariant: ["tabular-nums"] }}>
-                {timeLeft(item.durationSec, position)}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      </Pressable>
-    </View>
   );
 }
 

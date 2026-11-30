@@ -110,6 +110,11 @@ input[type="search"]::-webkit-search-cancel-button:hover { background: var(--tex
 .thumb-mixer { inset: 0; left: 0; top: 0; transform: none; width: auto; height: auto; border-radius: 8px; }
 .thumb-mixer .mixer-bars { gap: 2px; height: 14px; }
 .thumb-mixer .mixer-bars i { width: 2px; }
+/* A song row's cover turns into play (pause on the song that's on) under a mouse, in place of the mixer. */
+.thumb-play { display: none; position: absolute; inset: 0; z-index: 2; border-radius: 8px; align-items: center; justify-content: center; background: rgba(11, 11, 13, 0.55); color: #fff; }
+@media (hover: hover) {
+  .list-row-play:hover .thumb-play, .list-row-play:focus-visible .thumb-play { display: flex; }
+}
 @keyframes mixer { 0% { transform: scaleY(0.25); } 35% { transform: scaleY(0.9); } 65% { transform: scaleY(0.45); } 100% { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .mixer-bars i { animation: none; transform: scaleY(0.6); } }
 .card-unmatched { position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; background: rgba(17, 18, 20, 0.72); color: #f0b45a; pointer-events: none; }

@@ -2,7 +2,17 @@ import { memo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { Image, type ImageStyle } from "expo-image";
-import { albumCover, apiPaths, duration, plural, type PlaylistDetail, playlistCoverTiles, type PlaylistSummary } from "@murmur/shared/client";
+import {
+  albumCover,
+  apiPaths,
+  duration,
+  LIKED_SONGS,
+  type LikedMusicDto,
+  plural,
+  type PlaylistDetail,
+  playlistCoverTiles,
+  type PlaylistSummary,
+} from "@murmur/shared/client";
 import { absolute, api, authHeaders } from "@/lib/api";
 import { withLongPressHaptic } from "@/lib/haptics";
 import { addToPlaylist, createPlaylist, deletePlaylist, keys, updatePlaylist, usePlaylists } from "@/lib/data";
@@ -20,7 +30,14 @@ import { Button, Field, Text } from "./ui";
 
 // Each person's own playlists: the Music tab's Playlists, a playlist's page, and adding songs.
 
-export const openPlaylist = (id: string) => router.push(`/playlist/${id}`);
+/** Liked songs, which sits first on Playlists with the same card but has its own page and plays from LIKED_SONGS. */
+const isLikedSongs = (p: PlaylistSummary) => p.id === LIKED_SONGS.refId;
+
+export const openPlaylist = (id: string) => router.push(id === LIKED_SONGS.refId ? "/liked-songs" : `/playlist/${id}`);
+
+/** Every liked song, newest like first, as the Liked songs page has them. */
+const fetchLikedSongs = async () =>
+  (await queryClient.fetchQuery({ queryKey: keys.musicLiked, queryFn: () => api<LikedMusicDto>(apiPaths.musicLiked) })).tracks;
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
@@ -83,19 +100,21 @@ function MosaicTile({ path, style }: { path: string; style: ImageStyle }) {
   );
 }
 
-/** A playlist in the grid: its cover, name, and how many songs. A long press opens its menu. */
+/** A playlist in the grid: its cover, name, and how many songs. A long press opens its menu (none on an empty Liked songs). */
 export const PlaylistCard = memo(function PlaylistCard({ playlist, width }: { playlist: PlaylistSummary; width: number }) {
   const t = useTheme();
-  const now = useNowPlaying((s) => isPlayingFrom(s, "playlist", playlist.id));
+  const liked = isLikedSongs(playlist);
+  const now = useNowPlaying((s) => (liked ? isPlayingFrom(s, LIKED_SONGS.kind, LIKED_SONGS.refId) : isPlayingFrom(s, "playlist", playlist.id)));
   const menu = useCardMenu();
+  const hasMenu = !liked || playlist.trackCount > 0;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${playlist.name}, ${plural(playlist.trackCount, "song")}`}
-      accessibilityActions={[{ name: "longpress", label: "Options" }]}
-      onAccessibilityAction={menu.show}
+      accessibilityActions={hasMenu ? [{ name: "longpress", label: "Options" }] : undefined}
+      onAccessibilityAction={hasMenu ? menu.show : undefined}
       onPress={() => openPlaylist(playlist.id)}
-      onLongPress={withLongPressHaptic(menu.show)}
+      onLongPress={hasMenu ? withLongPressHaptic(menu.show) : undefined}
       style={({ pressed }) => ({ width, gap: 8, opacity: pressed ? 0.75 : 1 })}
     >
       {menu.shown ? <PlaylistActions playlist={playlist} open={menu.open} onClose={menu.close} onIdle={menu.idle} /> : null}
@@ -139,6 +158,7 @@ export function NewPlaylistTile({ width, onPress }: { width: number; onPress: ()
 /**
  * A playlist's menu, the same from its card's long press and its page's ⋯ (like the web's): Add to
  * queue, Rename… and Delete playlist, which asks first. `onDeleted` runs once it's gone (the page leaves).
+ * Liked songs has Add to queue only.
  */
 export function PlaylistActions({
   playlist,
@@ -159,10 +179,13 @@ export function PlaylistActions({
     onClose();
     fn();
   };
+  const liked = isLikedSongs(playlist);
   const addToQueue = async () => {
     try {
-      const p = await queryClient.fetchQuery({ queryKey: keys.playlist(playlist.id), queryFn: () => api<PlaylistDetail>(apiPaths.playlist(playlist.id)) });
-      await addSongsToUpNext(p.tracks);
+      const tracks = liked
+        ? await fetchLikedSongs()
+        : (await queryClient.fetchQuery({ queryKey: keys.playlist(playlist.id), queryFn: () => api<PlaylistDetail>(apiPaths.playlist(playlist.id)) })).tracks;
+      await addSongsToUpNext(tracks);
     } catch (err) {
       toast.error(errorText(err, "Couldn't do that."));
     }
@@ -171,8 +194,12 @@ export function PlaylistActions({
     <>
       <Sheet open={open} onClose={onClose} title={playlist.name}>
         {playlist.trackCount ? <SheetItem label="Add to queue" onPress={then(() => void addToQueue())} /> : null}
-        <SheetItem label="Rename…" onPress={then(() => setStep("rename"))} />
-        <SheetItem label="Delete playlist" danger onPress={then(() => setStep("delete"))} />
+        {liked ? null : (
+          <>
+            <SheetItem label="Rename…" onPress={then(() => setStep("rename"))} />
+            <SheetItem label="Delete playlist" danger onPress={then(() => setStep("delete"))} />
+          </>
+        )}
       </Sheet>
       <NamePlaylistSheet
         open={step === "rename"}

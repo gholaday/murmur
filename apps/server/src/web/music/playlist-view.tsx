@@ -10,7 +10,9 @@ import {
   duration,
   errorText,
   FALLBACK_TINT,
+  LIKED_SONGS,
   type Page,
+  pagedPath,
   type PlaylistDetail,
   type PlaylistSummary,
   playlistCoverTiles,
@@ -56,36 +58,54 @@ function PlaylistCover({ playlist, large }: { playlist: PlaylistSummary; large?:
   );
 }
 
-export function PlaylistCard({ playlist }: { playlist: PlaylistSummary }) {
-  const current = usePlayerSelect((s) => s.isPlayingFrom("playlist", playlist.id));
+/** Where a playlist plays from in the queue, and its page: Liked songs has its own. */
+const playlistRef = (playlist: PlaylistSummary, liked?: boolean) =>
+  liked ? { kind: LIKED_SONGS.kind, refId: LIKED_SONGS.refId, href: "/music/liked" } : { kind: "playlist" as const, refId: playlist.id, href: `/music/playlist/${playlist.id}` };
+
+/** A playlist's card; `liked` for Liked songs, which has the same card but can't be renamed or deleted. */
+export function PlaylistCard({ playlist, liked }: { playlist: PlaylistSummary; liked?: boolean }) {
+  const ref = playlistRef(playlist, liked);
+  const current = usePlayerSelect((s) => s.isPlayingFrom(ref.kind, ref.refId));
   const playing = usePlayerSelect((s) => current && s.playing);
   return (
     <div className={`card${current ? " playing" : ""}`}>
       <div className="card-cover">
-        <Link href={`/music/playlist/${playlist.id}`} aria-label={playlist.name} tabIndex={-1}>
+        <Link href={ref.href} aria-label={playlist.name} tabIndex={-1}>
           <PlaylistCover playlist={playlist} />
         </Link>
         {current ? <Mixer playing={playing} /> : null}
       </div>
-      <Link href={`/music/playlist/${playlist.id}`} className="card-link">
+      <Link href={ref.href} className="card-link">
         <div className="card-title">{playlist.name}</div>
         <div className="card-sub">{plural(playlist.trackCount, "song")}</div>
       </Link>
-      <PlaylistCardMenu playlist={playlist} />
+      {liked && !playlist.trackCount ? null : <PlaylistCardMenu playlist={playlist} liked={liked} />}
     </div>
   );
 }
 
 /** A playlist card's ⋯ and right-click menu: the same items as its page's ⋯. */
-function PlaylistCardMenu({ playlist }: { playlist: PlaylistSummary }) {
+function PlaylistCardMenu({ playlist, liked }: { playlist: PlaylistSummary; liked?: boolean }) {
   const router = useRouter();
-  const menu = usePlaylistMenu(playlist, { onRenamed: () => router.refresh(), onDeleted: () => router.refresh() });
+  const menu = usePlaylistMenu(playlist, { liked, onRenamed: () => router.refresh(), onDeleted: () => router.refresh() });
   return (
     <>
       <CardMenu label={playlist.name} items={menu.items} />
       {menu.sheets}
     </>
   );
+}
+
+/** Every liked song, a page at a time, for a card's Add to queue. */
+async function allLikedSongs(): Promise<TrackDto[]> {
+  const out: TrackDto[] = [];
+  let cursor = "";
+  do {
+    const page = await api<Page<TrackDto>>(pagedPath(apiPaths.musicLiked, cursor, ROW_PAGE));
+    out.push(...page.items);
+    cursor = page.next ?? "";
+  } while (cursor);
+  return out;
 }
 
 type Choose = (fn: () => unknown) => () => void;
@@ -97,10 +117,13 @@ type Choose = (fn: () => unknown) => () => void;
 function usePlaylistMenu(
   playlist: PlaylistSummary,
   {
+    liked,
     loadTracks,
     onRenamed,
     onDeleted,
   }: {
+    /** Liked songs: Add to queue only. */
+    liked?: boolean;
     /** Every song, for Add to queue. A card has only the summary and fetches them itself. */
     loadTracks?: () => Promise<TrackDto[]>;
     onRenamed: (p: PlaylistSummary) => void;
@@ -144,7 +167,11 @@ function usePlaylistMenu(
         <MenuItem
           onClick={choose(async () => {
             // A card has only the summary, so it loads the songs first.
-            const list = loadTracks ? await loadTracks() : (await api<PlaylistDetail>(apiPaths.playlist(playlist.id))).tracks;
+            const list = loadTracks
+              ? await loadTracks()
+              : liked
+                ? await allLikedSongs()
+                : (await api<PlaylistDetail>(apiPaths.playlist(playlist.id))).tracks;
             await player.addToUpNext(
               list.map((t) => ({ itemType: "track", itemId: t.id })),
               "last",
@@ -155,17 +182,21 @@ function usePlaylistMenu(
           Add to queue
         </MenuItem>
       ) : null}
-      <MenuItem
-        onClick={choose(() => {
-          setName(playlist.name);
-          setOpen("rename");
-        })}
-      >
-        Rename…
-      </MenuItem>
-      <MenuItem danger onClick={choose(() => setOpen("delete"))}>
-        Delete playlist
-      </MenuItem>
+      {liked ? null : (
+        <>
+          <MenuItem
+            onClick={choose(() => {
+              setName(playlist.name);
+              setOpen("rename");
+            })}
+          >
+            Rename…
+          </MenuItem>
+          <MenuItem danger onClick={choose(() => setOpen("delete"))}>
+            Delete playlist
+          </MenuItem>
+        </>
+      )}
     </>
   );
 
@@ -260,21 +291,32 @@ function NameForm({
 /**
  * One playlist: play or shuffle it, drag songs to reorder, remove them, rename or delete it.
  * Its songs load a page at a time, and each change tells the server just what moved, was taken
- * out or put back, so a playlist of any length stays quick.
+ * out or put back, so a playlist of any length stays quick. Liked songs (`liked`) is the same page,
+ * newest like first, without reordering, adding, renaming or deleting: unliking a song takes it out.
  */
-export function PlaylistView({ playlist: initial, first }: { playlist: PlaylistSummary; /** Its first songs, sent with the page. */ first: Page<TrackDto> }) {
+export function PlaylistView({
+  playlist: initial,
+  first,
+  liked,
+}: {
+  playlist: PlaylistSummary;
+  /** Its first songs, sent with the page. */
+  first: Page<TrackDto>;
+  liked?: boolean;
+}) {
   const router = useRouter();
   const player = usePlayerControls();
   const [playlist, setPlaylist] = useState<PlaylistSummary>(initial);
   const [menu, setMenu] = useState(false);
-  const path = apiPaths.playlistTracks(playlist.id);
+  const ref = playlistRef(playlist, liked);
+  const path = liked ? apiPaths.musicLiked : apiPaths.playlistTracks(playlist.id);
   const list = usePaged<TrackDto>(path, trackId, ROW_PAGE, { [path]: first });
   // A change shows at once in this copy of what's loaded; the server's list replaces it when it comes back.
   const [local, setLocal] = useState<{ of: TrackDto[]; tracks: TrackDto[] } | null>(null);
   const tracks = local && local.of === list.items ? local.tracks : list.items;
   // Playing and adding to the queue cover every song, not just the ones scrolled to, so the rest load first.
-  const source = async (): Promise<MusicSource> => ({ kind: "playlist", refId: playlist.id, title: playlist.name, tracks: await list.loadAll() });
-  const from = usePlayerSelect((s) => s.isPlayingFrom("playlist", playlist.id));
+  const source = async (): Promise<MusicSource> => ({ kind: ref.kind, refId: ref.refId, title: playlist.name, tracks: await list.loadAll() });
+  const from = usePlayerSelect((s) => s.isPlayingFrom(ref.kind, ref.refId));
   const nowId = usePlayerSelect((s) => (s.item?.type === "track" ? s.item.id : null));
   const nowHere = nowId !== null && tracks.some((t) => t.id === nowId);
   // Only while this playlist's song is loaded, so other music playing doesn't re-render the list.
@@ -287,6 +329,7 @@ export function PlaylistView({ playlist: initial, first }: { playlist: PlaylistS
   };
 
   const actions = usePlaylistMenu(playlist, {
+    liked,
     loadTracks: list.loadAll,
     onRenamed: setPlaylist,
     onDeleted: () => {
@@ -353,7 +396,7 @@ export function PlaylistView({ playlist: initial, first }: { playlist: PlaylistS
           } as React.CSSProperties
         }
       >
-        <HeroBar fallback="/music" onMore={() => setMenu(true)} />
+        <HeroBar fallback="/music" onMore={liked && !playlist.trackCount ? undefined : () => setMenu(true)} />
         <div className="book-hero">
           <PlaylistCover playlist={playlist} large />
           <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
@@ -374,10 +417,12 @@ export function PlaylistView({ playlist: initial, first }: { playlist: PlaylistS
               {from && playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
               <span>{from ? (playing ? "Pause" : "Resume") : "Play"}</span>
             </button>
-            <ShuffleButton source={{ kind: "playlist", refId: playlist.id }} load={source} />
-            <Link href={`/music/playlist/${playlist.id}/add`} className="btn-round" aria-label="Add songs">
-              <PlusIcon />
-            </Link>
+            <ShuffleButton source={{ kind: ref.kind, refId: ref.refId }} load={source} />
+            {liked ? null : (
+              <Link href={`/music/playlist/${playlist.id}/add`} className="btn-round" aria-label="Add songs">
+                <PlusIcon />
+              </Link>
+            )}
           </div>
           <section className="section">
             <div ref={sortable.listRef} className={`list ${sortable.sorting ? "sorting" : ""}`}>
@@ -386,8 +431,9 @@ export function PlaylistView({ playlist: initial, first }: { playlist: PlaylistS
                   key={t.id}
                   track={t}
                   onPlay={() => void play(i)}
-                  sortable={{ list: sortable, index: i }}
-                  menuExtra={(close) => (
+                  from={ref}
+                  sortable={liked ? undefined : { list: sortable, index: i }}
+                  menuExtra={liked ? undefined : (close) => (
                     <SheetItem
                       danger
                       onClick={() => {
@@ -406,6 +452,10 @@ export function PlaylistView({ playlist: initial, first }: { playlist: PlaylistS
             </More>
           </section>
         </>
+      ) : liked ? (
+        <EmptyState title="No likes yet" style={{ marginTop: 24 }}>
+          Tap the heart on any song to find it here.
+        </EmptyState>
       ) : (
         <EmptyState title="No songs yet" style={{ marginTop: 24 }}>
           <div className="muted small">Find songs and add them with one tap.</div>

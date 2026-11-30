@@ -53,11 +53,11 @@ import {
   SkipForwardIcon,
 } from "@/components/icons";
 import { Empty, useTopInset } from "@/components/page";
-import { BarFill, CastButton, SeekThumb, SkipButton, Tile } from "@/components/player-controls";
+import { BarFill, CastButton, OnDot, SeekThumb, SkipButton, Tile } from "@/components/player-controls";
 import { Sheet, SheetItem } from "@/components/sheet";
 import { CHAPTER_ROW, ChapterList } from "@/components/chapters";
 import { TextTabs } from "@/components/text-tabs";
-import { Caption, Chips, IconButton, Text } from "@/components/ui";
+import { Caption, Chips, IconButton, PressScale, Text } from "@/components/ui";
 import { UpNextSheet } from "@/components/up-next";
 import { newBookmark, useBookmarks } from "@/lib/bookmarks";
 import { setTrackLiked, useAlbumColor, useTrackLiked } from "@/lib/data";
@@ -292,10 +292,12 @@ function PlayerScreen({ item }: { item: Playable }) {
                     label={item.title}
                     onPress={() => void setTrackLiked(item.id, !songLiked)}
                     style={{ marginTop: -5, marginBottom: -11, marginRight: -10 }}
+                    scale
                   />
                 )
               ) : (
                 <IconButton
+                  scale
                   label={nearBookmark ? "Edit bookmark" : "Bookmark this spot"}
                   accessibilityState={{ selected: !!nearBookmark }}
                   onPress={onBookmark}
@@ -400,16 +402,17 @@ function PlayerScreen({ item }: { item: Playable }) {
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: ended ? "center" : "space-between" }}>
             {ended ? null : song ? (
               <>
-                <IconButton label={p.repeat === "one" ? "Repeat song" : p.repeat === "all" ? "Repeat all" : "Repeat off"} onPress={cycleRepeat}>
+                <IconButton scale label={p.repeat === "one" ? "Repeat song" : p.repeat === "all" ? "Repeat all" : "Repeat off"} onPress={cycleRepeat}>
                   {p.repeat === "one" ? <RepeatOneIcon color={t.accent} /> : <RepeatIcon color={p.repeat === "all" ? t.accent : t.muted} />}
+                  <OnDot on={p.repeat !== "off"} />
                 </IconButton>
-                <IconButton label="Previous song" style={{ width: 56, height: 56 }} onPress={() => trackStep(-1)}>
+                <IconButton scale label="Previous song" style={{ width: 56, height: 56 }} onPress={() => trackStep(-1)}>
                   <PrevChapterIcon size={36} color={t.text} />
                 </IconButton>
               </>
             ) : (
               <>
-                <IconButton label={multiChapter ? "Previous chapter" : item.type === "episode" ? "Previous" : "Back 30 seconds"} onPress={() => chapterStep(-1)}>
+                <IconButton scale label={multiChapter ? "Previous chapter" : item.type === "episode" ? "Previous" : "Back 30 seconds"} onPress={() => chapterStep(-1)}>
                   <PrevChapterIcon color={t.muted} />
                 </IconButton>
                 <SkipButton seconds={p.skip.back} label={`Skip back ${p.skip.back} seconds`} onPress={() => skipBy(-p.skip.back)}>
@@ -417,19 +420,11 @@ function PlayerScreen({ item }: { item: Playable }) {
                 </SkipButton>
               </>
             )}
-            <Pressable
+            <PressScale
               accessibilityRole="button"
               accessibilityLabel={ended ? "Play from the start" : p.playing ? "Pause" : "Play"}
               onPress={ended ? () => play(item, 0) : toggle}
-              style={({ pressed }) => ({
-                width: 80,
-                height: 80,
-                borderRadius: 40,
-                backgroundColor: t.accent,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: pressed ? 0.85 : 1,
-              })}
+              style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: t.accent, alignItems: "center", justifyContent: "center" }}
             >
               {p.loading ? (
                 <ActivityIndicator color={t.onAccent} size="large" />
@@ -438,14 +433,15 @@ function PlayerScreen({ item }: { item: Playable }) {
               ) : (
                 <PlayIcon size={34} color={t.onAccent} />
               )}
-            </Pressable>
+            </PressScale>
             {ended ? null : song ? (
               <>
-                <IconButton label="Next song" style={{ width: 56, height: 56 }} onPress={() => trackStep(1)}>
+                <IconButton scale label="Next song" style={{ width: 56, height: 56 }} onPress={() => trackStep(1)}>
                   <NextChapterIcon size={36} color={t.text} />
                 </IconButton>
-                <IconButton label="Shuffle" accessibilityState={{ selected: p.shuffle }} onPress={toggleShuffle}>
+                <IconButton scale label="Shuffle" accessibilityState={{ selected: p.shuffle }} onPress={toggleShuffle}>
                   <ShuffleIcon color={p.shuffle ? t.accent : t.muted} />
+                  <OnDot on={p.shuffle} />
                 </IconButton>
               </>
             ) : (
@@ -453,7 +449,7 @@ function PlayerScreen({ item }: { item: Playable }) {
                 <SkipButton seconds={p.skip.forward} label={`Skip forward ${p.skip.forward} seconds`} onPress={() => skipBy(p.skip.forward)}>
                   <SkipForwardIcon size={40} color={t.text} />
                 </SkipButton>
-                <IconButton label={multiChapter ? "Next chapter" : item.type === "episode" ? "Next" : "Forward 30 seconds"} onPress={() => chapterStep(1)}>
+                <IconButton scale label={multiChapter ? "Next chapter" : item.type === "episode" ? "Next" : "Forward 30 seconds"} onPress={() => chapterStep(1)}>
                   <NextChapterIcon color={t.muted} />
                 </IconButton>
               </>
@@ -466,27 +462,33 @@ function PlayerScreen({ item }: { item: Playable }) {
           ) : null}
         </View>
 
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-around" }}>
           {song ? null : (
             <Tile label="Speed" onPress={() => setSheet("speed")} active={p.speed !== 1}>
-              <Text style={{ fontFamily: fonts.extrabold, fontSize: 16, color: p.speed !== 1 ? t.accent : t.text }}>{speedText(p.speed)}</Text>
+              {/* The value in place of an icon, a line as tall as the icons. */}
+              <Text style={{ fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, includeFontPadding: false, color: p.speed !== 1 ? t.accent : t.text }}>
+                {speedText(p.speed)}
+              </Text>
             </Tile>
           )}
           <Tile label={sleepLabel(p.sleep, now)} onPress={() => setSheet("sleep")} active={p.sleep.mode !== "off"}>
-            <MoonIcon size={20} color={p.sleep.mode !== "off" ? t.accent : t.text} />
+            <MoonIcon size={22} color={p.sleep.mode !== "off" ? t.accent : t.text} />
           </Tile>
           {slot === "chapters" ? (
             <Tile label="Chapters" onPress={() => setSheet("chapters")}>
-              <ListIcon size={20} color={t.text} />
+              <ListIcon size={22} color={t.text} />
             </Tile>
           ) : slot === "bookmarks" ? (
             <Tile label="Bookmarks" onPress={() => setSheet("bookmarks")}>
-              <BookmarkIcon size={20} color={t.text} />
+              <BookmarkIcon size={22} color={t.text} />
             </Tile>
           ) : null}
-          <Tile label="Queue" count={p.upNext.items.length - p.upNext.index - 1} onPress={() => setSheet("upnext")}>
-            <QueueIcon size={20} color={t.text} />
-          </Tile>
+          {/* Books never go in the queue, and playback stops when one ends, so a book has no Queue. */}
+          {item.type === "book" ? null : (
+            <Tile label="Queue" onPress={() => setSheet("upnext")}>
+              <QueueIcon size={22} color={t.text} />
+            </Tile>
+          )}
         </View>
       </ScrollView>
 

@@ -5,7 +5,9 @@ import { albumCover, songArtists, songLength, type TrackDto } from "@murmur/shar
 import { Credit } from "./credit";
 import { Cover } from "../cover";
 import { Mixer } from "../mixer";
-import { useNowPlaying } from "../player/engine";
+import { PauseIcon, PlayIcon } from "../icons";
+import { useNowPlaying, usePlayerControls, usePlayerSelect } from "../player/engine";
+import type { UpNextSource } from "@murmur/shared/client";
 import { DragHandle, type useSortable } from "../sortable";
 import { LikeButton } from "./likes";
 import { SongMenuButton } from "./song-menu";
@@ -18,21 +20,29 @@ import { SongMenuButton } from "./song-menu";
 export function SongRow({
   track,
   onPlay,
+  from,
   menuExtra,
   sortable,
 }: {
   track: TrackDto;
   onPlay?: () => void;
+  /** The list `onPlay` plays: while the song plays from it, the row pauses instead. From anywhere else it starts this list. */
+  from?: Pick<UpNextSource, "kind" | "refId">;
   /** More items for the song's ⋯ menu, such as removing it from a playlist. */
   menuExtra?: (close: () => void) => React.ReactNode;
   sortable?: { list: ReturnType<typeof useSortable>; index: number };
 }) {
   const { current, playing } = useNowPlaying((n) => n.type === "track" && n.id === track.id);
+  const { toggle } = usePlayerControls();
+  const fromHere = usePlayerSelect((s) => !!from && s.isPlayingFrom(from.kind, from.refId));
+  const toggles = current && fromHere;
   const body = (
     <>
       <span className="thumb-wrap">
         <Cover src={albumCover(track.albumId, track.coverHash)} color={null} title={track.album} className="thumb" />
         {current ? <Mixer playing={playing} thumb /> : null}
+        {/* Under a mouse (library.css), play over the cover, or pause on the song that's on. */}
+        {onPlay ? <span className="thumb-play" aria-hidden="true">{toggles && playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}</span> : null}
       </span>
       <span className="list-row-main">
         <span className="list-row-title">{track.title}</span>
@@ -50,7 +60,7 @@ export function SongRow({
       style={row?.style}
     >
       {onPlay ? (
-        <button type="button" className="list-row-play" onClick={onPlay}>
+        <button type="button" className="list-row-play" onClick={toggles ? toggle : onPlay} aria-label={toggles && playing ? `Pause ${track.title}` : undefined}>
           {body}
         </button>
       ) : (

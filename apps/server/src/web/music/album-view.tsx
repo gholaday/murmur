@@ -192,6 +192,7 @@ export function ArtistView({ artist }: { artist: ArtistDetail }) {
                 key={t.id}
                 track={t}
                 onPlay={() => p.playMusic({ kind: "artist", refId: artist.id, title: artist.name, tracks: artist.appearsOn }, artist.appearsOn.indexOf(t))}
+                from={{ kind: "artist", refId: artist.id }}
               />
             ))}
           </div>

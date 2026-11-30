@@ -47,8 +47,8 @@ export const apiPaths = {
   music: "/api/music",
   /** MusicHomeDto: the Home chip's shelves. */
   musicHome: "/api/music/home",
-  /** AlbumSummary[], every album. The server ignores the old `?scope=` (gone in 2.0). */
-  albums: (sort: "added" | "name" | "artist" | "year" = "added") => `/api/music/albums?sort=${sort}`,
+  /** AlbumSummary[], every album, or only the ones you liked. The server ignores the old `?scope=` (gone in 2.0). */
+  albums: (sort: "added" | "name" | "artist" | "year" = "added", liked = false) => `/api/music/albums?sort=${sort}${liked ? "&liked=1" : ""}`,
   /** AlbumDetail. */
   album: (albumId: string) => `/api/music/albums/${albumId}`,
   albumCoverUrl: (albumId: string, coverHash: string, size: 200 | 600) =>
@@ -67,6 +67,8 @@ export const apiPaths = {
   musicLikes: "/api/music/likes",
   /** LikedMusicDto: what you liked, newest first. */
   musicLiked: "/api/music/liked",
+  /** PlaylistSummary: Liked songs as a playlist, with LIKED_SONGS' id and title. Its songs page through `musicLiked`. */
+  likedSongs: "/api/music/liked?summary=1",
   /** GET HiddenDto; PUT hides one thing, DELETE unhides it: body HiddenChange. */
   hidden: "/api/hidden",
   /**

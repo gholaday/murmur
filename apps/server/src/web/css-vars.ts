@@ -1,5 +1,7 @@
 // Numbers the code shares with the stylesheet live in base.css's :root and are read from there.
 
+import { useSyncExternalStore } from "react";
+
 function rootVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
@@ -13,3 +15,15 @@ export function cssMs(name: string): number {
 
 /** The narrow layout (bottom tabs) is showing: base.css sets `--narrow` below its breakpoint. */
 export const isNarrow = (): boolean => rootVar("--narrow") === "1";
+
+/** Wide enough for the player to open as a panel beside the page; player.css uses the same width. */
+const DOCKED = "(min-width: 1200px)";
+const subscribeDocked = (onChange: () => void) => {
+  const mq = window.matchMedia(DOCKED);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+};
+
+/** Whether the player opens as a side panel (wide windows) rather than over the page. */
+export const useDocked = (): boolean =>
+  useSyncExternalStore(subscribeDocked, () => window.matchMedia(DOCKED).matches, () => false);

@@ -15,6 +15,8 @@ export const storageKeys = {
   watchSort: "murmur.watchSort",
   /** AlbumSort. */
   albumSort: "murmur.albumSort",
+  /** AlbumShow: every album, or only liked ones. */
+  albumShow: "murmur.albumShow",
   /** LibrarySection: the Library section last open. */
   librarySection: "murmur.librarySection",
   /** The last few search terms, newest first. */
@@ -36,6 +38,10 @@ export const storageKeys = {
 
   // ---------- Web ----------
   volume: "murmur.volume",
+  /** "open" or "closed": the player's side panel on a wide window, as last left. */
+  playerPanel: "murmur.playerPanel",
+  /** The side panel's width in pixels. */
+  playerPanelWidth: "murmur.playerPanelWidth",
 
   // ---------- App ----------
   server: "murmur.server",

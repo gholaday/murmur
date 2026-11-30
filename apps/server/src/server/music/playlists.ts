@@ -1,14 +1,12 @@
-import type { Page, PlaylistDetail, PlaylistSummary, TrackDto } from "@murmur/shared";
+import { LIKED_SONGS, type Page, type PlaylistDetail, playlistCovers, type PlaylistSummary, type TrackDto } from "@murmur/shared";
 import type { AppContext } from "../context";
 import { HttpError } from "../http";
 import { newId } from "../ids";
-import { tracksByIds } from "./queries";
+import { likedSongTotals, tracksByIds } from "./queries";
 
 // Playlists belong to one person: nobody else sees them, and every call checks the owner.
 // Songs keep their order in `position`; replacing the order rewrites them all, which is fine
 // at playlist sizes and keeps reorder and remove to one call.
-
-const COVERS = 4;
 
 interface PlaylistRow {
   id: string;
@@ -38,17 +36,12 @@ function owned(ctx: AppContext, userId: number, id: string): PlaylistRow {
 
 /** The count, length and first album covers, from songs in order (whole songs or just these columns). */
 function summarize(row: PlaylistRow, tracks: Array<{ albumId: string; coverHash: string | null; durationSec: number }>): PlaylistSummary {
-  const covers: PlaylistSummary["covers"] = [];
-  for (const t of tracks) {
-    if (covers.length === COVERS) break;
-    if (t.coverHash && !covers.some((c) => c.albumId === t.albumId)) covers.push({ albumId: t.albumId, coverHash: t.coverHash });
-  }
   return {
     id: row.id,
     name: row.name,
     trackCount: tracks.length,
     durationSec: tracks.reduce((sum, t) => sum + t.durationSec, 0),
-    covers,
+    covers: playlistCovers(tracks),
     updatedAt: row.updated_at,
   };
 }
@@ -96,6 +89,13 @@ function leanSummary(ctx: AppContext, row: PlaylistRow): PlaylistSummary {
     .get(id) as { n: number; sec: number };
   // The covers come from its first songs; the count and length from all of them.
   return { ...summarize(row, first), trackCount: totals.n, durationSec: totals.sec };
+}
+
+/** Liked songs as a playlist: newest like first, so its covers are the albums liked last. */
+export function likedSongsSummary(ctx: AppContext, userId: number, hidden: { albums: Set<string>; artists: Set<string> }): PlaylistSummary {
+  const t = likedSongTotals(ctx, userId, hidden);
+  const row = { id: LIKED_SONGS.refId, name: LIKED_SONGS.title, updated_at: t.likedAt };
+  return { ...summarize(row, t.first), trackCount: t.count, durationSec: t.durationSec };
 }
 
 /** One page of the playlist's songs in order. The cursor is the last position sent. */

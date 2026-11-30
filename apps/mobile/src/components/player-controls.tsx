@@ -1,12 +1,12 @@
 import { useEffect } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
 import { CastButton as NativeCastButton } from "react-native-google-cast";
 import { pickCastDevice, useCast, useCastScan } from "@/player/cast";
 import { fonts, useTheme } from "@/theme";
 import { CastIcon } from "./icons";
-import { CountPill, IconButton, Text } from "./ui";
+import { IconButton, PressScale, Text } from "./ui";
 
 // Pieces of the full players, shared by the audio and video ones.
 
@@ -86,19 +86,29 @@ export function SkipButton({
 }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 56, height: 56, alignItems: "center", justifyContent: "center" }}>
+    <PressScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 56, height: 56, alignItems: "center", justifyContent: "center" }}>
       {children}
       <View pointerEvents="none" style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontFamily: fonts.bold, fontSize: 12, lineHeight: 13, includeFontPadding: false, color: color ?? t.text }}>{seconds}</Text>
       </View>
-    </Pressable>
+    </PressScale>
   );
 }
 
-/** A square tile in the row along the bottom of a full player: Speed, Sleep, Up Next. */
+/** Under shuffle or repeat while it's on: a small accent dot, centred below the icon. */
+export function OnDot({ on }: { on: boolean }) {
+  const t = useTheme();
+  if (!on) return null;
+  return <View pointerEvents="none" style={{ position: "absolute", bottom: 3, left: "50%", marginLeft: -2, width: 4, height: 4, borderRadius: 2, backgroundColor: t.accent }} />;
+}
+
+/**
+ * A button in the row along the bottom of a full player (Speed, Sleep, Queue): an icon over a
+ * small grey word, with no box, spread evenly across the row (space-around). It presses in like
+ * the player's other buttons.
+ */
 export function Tile({
   label,
-  count,
   onPress,
   active,
   filled,
@@ -106,43 +116,39 @@ export function Tile({
   children,
 }: {
   label: string;
-  /** A grey count after the label, e.g. how much is still to come in Up Next. */
-  count?: number;
   onPress: () => void;
   active?: boolean;
-  /** Something that stays on over the picture, like subtitles: the whole tile is the accent. Its icon brings its own colour. */
+  /** Something that stays on over the picture, like subtitles: the tile becomes an accent box. Its icon brings its own colour. */
   filled?: boolean;
   disabled?: boolean;
   children: React.ReactNode;
 }) {
   const t = useTheme();
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
-      accessibilityLabel={count ? `${label}, ${count}` : label}
+      accessibilityLabel={label}
       accessibilityState={{ disabled, selected: active || filled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        height: 64,
-        borderRadius: 14,
+      style={{
+        minWidth: 64,
+        minHeight: 48,
+        paddingVertical: 6,
+        paddingHorizontal: 4,
+        borderRadius: 12,
         alignItems: "center",
         justifyContent: "center",
-        gap: 4,
-        // Frosted white in light mode: a grey wash disappears into the tinted page.
-        backgroundColor: filled ? t.accent : t.isDark ? (pressed ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.07)") : pressed ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.65)",
-        opacity: disabled ? 0.4 : filled && pressed ? 0.85 : 1,
-      })}
+        gap: 6,
+        backgroundColor: filled ? t.accent : undefined,
+        opacity: disabled ? 0.4 : 1,
+      }}
     >
       {children}
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4, maxWidth: "100%" }}>
-        <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: filled ? fonts.bold : fonts.semibold, fontSize: 11, color: filled ? t.onAccent : active ? t.accent : t.isDark ? t.muted : t.text2 }}>
-          {label}
-        </Text>
-        {count ? <CountPill count={count} size={11} /> : null}
-      </View>
-    </Pressable>
+      <Text numberOfLines={1} style={{ fontFamily: filled ? fonts.bold : fonts.semibold, fontSize: 11, color: filled ? t.onAccent : active ? t.accent : t.isDark ? t.muted : t.text2 }}>
+        {label}
+      </Text>
+    </PressScale>
   );
 }
 

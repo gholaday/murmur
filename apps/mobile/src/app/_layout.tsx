@@ -61,6 +61,7 @@ function App({ signedIn }: { signedIn: boolean }) {
           <Stack.Screen name="album/[id]" />
           <Stack.Screen name="artist/[id]" />
           <Stack.Screen name="playlist/[id]" />
+          <Stack.Screen name="liked-songs" />
           <Stack.Screen name="movie/[id]" />
           <Stack.Screen name="tv/[id]" />
           <Stack.Screen

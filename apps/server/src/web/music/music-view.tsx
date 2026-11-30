@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  ALBUM_SHOWS,
   ALBUM_SORTS,
+  type AlbumShow,
   type AlbumSort,
   type AlbumSummary,
   albumCover,
@@ -17,18 +19,14 @@ import {
   GROUP_PAGE,
   type MusicHomeDto,
   type MusicSummaryDto,
-  type Page,
   type PlaylistSummary,
   plural,
-  ROW_PAGE,
-  LIKED_SONGS,
   MUSIC_TABS,
   type MusicTab,
   storageKeys,
-  type TrackDto,
 } from "@murmur/shared/client";
 import { type Firsts, More, usePaged } from "../paged";
-import { CardsSkeleton, GroupsSkeleton, RowsSkeleton } from "../skeletons";
+import { CardsSkeleton, GroupsSkeleton } from "../skeletons";
 import { useAdmin } from "../admin";
 import { api } from "../api";
 import { CardMenu, MenuItem } from "../card-menu";
@@ -36,12 +34,11 @@ import { Cover } from "../cover";
 import { HideMenuItem } from "../hidden";
 import { ArtistPhotoDialog } from "./match";
 import { Mixer } from "../mixer";
-import { FilterIcon, MusicIcon, PauseIcon, PlayIcon, ProfileIcon } from "../icons";
-import { ShuffleButton } from "./shuffle-button";
+import { FilterIcon, MusicIcon, ProfileIcon } from "../icons";
 import { type MusicSource, usePlayerControls, usePlayerSelect } from "../player/engine";
 import { GroupGrid } from "../library/library";
 import { LibraryTitle } from "../library/library-title";
-import { ChoiceSheet } from "../sheet";
+import { Sheet, SheetItem } from "../sheet";
 import { Chip, Chips, EmptyState, ScrollRow, SectionTitle, useSavedChoice } from "../ui";
 import { AlbumCardMenu } from "./album-menu";
 import { NewPlaylistButton, PlaylistCard } from "./playlist-view";
@@ -49,8 +46,9 @@ import { SongRow } from "./song-row";
 
 const TABS = MUSIC_TABS;
 
-/** The album sort, kept in this browser. */
+/** The album sort and filter, kept in this browser. */
 const useAlbumSort = () => useSavedChoice<AlbumSort>(storageKeys.albumSort, "added", ALBUM_SORTS);
+const useAlbumShow = () => useSavedChoice<AlbumShow>(storageKeys.albumShow, "all", ALBUM_SHOWS);
 
 /** Cover with title and a sub line. */
 export function AlbumCard({ album, sub }: { album: AlbumSummary; sub?: string | null }) {
@@ -195,63 +193,12 @@ function MusicHome({ home }: { home: MusicHomeDto }) {
 
 const albumId = (a: AlbumSummary) => a.id;
 const artistId = (a: ArtistWithAlbums) => a.id;
-const trackId = (t: TrackDto) => t.id;
 
-/** Liked albums, then liked songs with Play. The songs load a page at a time. */
-function LikedTab({ albums, songs: first }: { albums: AlbumSummary[]; songs: Page<TrackDto> }) {
-  const player = usePlayerControls();
-  const songs = usePaged<TrackDto>(apiPaths.musicLiked, trackId, ROW_PAGE, { [apiPaths.musicLiked]: first });
-  const from = usePlayerSelect((s) => s.isPlayingFrom(LIKED_SONGS.kind, LIKED_SONGS.refId));
-  const playing = usePlayerSelect((s) => from && s.playing);
-  // Playing covers every liked song, not just the ones scrolled to, so the rest load first.
-  const source = async (): Promise<MusicSource> => ({ ...LIKED_SONGS, tracks: await songs.loadAll() });
-  const play = (index: number) => void source().then((s) => player.playMusic(s, index));
-  const total = songs.total ?? first.total;
-  if (!albums.length && !total) {
-    return <EmptyState title="No likes yet">Tap the heart on any song or album to find it here.</EmptyState>;
-  }
-  return (
-    <>
-      {albums.length ? (
-        <section className="section" style={{ marginTop: 0 }}>
-          <SectionTitle title="Albums" />
-          <div className="grid">
-            {albums.map((a) => (
-              <AlbumCard key={a.id} album={a} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-      {total ? (
-        <section className="section" style={albums.length ? undefined : { marginTop: 0 }}>
-          <SectionTitle title="Songs" />
-          <div className="songs-actions">
-            <button type="button" className="btn btn-primary" onClick={() => (from ? player.toggle() : play(-1))}>
-              {playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
-              {from ? (playing ? "Pause" : "Resume") : "Play"}
-            </button>
-            <ShuffleButton source={LIKED_SONGS} load={source} size={20} />
-          </div>
-          <div className="list">
-            {songs.items.map((t, i) => (
-              <SongRow key={t.id} track={t} onPlay={() => play(i)} />
-            ))}
-            <More more={songs.more} failed={songs.failed} loadMore={songs.loadMore} loaded={songs.items.length}>
-              <RowsSkeleton />
-            </More>
-          </div>
-        </section>
-      ) : null}
-    </>
-  );
-}
-
-/** Library's Music section: Home's shelves, what you liked, your playlists, and every album and artist. */
+/** Library's Music section: Home's shelves, your playlists with Liked songs first, and every album and artist. */
 export function MusicView({
   summary,
   home,
   playlists,
-  likedAlbums,
   likedSongs,
   albumFirsts,
   artistFirsts,
@@ -260,9 +207,8 @@ export function MusicView({
   summary: MusicSummaryDto;
   home: MusicHomeDto;
   playlists: PlaylistSummary[];
-  likedAlbums: AlbumSummary[];
-  /** The newest liked songs; Liked loads the rest as you scroll, like Albums and Artists. */
-  likedSongs: Page<TrackDto>;
+  /** Liked songs as a playlist, pinned first on Playlists. */
+  likedSongs: PlaylistSummary;
   /** The first screen of Albums (newest added) and Artists, so each tab opens at once. */
   albumFirsts: Firsts<AlbumSummary>;
   artistFirsts: Firsts<ArtistWithAlbums>;
@@ -272,7 +218,8 @@ export function MusicView({
   const router = useRouter();
   const [tab, setTab] = useState<MusicTab>(initialTab);
   const [sort, setSort] = useAlbumSort();
-  const [sortOpen, setSortOpen] = useState(false);
+  const [show, setShow] = useAlbumShow();
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const switchTab = (next: MusicTab) => {
     setTab(next);
@@ -280,8 +227,9 @@ export function MusicView({
   };
 
   // The server sorts and groups; each tab's list loads a page at a time once it's opened.
-  const albums = usePaged<AlbumSummary>(tab === "albums" ? apiPaths.albums(sort) : null, albumId, GRID_PAGE, albumFirsts);
+  const albums = usePaged<AlbumSummary>(tab === "albums" ? apiPaths.albums(sort, show === "liked") : null, albumId, GRID_PAGE, albumFirsts);
   const artists = usePaged<ArtistWithAlbums>(tab === "artists" ? apiPaths.artists : null, artistId, GROUP_PAGE, artistFirsts);
+  const sortLabel = ALBUM_SORTS.find((s) => s.id === sort)?.label;
 
   if (!summary.enabled) {
     return (
@@ -301,7 +249,12 @@ export function MusicView({
         <LibraryTitle current="music" />
         <div className="head-actions">
           {tab === "albums" ? (
-            <button type="button" className="icon-btn" aria-label={`Sort albums, ${ALBUM_SORTS.find((s) => s.id === sort)?.label}`} onClick={() => setSortOpen(true)}>
+            <button
+              type="button"
+              className={`icon-btn${show === "liked" ? " accent-icon" : ""}`}
+              aria-label={`Filter albums: ${show === "liked" ? "liked, " : ""}${sortLabel}`}
+              onClick={() => setFilterOpen(true)}
+            >
               <FilterIcon />
             </button>
           ) : null}
@@ -320,17 +273,19 @@ export function MusicView({
       <div key={tab} className="view-fade" style={{ marginTop: 16 }}>
         {tab === "home" ? (
           <MusicHome home={home} />
-        ) : tab === "liked" ? (
-          <LikedTab albums={likedAlbums} songs={likedSongs} />
         ) : tab === "albums" ? (
-          <div className="grid">
-            {albums.items.map((a) => (
-              <AlbumCard key={a.id} album={a} />
-            ))}
-            <More grid more={albums.more} failed={albums.failed} loadMore={albums.loadMore} loaded={albums.items.length}>
-              <CardsSkeleton />
-            </More>
-          </div>
+          show === "liked" && albums.total === 0 ? (
+            <EmptyState title="No liked albums">Tap the heart on any album to find it here.</EmptyState>
+          ) : (
+            <div key={show} className="grid view-fade">
+              {albums.items.map((a) => (
+                <AlbumCard key={a.id} album={a} />
+              ))}
+              <More grid more={albums.more} failed={albums.failed} loadMore={albums.loadMore} loaded={albums.items.length}>
+                <CardsSkeleton />
+              </More>
+            </div>
+          )
         ) : tab === "artists" ? (
           artists.total === 0 ? (
             <EmptyState>Nothing here yet.</EmptyState>
@@ -351,9 +306,10 @@ export function MusicView({
           )
         ) : (
           <>
-            {/* New playlist is the first tile. */}
+            {/* New playlist is the first tile, then Liked songs. */}
             <div className="grid">
               <NewPlaylistButton />
+              <PlaylistCard playlist={likedSongs} liked />
               {playlists.map((p) => (
                 <PlaylistCard key={p.id} playlist={p} />
               ))}
@@ -363,7 +319,22 @@ export function MusicView({
         )}
       </div>
 
-      <ChoiceSheet open={sortOpen} onClose={() => setSortOpen(false)} title="Sort albums" choices={ALBUM_SORTS} value={sort} onPick={setSort} />
+      <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Albums">
+        <div className="sheet-group-title">Show</div>
+        {ALBUM_SHOWS.map((c) => (
+          <SheetItem key={c.id} active={show === c.id} onClick={() => setShow(c.id)}>
+            {c.label}
+          </SheetItem>
+        ))}
+        <div className="sheet-group-title">
+          Sort
+        </div>
+        {ALBUM_SORTS.map((c) => (
+          <SheetItem key={c.id} active={sort === c.id} onClick={() => setSort(c.id)}>
+            {c.label}
+          </SheetItem>
+        ))}
+      </Sheet>
     </>
   );
 }

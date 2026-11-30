@@ -10,11 +10,11 @@ The layout follows the familiar podcast-app pattern: bottom tabs, a persistent m
 | Library | Books, Music and Watch as sections, switched by tapping their names in the title row |
 | Books (Library) | Home shelves, then books by author or series, and finished; All books has the sort and filters |
 | Podcasts | Subscribed shows with unplayed counts and new episodes; find a show by name or add one by RSS URL |
-| Music (Library) | Home, Liked, Playlists, Albums and Artists, with hearts on albums, songs and the player |
+| Music (Library) | Home, Playlists (Liked songs first), Albums (with a Liked filter) and Artists, with hearts on albums, songs and the player |
 | Watch (Library) | Home, Movies, Shows and Watched |
 | You | Downloads at the top in the app (what's saved on the phone, with its size), then the listening stats card and settings: account, appearance, playback, server, tabs, Hidden, and admin settings |
 | Book, show, album, artist or playlist page | Header with cover and colour band, description, chapters, episodes or songs, download and play buttons |
-| Full-screen player | Large cover, chapter or song name, scrubber, speed, sleep timer, skip buttons, chapter list, and a Queue tile with what's still to come that opens the running list (what played, what's playing and what's next; drag to reorder, remove, Clear) |
+| Full-screen player | Large cover, chapter or song name, scrubber, speed, sleep timer, skip buttons, chapter list, and, for anything but a book, a Queue button that opens the running list (what played, what's playing and what's next; drag to reorder, remove, Clear) |
 
 The bar is Search, Library, Podcasts and You. Books, Music, Watch and Podcasts are turned on and off at first run and under You > Appearance > Choose what you see, and that alone decides whether they show; Music and Watch start off. A section that's off leaves Library, and with all three off Library goes. You is always there, and the app opens on Library's first section, else Podcasts, else You. The keyboard covers the bar; Search has no special Back handling. A shown tab with no folder set up has an empty state that, for admins, names the folder to mount.
 

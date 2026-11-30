@@ -5,19 +5,33 @@ import { clock, duration, plural } from "./format";
 import { addTo, collator } from "./library";
 
 export type AlbumSort = "added" | "name" | "artist" | "year";
-export type MusicTab = "home" | "liked" | "playlists" | "albums" | "artists";
+export type MusicTab = "home" | "playlists" | "albums" | "artists";
 
-/** The Music section's tabs, in order. */
+/** The Music section's tabs, in order. Liked songs is a playlist; liked albums are a filter on Albums. */
 export const MUSIC_TABS: Array<{ id: MusicTab; label: string }> = [
   { id: "home", label: "Home" },
-  { id: "liked", label: "Liked" },
   { id: "playlists", label: "Playlists" },
   { id: "albums", label: "Albums" },
   { id: "artists", label: "Artists" },
 ];
 
-/** Where Liked songs play from in Up Next, the same on the web and the app, so each shows it as playing. */
+/** The tab a link names; the old Liked tab is Playlists now, where Liked songs sits first. */
+export const musicTabFrom = (tab: string | null | undefined): MusicTab =>
+  tab === "liked" ? "playlists" : (MUSIC_TABS.find((t) => t.id === tab)?.id ?? "home");
+
+/**
+ * Where Liked songs play from in Up Next, the same on the web and the app, so each shows it as
+ * playing. Its refId is also its id as a playlist (apiPaths.likedSongs).
+ */
 export const LIKED_SONGS = { kind: "songs", refId: "liked", title: "Liked songs" } as const;
+
+export type AlbumShow = "all" | "liked";
+
+/** The Albums tab's filter: every album, or only liked ones. */
+export const ALBUM_SHOWS: Array<{ id: AlbumShow; label: string }> = [
+  { id: "all", label: "All albums" },
+  { id: "liked", label: "Liked" },
+];
 
 export const ALBUM_SORTS: Array<{ id: AlbumSort; label: string }> = [
   { id: "added", label: "Recently added" },
@@ -168,6 +182,16 @@ export interface PlaylistSummary {
   /** Up to four different album covers from its songs, for the cover grid. */
   covers: Array<{ albumId: string; coverHash: string }>;
   updatedAt: number;
+}
+
+/** A playlist's cover grid: the first four different albums with a cover, from its songs in order. */
+export function playlistCovers(tracks: Array<{ albumId: string; coverHash: string | null }>): PlaylistSummary["covers"] {
+  const covers: PlaylistSummary["covers"] = [];
+  for (const t of tracks) {
+    if (covers.length === 4) break;
+    if (t.coverHash && !covers.some((c) => c.albumId === t.albumId)) covers.push({ albumId: t.albumId, coverHash: t.coverHash });
+  }
+  return covers;
 }
 
 /** An album or playlist you played from lately. */

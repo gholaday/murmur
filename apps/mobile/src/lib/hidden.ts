@@ -11,7 +11,7 @@ export const useHidden = () => useQuery({ queryKey: keys.hidden, queryFn: () => 
 
 /**
  * Whether the server can hide things and keep likes, which came together: Hide, You > Hidden, the
- * Liked tab and chip go where it can't. Shown until it has said so.
+ * Liked songs and the liked albums filter go where it can't. Shown until it has said so.
  */
 export const useCanHideAndLike = () => useHidden().data !== null;
 

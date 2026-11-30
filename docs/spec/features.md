@@ -55,7 +55,7 @@ Optional. More in [Music](music.md).
 
 - Music folders mounted at `/music` (and `/music-<name>`); with none, Library's Music section (if you've turned it on) shows an empty state
 - Albums, artists and songs from the tags, with covers from the folder or the files. Everyone sees all of it
-- Home, Liked, Playlists, Albums and Artists tabs. A heart on albums, songs and the player likes them, and Liked lists them
+- Home, Playlists, Albums and Artists tabs. A heart on albums, songs and the player likes them: liked songs gather in the Liked songs playlist, and Albums can show only liked albums
 - Play or shuffle an album, an artist's songs, Liked songs or a playlist, with the next song loaded early so albums play without a gap
 - Playlists of your own, and single songs in the queue
 - Download albums or songs to the phone
@@ -85,10 +85,10 @@ Optional. More in [Watch](watch.md).
 
 ## Player
 
-- Mini player, expanding to a full-screen player tinted from the cover
+- Mini player, expanding to a full-screen player tinted from the cover. On a wide web window (1200px and up) the player opens as a side panel on the right instead, with Now playing and Queue tabs (a book has no Queue, since books never go in the queue), beside a page that stays usable; its width (drag its left edge) and whether it was left open are kept in the browser
 - Skip back and forward (configurable, defaults 10 s and 30 s), chapter skip. On an episode without chapters, previous and next (in the player, media keys and the notification) go to the item before or after it in the queue, and past either end to the episode above or below it in its show's list (`GET /episodes/:id/neighbor`). Previous restarts the episode first once it's more than 3 s in
 - Playback speed 0.5× to 2×, remembered per book and per show
-- Sleep timer: minutes or end of chapter
+- Sleep timer: minutes or end of chapter, on phones and tablets (the app, and the web except on a wide window with a mouse)
 - Episode chapters, when the show publishes them: the scrubber splits into one segment per chapter over the whole episode, with the playing chapter's title between the elapsed and remaining times in place of the time left (tap for the list), and dragging (or, on the web, hovering with a mouse) shows the title of the chapter you'd land in there, in the accent colour. A book's bar spans its current chapter instead
 - The third player tile is Chapters for anything with more than one chapter, where its sheet also has your bookmarks, else Bookmarks. Songs have none. The ad setting is in the episode's ⋮ menu. Which one is decided when the item loads, so tiles never change mid-listen
 - Bookmarks on books and episodes, per person, on the web and in the app (see [Bookmarks](#bookmarks))

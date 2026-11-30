@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Cover } from "../cover";
 import { chapterAt, clock, timeLeft } from "@murmur/shared/client";
 import { useCast } from "../cast/cast";
-import { CastIcon, NextChapterIcon, PauseIcon, PlayIcon, PrevChapterIcon, SkipBackIcon, SkipForwardIcon } from "../icons";
+import { CastIcon, NextChapterIcon, PanelIcon, PauseIcon, PlayIcon, PrevChapterIcon, SkipBackIcon, SkipForwardIcon } from "../icons";
 import { type Playable, usePlayerControls, usePlayerSelect, usePosition, useTint } from "./engine";
 
 /**
@@ -77,6 +77,10 @@ export function MiniPlayer() {
             <span>{skip.forward}</span>
           </button>
         )}
+        {/* Wide windows only (player.css): the player opens as a panel beside the page. */}
+        <button type="button" className="mini-skip mini-panel" onClick={() => setExpanded(true)} aria-label="Open the player panel">
+          <PanelIcon size={20} />
+        </button>
       </div>
       <MiniProgress item={item} scrub={scrub} onScrub={setScrub} />
     </div>

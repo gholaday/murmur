@@ -1,13 +1,13 @@
 import { getContext } from "@/server/context";
 import { hiddenFor, visibleAlbums, visibleArtists, visibleMusicHome } from "@/server/hidden";
 import { musicHome } from "@/server/music/home";
-import { listPlaylists } from "@/server/music/playlists";
-import { likedAlbums, listAlbums, listArtists, musicSummary, pageLikedTracks } from "@/server/music/queries";
+import { likedSongsSummary, listPlaylists } from "@/server/music/playlists";
+import { listAlbums, listArtists, musicSummary } from "@/server/music/queries";
 import { requirePageUser } from "@/server/session";
-import { albumsByArtist, apiPaths, FIRST_CARDS, FIRST_GROUPS, MUSIC_TABS, pageOf, ROW_PAGE } from "@murmur/shared/client";
+import { albumsByArtist, apiPaths, FIRST_CARDS, FIRST_GROUPS, musicTabFrom, pageOf } from "@murmur/shared/client";
 import { MusicView } from "@/web/music/music-view";
 
-/** Library's Music section: Home's shelves, Liked, playlists, and every album and artist, less what you hid. */
+/** Library's Music section: Home's shelves, playlists with Liked songs first, and every album and artist, less what you hid. */
 export default async function MusicPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requirePageUser();
   const ctx = await getContext();
@@ -22,6 +22,7 @@ export default async function MusicPage({ searchParams }: { searchParams: Promis
       summary={musicSummary(ctx)}
       home={visibleMusicHome(await musicHome(ctx, user.id, playlists), hidden)}
       playlists={playlists}
+      likedSongs={likedSongsSummary(ctx, user.id, hidden)}
       // The first screen of Albums and Artists, so each tab opens on its cards at once.
       albumFirsts={{ [apiPaths.albums("added")]: pageOf(albums, (a) => a.id, "", FIRST_CARDS) }}
       artistFirsts={{
@@ -32,9 +33,7 @@ export default async function MusicPage({ searchParams }: { searchParams: Promis
           FIRST_GROUPS,
         ),
       }}
-      likedAlbums={visibleAlbums(await likedAlbums(ctx, user.id), hidden)}
-      likedSongs={pageLikedTracks(ctx, user.id, hidden, "", ROW_PAGE)}
-      tab={MUSIC_TABS.find((t) => t.id === tab)?.id ?? "home"}
+      tab={musicTabFrom(tab)}
     />
   );
 }

@@ -72,6 +72,87 @@
   .mini:hover .mini-bar, .mini:has(:focus-visible) .mini-bar { opacity: 0; }
 }
 
+.mini-panel { display: none; }
+/* Sleep is for phones and tablets: a wide window with a mouse leaves it out. */
+@media (min-width: 900px) and (hover: hover) {
+  .player-tiles .tile-sleep { display: none; }
+  /* A song on desktop has no tiles left. */
+  .player-tiles:not(:has(> :not(.tile-sleep, [hidden]))) { display: none; }
+}
+
+/*
+ * Wide windows: the open player is a panel on the right, and the page makes room for it instead of
+ * hiding behind it. Closed, it's the mini player as usual, which gains a button to open the panel.
+ * The width matches useDocked in css-vars.ts.
+ */
+@media (min-width: 1200px) {
+  :root { --panel-w: 384px; }
+  .mini-panel { display: flex; }
+  .shell.panel-open .mini { display: none; }
+  .shell.panel-open .page {
+    margin-left: calc(var(--side-w) + max(0px, (100vw - var(--side-w) - var(--panel-w) - 1080px) / 2));
+    margin-right: var(--panel-w);
+    padding-bottom: 48px;
+  }
+  .player.docked {
+    z-index: 30;
+    left: auto;
+    width: var(--panel-w);
+    border-left: 1px solid var(--line);
+    animation: panel-in 0.22s ease-out;
+  }
+  .player.docked.closing { animation: panel-out var(--player-close) ease-in forwards; }
+  .player.docked .player-top { grid-template-columns: 1fr auto; gap: 4px; padding: 12px 12px 0 24px; }
+  /* A solid bar along the panel's bottom, in the panel's own bottom colour, with close at its left;
+     what scrolls ends above it instead of showing through. */
+  .player.docked { padding-bottom: 56px; }
+  .panel-foot {
+    position: fixed;
+    z-index: 3;
+    right: 0;
+    bottom: 0;
+    width: var(--panel-w);
+    height: 56px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    background: color-mix(in srgb, var(--tint) var(--tint-bottom), var(--bg));
+  }
+  .player.docked .player-top .chips { margin: 0; box-shadow: none; }
+  /* The cover grows and shrinks with the panel. */
+  /* The cover, title and bar stay at the top and the controls sit at the bottom, with or without tiles under them. */
+  .player.docked .player-main { flex: 1; max-width: none; padding: 0 24px 24px; }
+  .player.docked .player-main > .player-controls { margin-top: auto; }
+  .player.docked .player-cover-wrap { max-width: 46vh; }
+  .player.docked .player-main > .player-from { margin-top: 18px; }
+  .player.docked .player-cover-wrap { margin-top: 14px; }
+  .player.docked .play-btn { width: 68px; height: 68px; border-radius: 34px; }
+  .player.docked .player-tiles { margin-top: 0; padding: 0 24px 24px; }
+  .player.docked > .float-card { position: absolute; left: 16px; right: 16px; }
+  /* The panel's sheets (sleep, chapters, bookmarks, ⋮) rise from its bottom at its width, as on a phone, not as dialogs mid-screen. */
+  .player.docked .sheet { margin: auto 0 0 auto; width: var(--panel-w); max-width: none; max-height: 75dvh; border-radius: 20px 20px 0 0; }
+  .player.docked .sheet .sheet-body { max-height: 75dvh; }
+  .player.docked .sheet.sheet-closing { transform: translateY(100%) !important; opacity: 1; transition: transform 0.18s ease-in; }
+  /* The left edge drags to resize (PanelResizer); a line shows on hover and while dragging. */
+  .panel-resize { position: sticky; z-index: 2; top: 0; flex-shrink: 0; height: 0; overflow: visible; cursor: col-resize; touch-action: none; }
+  .panel-resize::before { content: ""; position: absolute; top: 0; left: -4px; width: 8px; height: 100vh; cursor: col-resize; }
+  .panel-resize::after { content: ""; position: absolute; top: 0; left: -1px; width: 2px; height: 100vh; background: var(--accent); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
+  .panel-resize:hover::after, .panel-resize:focus-visible::after, .panel-resizing .panel-resize::after { opacity: 1; }
+  .panel-resize:focus-visible { outline: none; }
+  /* While dragging, the page doesn't select text. (Touching the panel's animation here would replay its slide-in.) */
+  .panel-resizing { cursor: col-resize; user-select: none; }
+}
+@keyframes panel-in { from { transform: translateX(32px); opacity: 0; } }
+@keyframes panel-out { to { transform: translateX(32px); opacity: 0; } }
+
+/* The panel's Queue tab: the item playing on a card, then the running list. */
+.panel-queue { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 20px 24px; }
+.panel-now { display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.panel-now .mini-text { flex: 1; }
+.panel-play { width: 40px; height: 40px; border-radius: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--accent); color: var(--on-accent); }
+.panel-queue-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.panel-queue .queue-row { background: none; }
+
 [data-loading] { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
 
@@ -162,22 +243,33 @@
 .float-card .more-link { margin: 0; font-size: 13px; }
 /* Go back: just below the top bar, and fixed so a jump from the tiles in a short window can't leave it off-screen. */
 .player > .float-card { position: fixed; top: calc(env(safe-area-inset-top) + 64px); bottom: auto; left: 16px; right: 16px; max-width: 376px; margin: 0 auto; padding-left: 20px; }
-.player-tiles > * { flex: 0 1 calc((100% - 24px) / 4); min-width: 0; }
+/* An icon (or the speed) over a small grey word, with no box, spread evenly across the row. */
+.player-tiles { justify-content: space-around; }
+.player-tiles > * { flex: 0 0 auto; min-width: 64px; }
 .tile {
-  height: 56px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--text) 7%, transparent);
+  min-height: 48px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  color: var(--text-2);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  font-size: 16px;
+  gap: 6px;
+  font-size: 15px;
 }
-.tile span { font-size: 11px; color: var(--muted); white-space: nowrap; }
-.tile .list-count { margin-left: 4px; font-size: 1em; }
+.tile[hidden] { display: none; }
+.tile strong { line-height: 22px; }
+.tile span { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .tile[aria-pressed="true"] { color: var(--accent); }
 .tile[aria-pressed="true"] span { color: var(--accent); }
+/* Every player button presses in a little when tapped, and nothing more. */
+.player :is(.icon-btn, .skip-btn, .play-btn, .tile, .like-btn), .mini :is(.icon-btn, .mini-skip) { transition: transform 120ms ease, color 200ms ease; }
+.player :is(.icon-btn, .skip-btn, .play-btn, .tile, .like-btn):active, .mini :is(.icon-btn, .mini-skip):active { transform: scale(0.88); }
+/* Shuffle and repeat show a small accent dot under them while on. */
+.player-controls .icon-btn.on { position: relative; }
+.player-controls .icon-btn.on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .player :is(.icon-btn, .skip-btn, .play-btn, .tile, .like-btn), .mini :is(.icon-btn, .mini-skip) { transition: none; } }
 
 /*
  * Light mode: a lighter tint and bleed, frosted white tiles (a grey wash disappears into the
@@ -185,7 +277,6 @@
  */
 :root[data-theme="light"] .player, :root[data-theme="light"] .vp { --tint-top: 36%; --tint-bottom: 12%; }
 :root[data-theme="light"] .player-bleed { opacity: 0.56; }
-:root[data-theme="light"] .tile { background: rgba(255, 255, 255, 0.65); }
 :root[data-theme="light"] .tile span { color: var(--text-2); }
 :root[data-theme="light"] .mini { background: color-mix(in srgb, var(--tint, var(--surface-2)) 20%, var(--surface-2)); }
 :root[data-theme="light"] .mini::before { opacity: 0.18; }
@@ -245,3 +336,4 @@
 .sheet-item-sub { font-size: 13px; font-weight: 400; color: var(--muted); }
 .sheet-group { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
 .sheet-group-title { font-size: 14px; font-weight: 700; }
+.sheet-item + .sheet-group-title { margin-top: 12px; }

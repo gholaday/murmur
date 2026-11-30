@@ -7,7 +7,6 @@ import {
   type AlbumSummary,
   type ArtistSummary,
   type JumpBackItem,
-  LIKED_SONGS,
   MUSIC_TABS,
   type MusicTab,
   type PlaylistSummary,
@@ -16,14 +15,14 @@ import {
 } from "@murmur/shared/client";
 import { FilterIcon, MusicIcon } from "@/components/icons";
 import { GAP, gridRows, Group, PAD, Shelf, useGridWidth, useShelfWidth } from "@/components/library";
-import { AlbumCard, AlbumSortSheet, ArtistCard, openArtist, PlayButton, ShuffleButton, SongRow, SongSheet, useAlbumSort } from "@/components/music";
+import { AlbumCard, AlbumsSheet, ArtistCard, openArtist, SongRow, SongSheet, useAlbumShow, useAlbumSort } from "@/components/music";
 import { Empty, LibraryTitle, SectionTitle, useTopInset } from "@/components/page";
 import { NamePlaylistSheet, NewPlaylistTile, openPlaylist, PlaylistCard } from "@/components/playlists";
 import { usePullRefresh } from "@/components/pull-refresh";
 import { CoverGridBones, ListRowBone, SectionBone, ShelfBones, Skeleton } from "@/components/skeleton";
 import { TextTabs, useTabFade } from "@/components/text-tabs";
 import { IconButton, Text } from "@/components/ui";
-import { createPlaylist, useAlbums, useArtists, useLikedMusic, useMusicHome, useMusicSummary, usePlaylists } from "@/lib/data";
+import { createPlaylist, useAlbums, useArtists, useLikedSongs, useMusicHome, useMusicSummary, usePlaylists } from "@/lib/data";
 import { useCanHideAndLike } from "@/lib/hidden";
 import { useSectionJumps } from "@/lib/library";
 import { useIsAdmin } from "@/lib/session";
@@ -32,21 +31,15 @@ import { fonts, useTheme } from "@/theme";
 
 type Item =
   | { kind: "albums"; key: string; albums: AlbumSummary[] }
-  // Null is the New playlist tile, first in the grid.
+  // Null is the New playlist tile, first in the grid; Liked songs comes next.
   | { kind: "playlists"; key: string; playlists: (PlaylistSummary | null)[] }
   | { kind: "artist"; key: string; artist: ArtistSummary; albums: AlbumSummary[] }
-  // Home's and Liked's shelves.
+  // Home's shelves.
   | { kind: "shelfTitle"; key: string; title: string; count?: number }
   | { kind: "jump"; key: string; items: JumpBackItem[] }
   | { kind: "repeat"; key: string; track: TrackDto }
   | { kind: "albumShelf"; key: string; albums: AlbumSummary[] }
-  | { kind: "artistShelf"; key: string; artists: ArtistSummary[] }
-  // Liked songs: Play and Shuffle, then the songs.
-  | { kind: "likedPlay"; key: string }
-  | { kind: "liked"; key: string; track: TrackDto };
-
-const playLiked = (tracks: TrackDto[], index: number, shuffle = false) =>
-  playMusic({ ...LIKED_SONGS, tracks }, index, shuffle);
+  | { kind: "artistShelf"; key: string; artists: ArtistSummary[] };
 
 /** How many On repeat songs Home lists. */
 const ON_REPEAT_ROWS = 5;
@@ -54,7 +47,7 @@ const ON_REPEAT_ROWS = 5;
 // Defined once: an inline component here would be a new type each render.
 const RowGap = () => <View style={{ height: 18 }} />;
 
-/** Library's Music section: Home's shelves, what you liked, your playlists, then every album and artist. */
+/** Library's Music section: Home's shelves, your playlists with Liked songs first, then every album and artist. */
 export function MusicSection() {
   const t = useTheme();
   const top = useTopInset();
@@ -65,44 +58,48 @@ export function MusicSection() {
   const [song, setSong] = useState<TrackDto | null>(null);
   const [naming, setNaming] = useState(false);
   const sort = useAlbumSort();
+  const show = useAlbumShow();
   const summary = useMusicSummary();
   const playlists = usePlaylists();
   // No music folder on the server yet: just the title and a note.
   const noFolder = summary.data?.enabled === false;
   const albums = useAlbums();
   const home = useMusicHome();
-  // A server from before Home has no Home tab, and one from before likes no Liked tab; the first one left opens.
+  // A server from before Home has no Home tab; the first one left opens.
   const noHome = home.data === null;
+  // One from before likes has no Liked songs or liked filter.
   const canLike = useCanHideAndLike();
-  const views = MUSIC_TABS.filter((v) => !(noHome && v.id === "home") && !(!canLike && v.id === "liked"));
+  const likedOnly = canLike && show === "liked";
+  const views = MUSIC_TABS.filter((v) => !(noHome && v.id === "home"));
   const view: MusicTab = views.some((v) => v.id === picked) ? picked : views[0]!.id;
   // A new tab, or a tap on Music in the title row, fades the content in.
   const jumps = useSectionJumps("music");
-  const tabFade = useTabFade(`${view}:${jumps}`, jumps > 0);
+  const tabFade = useTabFade(`${view}:${view === "albums" ? show : ""}:${jumps}`, jumps > 0);
   // Home lists the first few; a tap queues the whole list from that song.
   const repeatAll = useMemo(() => home.data?.onRepeat ?? [], [home.data]);
   const onRepeat = useMemo(() => repeatAll.slice(0, ON_REPEAT_ROWS), [repeatAll]);
-  // Liked and Artists load the first time their tab is picked.
+  // Artists and Liked songs load the first time their tab is picked.
   const [seen, setSeen] = useState<Set<MusicTab>>(() => new Set([view]));
-  const liked = useLikedMusic(seen.has("liked"));
   const artists = useArtists(seen.has("artists"));
-  const likedSongs = useMemo(() => liked.data?.tracks ?? [], [liked.data]);
+  const likedSongs = useLikedSongs(canLike && seen.has("playlists"));
 
   // One function for every row keeps the rows' memo.
   const playRepeat = useCallback(
     (track: TrackDto) => playMusic({ kind: "songs", refId: null, title: "On repeat", tracks: repeatAll }, repeatAll.indexOf(track)),
     [repeatAll],
   );
-  const playLikedSong = useCallback((track: TrackDto) => playLiked(likedSongs, likedSongs.indexOf(track)), [likedSongs]);
 
-  const current = view === "home" ? home : view === "liked" ? liked : view === "albums" ? albums : view === "artists" ? artists : playlists;
-  const refresh = usePullRefresh(() => Promise.all([summary.refetch(), current.refetch()]));
+  const current = view === "home" ? home : view === "albums" ? albums : view === "artists" ? artists : playlists;
+  // Playlists waits for Liked songs too, so its card doesn't push the others along when it comes.
+  // Only while it's actually loading: offline it waits paused, and the playlists show without it.
+  const pending = current.isPending || (view === "playlists" && canLike && likedSongs.isLoading);
+  const refresh = usePullRefresh(() => Promise.all([summary.refetch(), current.refetch(), view === "playlists" && canLike ? likedSongs.refetch() : null]));
 
   const items = useMemo((): Item[] => {
     const out: Item[] = [];
     if (view === "playlists") {
-      // New playlist leads the grid.
-      const tiles = playlists.data ? [null, ...playlists.data] : [];
+      // New playlist leads the grid, then Liked songs (left out on a server without it).
+      const tiles = playlists.data && !pending ? [null, ...(likedSongs.data ? [likedSongs.data] : []), ...playlists.data] : [];
       for (const row of gridRows(tiles)) out.push({ kind: "playlists", key: row[0]?.id ?? "new", playlists: row });
       return out;
     }
@@ -129,27 +126,17 @@ export function MusicSection() {
       }
       return out;
     }
-    if (view === "liked") {
-      const l = liked.data;
-      if (!l) return out;
-      if (l.albums.length) {
-        out.push({ kind: "shelfTitle", key: "t:likedAlbums", title: "Albums" }, { kind: "albumShelf", key: "likedAlbums", albums: l.albums });
-      }
-      if (l.tracks.length) {
-        out.push({ kind: "shelfTitle", key: "t:likedSongs", title: "Songs" }, { kind: "likedPlay", key: "likedPlay" });
-        for (const s of l.tracks) out.push({ kind: "liked", key: `liked:${s.id}`, track: s });
-      }
-      return out;
-    }
     if (view === "albums") {
-      for (const row of gridRows(sortAlbums(albums.data ?? [], sort))) out.push({ kind: "albums", key: row[0]!.id, albums: row });
+      // Liked is a filter on the albums already here, so a like shows in it at once.
+      const list = likedOnly ? (albums.data ?? []).filter((a) => a.liked) : (albums.data ?? []);
+      for (const row of gridRows(sortAlbums(list, sort))) out.push({ kind: "albums", key: row[0]!.id, albums: row });
     } else {
       // Each artist's albums come from the album list already loaded.
       const byArtist = albumsByArtist(albums.data ?? []);
       for (const a of artists.data ?? []) out.push({ kind: "artist", key: a.id, artist: a, albums: byArtist.get(a.id) ?? [] });
     }
     return out;
-  }, [view, albums.data, artists.data, liked.data, playlists.data, home.data, onRepeat, sort]);
+  }, [view, albums.data, artists.data, playlists.data, likedSongs.data, pending, home.data, onRepeat, sort, likedOnly]);
 
   const pick = (next: MusicTab) => {
     setPicked(next);
@@ -162,10 +149,13 @@ export function MusicSection() {
       <LibraryTitle
         current="music"
         right={
-          // Only albums have a sort; artists are A to Z.
+          // Only albums have a filter and sort; artists are A to Z. Accent while it shows only liked ones.
           !noFolder && view === "albums" ? (
-            <IconButton label={`Sort albums, ${ALBUM_SORTS.find((s) => s.id === sort)?.label}`} onPress={() => setSortOpen(true)}>
-              <FilterIcon color={t.text} />
+            <IconButton
+              label={`Filter albums: ${likedOnly ? "liked, " : ""}${ALBUM_SORTS.find((s) => s.id === sort)?.label}`}
+              onPress={() => setSortOpen(true)}
+            >
+              <FilterIcon color={likedOnly ? t.accent : t.text} />
             </IconButton>
           ) : null
         }
@@ -176,9 +166,9 @@ export function MusicSection() {
 
   const empty = noFolder ? (
     <NoMusic />
-  ) : current.isPending ? (
+  ) : pending ? (
     <Skeleton>
-      {view === "home" || view === "liked" ? (
+      {view === "home" ? (
         <View style={{ marginTop: -28 }}>
           <ShelfBones titleWidth={120} />
           <SectionBone width={100} />
@@ -203,8 +193,8 @@ export function MusicSection() {
     <Empty>Make a playlist, then add songs to it from the menu on any song.</Empty>
   ) : view === "home" ? (
     <Empty>Play something and it shows up here.</Empty>
-  ) : view === "liked" ? (
-    <Empty title="No likes yet">Tap the heart on any song or album to find it here.</Empty>
+  ) : view === "albums" && likedOnly ? (
+    <Empty title="No liked albums">Tap the heart on any album to find it here.</Empty>
   ) : (
     <Empty>Nothing here yet.</Empty>
   );
@@ -273,20 +263,13 @@ export function MusicSection() {
                   <ArtistCard key={a.id} artist={a} width={shelfWidth} />
                 ))}
               </Shelf>
-            ) : item.kind === "likedPlay" ? (
-              <View style={{ flexDirection: "row", gap: 10, marginBottom: 6 }}>
-                <PlayButton from={LIKED_SONGS} onPress={() => playLiked(likedSongs, -1)} />
-                <ShuffleButton from={LIKED_SONGS} onPlay={() => playLiked(likedSongs, -1, true)} />
-              </View>
-            ) : item.kind === "liked" ? (
-              <SongRow track={item.track} onPlay={playLikedSong} onMore={setSong} />
             ) : (
               <SongRow track={item.track} onPlay={playRepeat} onMore={setSong} />
             )}
           </Animated.View>
         )}
       />
-      <AlbumSortSheet open={sortOpen} onClose={() => setSortOpen(false)} />
+      <AlbumsSheet open={sortOpen} onClose={() => setSortOpen(false)} />
       <SongSheet track={song} onClose={() => setSong(null)} />
       <NamePlaylistSheet
         open={naming}

@@ -25,6 +25,7 @@ import {
   timeLeft,
   FALLBACK_TINT,
   apiPaths,
+  storageKeys,
   type TrackDto,
 } from "@murmur/shared/client";
 import { api } from "../api";
@@ -53,12 +54,12 @@ import {
   SkipForwardIcon,
 } from "../icons";
 import { Sheet, SheetItem } from "../sheet";
-import { Chip, Chips, CountPill, EmptyState } from "../ui";
-import { UpNextSheet } from "../up-next";
+import { Chip, Chips, EmptyState } from "../ui";
+import { ClearQueueButton, UpNextList, UpNextSheet } from "../up-next";
 import { Credit } from "../music/credit";
 import { AD_MODES, adBreak, adModeFor, adPrefsStore, setShowMode, useAdPrefs } from "./ad-prefs";
 import { CastButton } from "../cast/cast-button";
-import { cssMs, isNarrow } from "../css-vars";
+import { cssMs, isNarrow, useDocked } from "../css-vars";
 import { useCast } from "../cast/cast";
 import { playableHref, usePlayer, usePosition, useTint } from "./engine";
 import { VolumeRow } from "./volume-control";
@@ -119,15 +120,117 @@ export function usePullToClose(onClose: () => void) {
   return { ref, pulled, setPulled, handlers };
 }
 
+function readPanel(): string | null {
+  try {
+    return localStorage.getItem(storageKeys.playerPanel);
+  } catch {
+    return null;
+  }
+}
+
+function savePanel(state: "open" | "closed") {
+  try {
+    localStorage.setItem(storageKeys.playerPanel, state);
+  } catch {
+    // Blocked storage: the panel just starts closed.
+  }
+}
+
+/**
+ * On a wide window the side panel is open or closed as it was last left, after a reload too.
+ * Opening it saves "open"; only closing it yourself saves "closed", so the player closing for
+ * something else (a video taking over, playback stopping) doesn't change it.
+ */
+function usePanelMemory(docked: boolean, hasItem: boolean, expanded: boolean, setExpanded: (open: boolean) => void) {
+  const restored = useRef(false);
+  useEffect(() => {
+    // Nothing loaded (stopped, or a video took over): the next item brings the panel back as it was left.
+    if (!hasItem) restored.current = false;
+    if (!docked || !hasItem || restored.current) return;
+    restored.current = true;
+    if (readPanel() === "open") setExpanded(true);
+  }, [docked, hasItem, setExpanded]);
+  useEffect(() => {
+    if (docked && expanded && restored.current) savePanel("open");
+  }, [docked, expanded]);
+}
+
+/** The side panel's width limits, in pixels. */
+const PANEL_MIN = 320;
+const PANEL_MAX = 560;
+
+const setPanelWidth = (px: number) => {
+  const w = Math.round(Math.min(PANEL_MAX, Math.max(PANEL_MIN, px)));
+  document.documentElement.style.setProperty("--panel-w", `${w}px`);
+  return w;
+};
+
+/**
+ * The side panel's left edge: drag it (or use the arrow keys on it) to make the panel wider or
+ * narrower. The width is kept in this browser.
+ */
+function PanelResizer() {
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(storageKeys.playerPanelWidth));
+      if (saved) setPanelWidth(saved);
+    } catch {
+      // Blocked storage: the default width.
+    }
+  }, []);
+  const save = (w: number) => {
+    try {
+      localStorage.setItem(storageKeys.playerPanelWidth, String(w));
+    } catch {
+      // Blocked storage: the width lasts until the tab closes.
+    }
+  };
+  const current = () => document.querySelector(".player.docked")?.getBoundingClientRect().width ?? PANEL_MIN;
+  return (
+    <div
+      className="panel-resize"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize the player"
+      aria-valuemin={PANEL_MIN}
+      aria-valuemax={PANEL_MAX}
+      tabIndex={0}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const el = e.currentTarget;
+        el.setPointerCapture(e.pointerId);
+        document.documentElement.classList.add("panel-resizing");
+        const move = (ev: PointerEvent) => setPanelWidth(window.innerWidth - ev.clientX);
+        const up = (ev: PointerEvent) => {
+          save(setPanelWidth(window.innerWidth - ev.clientX));
+          document.documentElement.classList.remove("panel-resizing");
+          el.removeEventListener("pointermove", move);
+          el.removeEventListener("pointerup", up);
+          el.removeEventListener("pointercancel", up);
+        };
+        el.addEventListener("pointermove", move);
+        el.addEventListener("pointerup", up);
+        el.addEventListener("pointercancel", up);
+      }}
+      onKeyDown={(e) => {
+        const step = e.key === "ArrowLeft" ? 16 : e.key === "ArrowRight" ? -16 : 0;
+        if (!step) return;
+        e.preventDefault();
+        save(setPanelWidth(current() + step));
+      }}
+    />
+  );
+}
+
 export function FullPlayer() {
   const p = usePlayer();
   const castDevice = useCast().device;
-  const [sheet, setSheet] = useState<null | "sleep" | "chapters" | "bookmarks" | "more" | "ads" | "upnext">(null);
+  const [sheet, setSheet] = useState<null | "speed" | "sleep" | "chapters" | "bookmarks" | "more" | "ads" | "upnext">(null);
   const [chaptersTab, setChaptersTab] = useState<"chapters" | "bookmarks">("chapters");
   const [editingBookmark, setEditingBookmark] = useState<{ bookmark: BookmarkDto; isNew: boolean } | null>(null);
   const bookmarks = useBookmarks(p.item?.type, p.item?.id);
   const adPrefs = useAdPrefs();
-  const [speedOpen, setSpeedOpen] = useState(false);
   /** Slider value while dragging; saved once you let go. */
   const [speedDraft, setSpeedDraft] = useState<number | null>(null);
   const [scrub, setScrub] = useState<number | null>(null);
@@ -135,12 +238,14 @@ export function FullPlayer() {
   const [hoverAt, setHoverAt] = useState<number | null>(null);
   const { item, expanded, setExpanded } = p;
   const tint = useTint(item);
-  const speedOpenRef = useRef(false);
-  speedOpenRef.current = speedOpen;
   // Minimizing plays the opening animation in reverse before the player unmounts.
   const [closing, setClosing] = useState(false);
   const [wasExpanded, setWasExpanded] = useState(expanded);
   const pull = usePullToClose(() => setExpanded(false));
+  // A wide window shows the player as a panel beside the page, with Now playing and Queue as tabs.
+  const docked = useDocked();
+  const [view, setView] = useState<"now" | "queue">("now");
+  usePanelMemory(docked, !!item, expanded, setExpanded);
   if (wasExpanded !== expanded) {
     setWasExpanded(expanded);
     setClosing(!expanded);
@@ -154,13 +259,12 @@ export function FullPlayer() {
     return () => clearTimeout(t);
   }, [closing]);
 
-  // Close with Escape and stop the page behind from scrolling.
+  // Over the page: close with Escape and stop the page behind from scrolling. As a panel, the page stays usable.
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded || docked) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
-      if (speedOpenRef.current) setSpeedOpen(false);
-      else setExpanded(false);
+      setExpanded(false);
     };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -168,7 +272,7 @@ export function FullPlayer() {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [expanded, setExpanded]);
+  }, [expanded, docked, setExpanded]);
 
   // A song's like as it is now, since the queued copy may be older (liked on another device).
   const songId = item?.type === "track" ? item.id : null;
@@ -213,6 +317,13 @@ export function FullPlayer() {
   const slot = thirdTile(item.type, multiChapter);
   // Songs: previous and next instead of skips and chapters, no speed, no position kept.
   const song = item.type === "track";
+  // Books never go in the queue and stop when they end, so a book's player has no Queue.
+  const hasQueue = item.type !== "book";
+  const queueView = docked && hasQueue && view === "queue";
+  /** Following a link to a page: the full-screen player gets out of the way; the panel stays beside it. */
+  const leaveForPage = () => {
+    if (!docked) setExpanded(false);
+  };
   const nearBookmark = song ? null : bookmarkNear(bookmarks, pos);
   const onBookmark = () =>
     setEditingBookmark(nearBookmark ? { bookmark: nearBookmark, isNew: false } : { bookmark: newBookmark(item, bookmarkSpot(position, p.playing, p.speed)), isNew: true });
@@ -221,7 +332,6 @@ export function FullPlayer() {
     void p.jumpTo({ itemType: b.itemType, itemId: b.itemId }, b.positionSec);
   };
   const noBookmarks = <EmptyState title="No bookmarks yet">Tap the bookmark beside the title to save a spot.</EmptyState>;
-  const waiting = p.upNext.items.length - p.upNext.index - 1;
   const adMode = adModeFor(adPrefs, item.podcastId);
   const marks = showAds && adMode !== "off" ? p.ads : [];
   const adIndex = marks.findIndex((a) => pos >= a.startSec && pos < a.endSec);
@@ -235,13 +345,18 @@ export function FullPlayer() {
   const lineIndex = hoverIndex >= 0 ? hoverIndex : ci;
   const previewing = hoverIndex >= 0 || (segmented && scrub !== null);
   const pct = (sec: number) => `${(Math.min(Math.max(sec - span.start, 0), spanLen) / spanLen) * 100}%`;
+  const fromLine = bookFinished(item.type, item.durationSec, pos, p.playing || p.loading)
+    ? "Finished"
+    : castDevice
+      ? `Playing on ${castDevice}`
+      : `Playing from ${song ? (p.upNext.source?.title ?? "Music") : item.type === "book" ? "Books" : "Podcasts"}`;
 
   return (
     <div
       ref={pull.ref}
-      className={`player${closing ? " closing" : ""}${pull.pulled ? " pulled" : ""}`}
-      role="dialog"
-      aria-modal="true"
+      className={`player${docked ? " docked" : ""}${closing ? " closing" : ""}${pull.pulled ? " pulled" : ""}`}
+      role={docked ? "complementary" : "dialog"}
+      aria-modal={docked ? undefined : "true"}
       aria-label="Player"
       style={
         {
@@ -250,19 +365,47 @@ export function FullPlayer() {
         } as React.CSSProperties
       }
     >
+      {docked ? (
+        <>
+          <PanelResizer />
+          {/* A solid bar along the panel's bottom, like its top row, with close at the left (player.css). */}
+          <div className="panel-foot">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => {
+                savePanel("closed");
+                setExpanded(false);
+              }}
+              aria-label="Close player"
+            >
+              <ChevronIcon />
+            </button>
+          </div>
+        </>
+      ) : null}
       {/* A blurred copy of the cover bleeding out behind it, below the top bar. */}
-      <div className="player-bleed" aria-hidden="true" />
+      {queueView ? null : <div className="player-bleed" aria-hidden="true" />}
       <div className="player-top player-pull" {...pull.handlers}>
-        <button type="button" className="icon-btn" onClick={() => setExpanded(false)} aria-label="Close player">
-          <DownIcon />
-        </button>
-        <div className="player-from">
-          {bookFinished(item.type, item.durationSec, pos, p.playing || p.loading)
-            ? "Finished"
-            : castDevice
-              ? `Playing on ${castDevice}`
-              : `Playing from ${song ? (p.upNext.source?.title ?? "Music") : item.type === "book" ? "Books" : "Podcasts"}`}
-        </div>
+        {docked ? null : (
+          <button type="button" className="icon-btn" onClick={() => setExpanded(false)} aria-label="Close player">
+            <DownIcon />
+          </button>
+        )}
+        {docked && !hasQueue ? (
+          <span />
+        ) : docked ? (
+          <Chips kind="tabs" label="Player view">
+            <Chip selected={view === "now"} onClick={() => setView("now")}>
+              Now playing
+            </Chip>
+            <Chip selected={view === "queue"} onClick={() => setView("queue")}>
+              Queue
+            </Chip>
+          </Chips>
+        ) : (
+          <div className="player-from">{fromLine}</div>
+        )}
         <div className="player-top-end">
           <CastButton />
           <button type="button" className="icon-btn" onClick={() => setSheet("more")} aria-label="More options">
@@ -282,7 +425,34 @@ export function FullPlayer() {
         </div>
       ) : null}
 
+      {queueView ? (
+        <div className="panel-queue">
+          {/* The item playing stays in reach above the list. */}
+          <div className="panel-now">
+            <Cover src={item.coverPath} color={item.color} title={item.title} className="mini-cover" />
+            <span className="mini-text">
+              <span className="mini-title">{item.title}</span>
+              <span className="mini-sub">{item.subtitle}</span>
+            </span>
+            <button type="button" className="panel-play" onClick={p.toggle} aria-label={p.playing ? "Pause" : "Play"} data-loading={p.loading || undefined}>
+              {p.playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
+            </button>
+            {song ? (
+              <button type="button" className="mini-skip" onClick={() => p.trackStep(1)} aria-label="Next song">
+                <NextChapterIcon size={22} />
+              </button>
+            ) : null}
+          </div>
+          <div className="panel-queue-head">
+            <span>{p.upNext.source ? `From ${p.upNext.source.title}` : null}</span>
+            <ClearQueueButton />
+          </div>
+          <UpNextList active />
+        </div>
+      ) : (
+      <>
       <div className="player-main">
+        {docked ? <div className="player-from">{fromLine}</div> : null}
         {/* Skip ad and Mark played sit on the cover so they never move the controls. */}
         <div className="player-cover-wrap player-pull" {...pull.handlers}>
           <Cover src={item.coverPathLarge} color={item.color} title={item.title} subtitle={item.subtitle} className="player-cover" large />
@@ -321,7 +491,7 @@ export function FullPlayer() {
               {multiChapter && !segmented && chapter ? (
                 chapter.title
               ) : song && item.artists && item.subtitle ? (
-                <Credit credit={item.subtitle} artists={item.artists} onNavigate={() => setExpanded(false)} />
+                <Credit credit={item.subtitle} artists={item.artists} onNavigate={leaveForPage} />
               ) : (
                 item.subtitle
               )}
@@ -514,91 +684,89 @@ export function FullPlayer() {
       </div>
 
       <div className="player-tiles">
-        <div className="speed-wrap" hidden={song}>
-          {speedOpen ? (
-            <>
-              <div className="speed-scrim" onClick={() => setSpeedOpen(false)} aria-hidden="true" />
-              <div className="speed-pop" role="group" aria-label="Playback speed">
-                <div className="speed-head">
-                  <span className="speed-value">{speedText(speedDraft ?? p.speed)}</span>
-                  {(speedDraft ?? p.speed) !== 1 ? (
-                    <button type="button" className="speed-reset" onClick={() => p.setSpeed(1)}>
-                      Reset
-                    </button>
-                  ) : null}
-                </div>
-                <div className="speed-row">
-                  <button
-                    type="button"
-                    className="speed-step"
-                    aria-label={`Slower by ${SPEED_STEP}`}
-                    disabled={p.speed <= MIN_SPEED}
-                    onClick={() => p.setSpeed(clampSpeed(p.speed - SPEED_STEP))}
-                  >
-                    <MinusIcon size={20} />
-                  </button>
-                  <input
-                    type="range"
-                    className="scrubber speed-slider"
-                    aria-label="Playback speed"
-                    min={MIN_SPEED}
-                    max={MAX_SPEED}
-                    step={0.05}
-                    value={speedDraft ?? p.speed}
-                    style={{ "--pct": `${(((speedDraft ?? p.speed) - MIN_SPEED) / (MAX_SPEED - MIN_SPEED)) * 100}%` } as React.CSSProperties}
-                    onChange={(e) => setSpeedDraft(clampSpeed(Number(e.target.value)))}
-                    onPointerUp={() => {
-                      if (speedDraft !== null) p.setSpeed(speedDraft);
-                      setSpeedDraft(null);
-                    }}
-                    onKeyUp={() => {
-                      if (speedDraft !== null) p.setSpeed(speedDraft);
-                      setSpeedDraft(null);
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="speed-step"
-                    aria-label={`Faster by ${SPEED_STEP}`}
-                    disabled={p.speed >= MAX_SPEED}
-                    onClick={() => p.setSpeed(clampSpeed(p.speed + SPEED_STEP))}
-                  >
-                    <PlusIcon size={20} />
-                  </button>
-                </div>
-              </div>
-            </>
-          ) : null}
-          <button type="button" className="tile" onClick={() => setSpeedOpen((o) => !o)} aria-expanded={speedOpen}>
-            <strong>{speedText(p.speed)}</strong>
-            <span>Speed</span>
-          </button>
-        </div>
-        <button type="button" className="tile" onClick={() => setSheet("sleep")} aria-pressed={p.sleep.mode !== "off"}>
-          <MoonIcon size={20} />
+        <button type="button" className="tile" hidden={song} onClick={() => setSheet("speed")} aria-pressed={p.speed !== 1}>
+          <strong>{speedText(p.speed)}</strong>
+          <span>Speed</span>
+        </button>
+        {/* Phones only (player.css): nobody falls asleep at a desktop. */}
+        <button type="button" className="tile tile-sleep" onClick={() => setSheet("sleep")} aria-pressed={p.sleep.mode !== "off"}>
+          <MoonIcon size={22} />
           <span>{sleepLabel(p.sleep, Date.now())}</span>
         </button>
         {slot === "chapters" ? (
           <button type="button" className="tile" onClick={() => setSheet("chapters")}>
-            <ListIcon size={20} />
+            <ListIcon size={22} />
             <span>Chapters</span>
           </button>
         ) : slot === "bookmarks" ? (
           <button type="button" className="tile" onClick={() => setSheet("bookmarks")}>
-            <BookmarkIcon size={20} />
+            <BookmarkIcon size={22} />
             <span>Bookmarks</span>
           </button>
         ) : null}
-        <button type="button" className="tile" onClick={() => setSheet("upnext")}>
-          <QueueIcon size={20} />
-          <span>
-            Queue
-            {waiting ? <CountPill count={waiting} /> : null}
-          </span>
-        </button>
+        {docked || !hasQueue ? null : (
+          <button type="button" className="tile" onClick={() => setSheet("upnext")}>
+            <QueueIcon size={22} />
+            <span>Queue</span>
+          </button>
+        )}
       </div>
+      </>
+      )}
 
       <UpNextSheet open={sheet === "upnext"} onClose={() => setSheet(null)} />
+
+      <Sheet open={sheet === "speed"} onClose={() => setSheet(null)} title="Playback speed">
+        <div className="speed-body">
+          <div className="speed-head">
+            <span className="speed-value">{speedText(speedDraft ?? p.speed)}</span>
+            {(speedDraft ?? p.speed) !== 1 ? (
+              <button type="button" className="speed-reset" onClick={() => p.setSpeed(1)}>
+                Reset
+              </button>
+            ) : null}
+          </div>
+          <div className="speed-row">
+            <button
+              type="button"
+              className="speed-step"
+              aria-label={`Slower by ${SPEED_STEP}`}
+              disabled={p.speed <= MIN_SPEED}
+              onClick={() => p.setSpeed(clampSpeed(p.speed - SPEED_STEP))}
+            >
+              <MinusIcon size={20} />
+            </button>
+            <input
+              type="range"
+              className="speed-slider"
+              aria-label="Playback speed"
+              min={MIN_SPEED}
+              max={MAX_SPEED}
+              step={0.05}
+              value={speedDraft ?? p.speed}
+              style={{ "--pct": `${(((speedDraft ?? p.speed) - MIN_SPEED) / (MAX_SPEED - MIN_SPEED)) * 100}%` } as React.CSSProperties}
+              onChange={(e) => setSpeedDraft(clampSpeed(Number(e.target.value)))}
+              onPointerUp={() => {
+                if (speedDraft !== null) p.setSpeed(speedDraft);
+                setSpeedDraft(null);
+              }}
+              onKeyUp={() => {
+                if (speedDraft !== null) p.setSpeed(speedDraft);
+                setSpeedDraft(null);
+              }}
+            />
+            <button
+              type="button"
+              className="speed-step"
+              aria-label={`Faster by ${SPEED_STEP}`}
+              disabled={p.speed >= MAX_SPEED}
+              onClick={() => p.setSpeed(clampSpeed(p.speed + SPEED_STEP))}
+            >
+              <PlusIcon size={20} />
+            </button>
+          </div>
+        </div>
+      </Sheet>
 
       <Sheet open={sheet === "sleep"} onClose={() => setSheet(null)} title="Sleep timer">
         <SheetItem active={p.sleep.mode === "off"} onClick={choose(() => p.setSleep({ mode: "off" }))}>
@@ -684,7 +852,7 @@ export function FullPlayer() {
           className="sheet-item"
           onClick={() => {
             setSheet(null);
-            setExpanded(false);
+            leaveForPage();
           }}
         >
           Go to {song ? "album" : item.type === "book" ? "book" : "podcast"}

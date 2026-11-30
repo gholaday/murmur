@@ -2,8 +2,10 @@ import { memo, useState } from "react";
 import { Pressable, Text as RNText, type StyleProp, View, type ViewStyle } from "react-native";
 import { router } from "expo-router";
 import {
+  ALBUM_SHOWS,
   ALBUM_SORTS,
   albumCover,
+  type AlbumShow,
   type AlbumSort,
   type AlbumSummary,
   artistImage,
@@ -133,33 +135,41 @@ export function AlbumActions({
   );
 }
 
-// ---------- Album sort, kept on this phone ----------
+// ---------- Albums' filter and sort, kept on this phone ----------
 
 const albumSort = createSavedStore<AlbumSort>(storageKeys.albumSort, "added");
-
-const setAlbumSort = albumSort.set;
+const albumShow = createSavedStore<AlbumShow>(storageKeys.albumShow, "all");
 
 export const useAlbumSort = albumSort.useValue;
+export const useAlbumShow = albumShow.useValue;
 
 /** The album sort, for code outside React (Android Auto). */
 export const getAlbumSort = albumSort.get;
 
-export function AlbumSortSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** The Albums tab's sheet, like the web's: Show (every album or only liked ones), then Sort. It stays open as you pick. */
+export function AlbumsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const sort = useAlbumSort();
+  const show = useAlbumShow();
   return (
-    <Sheet open={open} onClose={onClose} title="Sort albums">
+    <Sheet open={open} onClose={onClose} title="Albums">
+      <SheetGroupTitle>Show</SheetGroupTitle>
+      {ALBUM_SHOWS.map((s) => (
+        <SheetItem key={s.id} label={s.label} active={show === s.id} onPress={() => albumShow.set(s.id)} />
+      ))}
+      <SheetGroupTitle top={12}>Sort</SheetGroupTitle>
       {ALBUM_SORTS.map((s) => (
-        <SheetItem
-          key={s.id}
-          label={s.label}
-          active={sort === s.id}
-          onPress={() => {
-            setAlbumSort(s.id);
-            onClose();
-          }}
-        />
+        <SheetItem key={s.id} label={s.label} active={sort === s.id} onPress={() => albumSort.set(s.id)} />
       ))}
     </Sheet>
+  );
+}
+
+/** A group's name inside a sheet, as the web's sheet-group-title. */
+function SheetGroupTitle({ children, top = 0 }: { children: string; top?: number }) {
+  return (
+    <Text variant="bodyStrong" style={{ paddingHorizontal: 12, paddingTop: top + 4, paddingBottom: 4 }}>
+      {children}
+    </Text>
   );
 }
 
@@ -588,6 +598,7 @@ export function LikeButton({
   size = 24,
   color,
   style,
+  scale,
 }: {
   liked: boolean;
   label: string;
@@ -595,6 +606,8 @@ export function LikeButton({
   size?: number;
   color?: string;
   style?: StyleProp<ViewStyle>;
+  /** In a player: it presses in like the player's other buttons. */
+  scale?: boolean;
 }) {
   const t = useTheme();
   return (
@@ -602,6 +615,7 @@ export function LikeButton({
       label={liked ? `Unlike ${label}` : `Like ${label}`}
       accessibilityState={{ checked: liked }}
       style={style}
+      scale={scale}
       onPress={() => {
         selectHaptic();
         onPress();

@@ -6,8 +6,10 @@ import {
   apiPaths,
   type ArtistDetail,
   type ArtistSummary,
+  LIKED_SONGS,
   type LikedMusicDto,
   type MusicLikeChange,
+  playlistCovers,
   type MusicHomeDto,
   type SearchResultsDto,
   type MusicSummaryDto,
@@ -177,9 +179,34 @@ export const useAlbum = (id: string) => useQuery({ queryKey: keys.album(id), que
 export const useArtists = (enabled = true) =>
   useQuery({ queryKey: keys.artists, queryFn: () => api<ArtistSummary[]>(apiPaths.artists), enabled });
 
-/** The Liked tab: liked albums, then liked songs, newest like first. Null on a server from before likes (1.4). */
+/** Liked albums, then liked songs, newest like first. Null on a server from before likes (1.4). */
 export const useLikedMusic = (enabled = true) =>
   useQuery({ queryKey: keys.musicLiked, queryFn: () => api<LikedMusicDto>(apiPaths.musicLiked).catch(nullIfMissing), enabled });
+
+/**
+ * Liked songs as a playlist, for its card on Playlists and its page. A server from before the
+ * summary ignores `?summary=1` and sends the whole Liked list, so the summary is made from that.
+ * Null on a server from before likes.
+ */
+export const useLikedSongs = (enabled = true) =>
+  useQuery({
+    queryKey: keys.likedSongs,
+    queryFn: () => api<PlaylistSummary | LikedMusicDto>(apiPaths.likedSongs).then(likedSongsSummary, nullIfMissing),
+    enabled,
+  });
+
+/** Liked songs as a playlist summary: the server's, or one made from the whole Liked list. */
+export function likedSongsSummary(r: PlaylistSummary | LikedMusicDto): PlaylistSummary {
+  if ("trackCount" in r) return r;
+  return {
+    id: LIKED_SONGS.refId,
+    name: LIKED_SONGS.title,
+    trackCount: r.tracks.length,
+    durationSec: r.tracks.reduce((n, tr) => n + tr.durationSec, 0),
+    covers: playlistCovers(r.tracks),
+    updatedAt: 0,
+  };
+}
 
 /** An album's colour from the cache, looked up once per album rather than on every render. */
 export function useAlbumColor(id: string | undefined): string | null {

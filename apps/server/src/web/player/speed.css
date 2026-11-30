@@ -1,26 +1,20 @@
-/* Speed: a slider with quick − / + buttons, popping up above the Speed tile. */
-.speed-wrap { position: relative; display: grid; }
-.speed-wrap[hidden] { display: none; }
-.speed-scrim { position: fixed; inset: 0; z-index: 1; }
-.speed-pop {
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  bottom: calc(100% + 8px);
-  width: min(320px, calc(100vw - 40px));
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  animation: rise 0.14s ease-out;
-}
-.speed-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px; }
-.speed-value { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.speed-reset { font-size: 13px; font-weight: 700; color: var(--accent); }
-.speed-row { display: flex; align-items: center; gap: 10px; }
-.speed-slider { flex: 1; }
-.speed-step { width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 9%, transparent); display: flex; align-items: center; justify-content: center; }
-.speed-step:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 16%, transparent); }
+/* The Playback speed sheet, as in the app: the speed large, Reset, and a slider between − and +. */
+.speed-body { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 8px; }
+.speed-head { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
+.speed-value { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.speed-reset { font-weight: 700; color: var(--accent); }
+.speed-row { display: flex; align-items: center; gap: 8px; }
+.speed-step { width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; background: var(--chip); color: var(--text); display: flex; align-items: center; justify-content: center; transition: transform 120ms ease; }
+.speed-step:hover:not(:disabled) { background: var(--surface-2); }
+.speed-step:active:not(:disabled) { transform: scale(0.88); }
+.speed-step:disabled { opacity: 0.4; }
+
+/* An accent track and round thumb, like the app's slider. */
+.speed-slider { flex: 1; height: 40px; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+.speed-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--pct), var(--track) var(--pct)); }
+.speed-slider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--pct), var(--track) var(--pct)); }
+.speed-slider::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 10px; background: var(--accent); transition: transform 120ms ease; }
+.speed-slider::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 10px; background: var(--accent); }
+.speed-slider:active::-webkit-slider-thumb { transform: scale(1.15); }
+.speed-slider:focus-visible { outline: none; }
+.speed-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }

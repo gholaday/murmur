@@ -87,6 +87,8 @@ export const keys = {
   musicHome: [...root.music, "home"] as const,
   /** What you liked: albums and songs. */
   musicLiked: [...root.music, "liked"] as const,
+  /** Liked songs as a playlist (its card and page); under `musicLiked`, so refreshing that covers it. */
+  likedSongs: [...root.music, "liked", "summary"] as const,
   albums: root.albums,
   album: (id: string) => [...root.album, id] as const,
   artists: root.artists,

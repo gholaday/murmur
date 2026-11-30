@@ -413,6 +413,27 @@ export function pageLikedTracks(ctx: AppContext, userId: number, hidden: HiddenM
   return { items: rows.map(toTrack), next, total };
 }
 
+/** Liked songs' count, length and latest like, and the albums of the newest few, for its playlist card. */
+export function likedSongTotals(
+  ctx: AppContext,
+  userId: number,
+  hidden: HiddenMusic,
+): { count: number; durationSec: number; likedAt: number; first: Array<{ albumId: string; coverHash: string | null; durationSec: number }> } {
+  const params: Record<string, unknown> = { user: userId };
+  const from = `${TRACK_SELECT} AND t.id IN (SELECT item_id FROM music_likes WHERE user_id = @user AND kind = 'track') ${notHidden(hidden, params)}`;
+  const totals = ctx.sqlite
+    .prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(duration_sec), 0) AS sec FROM (${from})`)
+    .get(params) as { n: number; sec: number };
+  const first = ctx.sqlite.prepare(`${from} ORDER BY ${LIKED_AT} DESC LIMIT 200`).all(params) as TrackRow[];
+  const latest = ctx.sqlite.prepare("SELECT MAX(liked_at) AS at FROM music_likes WHERE user_id = ? AND kind = 'track'").get(userId) as { at: number | null };
+  return {
+    count: totals.n,
+    durationSec: totals.sec,
+    likedAt: latest.at ?? 0,
+    first: first.map((r) => ({ albumId: r.album_id, coverHash: r.cover_hash, durationSec: 0 })),
+  };
+}
+
 /** The songs you played most recently, newest first. */
 export function recentTracks(ctx: AppContext, userId: number): TrackDto[] {
   const rows = ctx.sqlite

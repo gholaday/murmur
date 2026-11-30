@@ -14,6 +14,7 @@ import { forgetLikes } from "./music/likes";
 import { FullPlayer } from "./player/full-player";
 import { MiniPlayer } from "./player/mini-player";
 import { usePlayerSelect } from "./player/engine";
+import { useDocked } from "./css-vars";
 import { VideoPlayer } from "./watch/video-player";
 import { useVideo } from "./watch/video-session";
 
@@ -92,13 +93,17 @@ export function Shell({ tabs, stamp, children }: { tabs: UserPrefs["tabs"]; /** 
     { href: "/dashboard", label: "Dashboard", Icon: DashboardIcon, current: pathname.startsWith("/dashboard"), shown: isAdmin, wide: true },
   ].filter((t) => t.shown);
 
+  // On a wide window the open player is a panel beside the page, which makes room for it.
+  const docked = useDocked();
+  const panelOpen = usePlayerSelect((p) => p.expanded && !!p.item) && docked;
+
   const video = useVideo();
   // The video player has the whole screen on its own page, and is the mini player everywhere else.
   const watching = pathname.startsWith("/watch/play/");
   const miniVideo = !!video.item && !watching;
   return (
     <TabsContext.Provider value={tabs}>
-      <div className={`shell ${item || miniVideo ? "has-player" : ""} ${isTabRoot(pathname) ? "" : "nested"}`}>
+      <div className={`shell ${item || miniVideo ? "has-player" : ""} ${isTabRoot(pathname) ? "" : "nested"} ${panelOpen ? "panel-open" : ""}`}>
         <nav className="tabs" aria-label="Main">
           <div className="tabs-brand">
             <AppIcon />

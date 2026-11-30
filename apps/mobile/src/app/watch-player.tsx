@@ -780,25 +780,25 @@ function Player({ item, next, show }: { item: VideoItem; next: VideoEpisode[]; s
           </ScrollView>
 
           {tracks.length > 1 || subtitles.length || !castDevice ? (
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-around", marginTop: 8 }}>
               {tracks.length > 1 ? (
                 <Tile label="Audio" onPress={() => setSheet("audio")}>
-                  <AudioTrackIcon size={20} color={t.text} />
+                  <AudioTrackIcon size={22} color={t.text} />
                 </Tile>
               ) : null}
               {subtitles.length ? (
                 <Tile label="Subtitles" filled={subtitleOn} onPress={() => setSheet("subtitles")}>
-                  <SubtitlesIcon size={20} color={subtitleOn ? t.onAccent : t.text} />
+                  <SubtitlesIcon size={22} color={subtitleOn ? t.onAccent : t.text} />
                 </Tile>
               ) : null}
               {/* The picture is on the TV while casting, so there's nothing to pop out or fill the screen with. */}
               {castDevice ? null : (
                 <>
                   <Tile label="Pop out" onPress={pip}>
-                    <PipIcon size={20} color={t.text} />
+                    <PipIcon size={22} color={t.text} />
                   </Tile>
                   <Tile label="Full screen" onPress={toggleFullscreen}>
-                    <FullscreenIcon size={20} color={t.text} />
+                    <FullscreenIcon size={22} color={t.text} />
                   </Tile>
                 </>
               )}

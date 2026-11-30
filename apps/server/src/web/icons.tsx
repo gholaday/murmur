@@ -108,6 +108,14 @@ export const RepeatOneIcon = (p: IconProps) => (
     <path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3M11 10h1v4" />
   </Icon>
 );
+/** A window with a panel on its right: opens the player beside the page. */
+export const PanelIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    <path d="M14 4v16" />
+  </Icon>
+);
+
 export const QueueIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M4 6h16M4 12h16M4 18h10" />

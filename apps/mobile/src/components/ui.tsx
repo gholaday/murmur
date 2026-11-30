@@ -12,6 +12,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { saveLabel } from "@murmur/shared/client";
 import { selectHaptic } from "@/lib/haptics";
 import { fonts, useTheme, type Theme } from "@/theme";
@@ -140,12 +141,58 @@ export function EditFoot({ changes, busy, disabled, onSave }: { changes: number;
 }
 
 /** A round icon button with a 48dp touch target. */
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/**
+ * A player button's press: it shrinks to 0.88 while held and eases back, about 120ms each way,
+ * and nothing more. Still under reduced motion.
+ */
+export function PressScale({ style, onPressIn, onPressOut, ...rest }: Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle> }) {
+  const reduced = useReducedMotion();
+  const scale = useSharedValue(1);
+  const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return (
+    <AnimatedPressable
+      {...rest}
+      onPressIn={(e) => {
+        if (!reduced) scale.set(withTiming(0.88, { duration: 120, easing: Easing.out(Easing.quad) }));
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        scale.set(reduced ? 1 : withTiming(1, { duration: 120, easing: Easing.out(Easing.quad) }));
+        onPressOut?.(e);
+      }}
+      style={[style, pressed]}
+    />
+  );
+}
+
 export function IconButton({
   label,
   children,
   style,
+  scale,
   ...rest
-}: Omit<PressableProps, "style"> & { label: string; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+}: Omit<PressableProps, "style"> & {
+  label: string;
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  /** A player button: it presses in (PressScale) rather than dimming. */
+  scale?: boolean;
+}) {
+  if (scale) {
+    return (
+      <PressScale
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        hitSlop={4}
+        {...rest}
+        style={[{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }, style]}
+      >
+        {children}
+      </PressScale>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"
