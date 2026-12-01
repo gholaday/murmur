@@ -66,8 +66,10 @@ export function createMusicScanner(deps: MusicScannerDeps) {
   const insertAlbum = sqlite.prepare(
     "INSERT INTO albums (id, artist_id, title, title_key, year, genre, added_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   );
+  // A new or changed song makes the album worth matching again: songs often arrive a few at a
+  // time, and auto-match only applies a result whose song count agrees.
   const fillAlbum = sqlite.prepare(
-    "UPDATE albums SET year = COALESCE(year, ?), genre = COALESCE(genre, ?), updated_at = ? WHERE id = ?",
+    "UPDATE albums SET year = COALESCE(year, ?), genre = COALESCE(genre, ?), updated_at = ?, match_tried_at = NULL WHERE id = ?",
   );
   const upsertTrack = sqlite.prepare(`
     INSERT INTO tracks (id, album_id, artist_id, artist_credit, folder_id, rel_path, title, disc_no, track_no,

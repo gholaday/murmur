@@ -73,7 +73,7 @@ One running list of songs and episodes, like YouTube Music's (`up_next`, one row
 
 ## Matching (admins)
 
-The books pattern, for albums: matched on their own after each scan when a result scores 100 (the song count has to agree), "Match…" in an album's menu, and Match all under You > Library > Not matched, with the same dialog, compare table and review screen as books. Matching on its own takes the cover (only when bigger) and fills a missing year or genre.
+The books pattern, for albums: matched on their own after each scan when a result scores 100 (the song count has to agree), "Match…" in an album's menu, and Match all under You > Library > Not matched, with the same dialog, compare table and review screen as books. Matching on its own takes the cover (only when bigger) and fills a missing year or genre. An album is tried once, then again whenever it gains or changes a song, since songs often arrive a few at a time and the count only agrees once they're all there.
 
 - **Sources:** MusicBrainz (covers from the Cover Art Archive) and Deezer are searched together. Apple Music is asked only when neither has a result scoring 70 or more. All three are free with no key, and go through the 30-day provider cache. On a tie, MusicBrainz wins, because Deezer and Apple often list a reissue's year. MusicBrainz is held to one request a second, with one retry when it's busy.
 - **Scoring** (`music/match-score.ts`, with tests): title 40, artist 35, song count 25. Edition words ("Deluxe", "Remastered") and catalog numbers ("[2156]") are left out. A different song count is never suggested.
