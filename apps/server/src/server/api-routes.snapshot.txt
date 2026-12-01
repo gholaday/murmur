@@ -48,7 +48,7 @@
 /api/music/albums/[id]/match/preview GET
 /api/music/artists GET
 /api/music/artists/[id] GET
-/api/music/artists/[id]/photo GET PUT
+/api/music/artists/[id]/photo GET POST PUT
 /api/music/artists/[id]/photo/options GET
 /api/music/folders GET
 /api/music/home GET

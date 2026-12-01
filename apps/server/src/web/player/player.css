@@ -196,7 +196,14 @@
   .player.docked::-webkit-scrollbar-track { background: transparent; }
   .player.docked::-webkit-scrollbar-thumb { border-radius: 3px; box-shadow: inset 0 0 0 6px; }
   .player.docked::-webkit-scrollbar-button { display: none; }
-  .player.docked .player-top { grid-template-columns: 1fr auto; gap: 4px; padding: 12px 12px 0 24px; }
+  /*
+   * The tabs and ⋮ stay at the top while the panel scrolls, on the tint's top colour: the panel's
+   * gradient doesn't scroll, so it matches what's behind it.
+   */
+  .player.docked .player-top {
+    position: sticky; top: 0; z-index: 2; grid-template-columns: 1fr auto; gap: 4px; padding: 12px 12px 8px 24px;
+    background: color-mix(in srgb, var(--tint) var(--tint-top), var(--bg));
+  }
   .panel-title { margin: 0; font-size: 15px; font-weight: 700; }
   .player.docked .player-top .chips { margin: 0; box-shadow: none; }
   /* The Queue tab: where the songs come from and Clear, then the running list. */
@@ -206,8 +213,8 @@
   /* The cover grows and shrinks with the panel, and the list under it scrolls with the panel. */
   .player.docked .player-main { flex: 1; max-width: none; padding: 0 24px 24px; }
   .player.docked .player-cover-wrap { max-width: 46vh; }
-  .player.docked .player-main > .player-from { margin-top: 18px; }
-  .player.docked .player-cover-wrap { margin-top: 14px; }
+  .player.docked .player-main > .player-from { margin-top: 10px; }
+  .player.docked .player-cover-wrap { margin-top: 6px; }
   .panel-list { margin: 24px -8px 0; }
   .panel-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 0 8px; }
   .panel-list .chips { margin: 0 8px 8px; box-shadow: none; }
@@ -367,12 +374,12 @@
 .tile[aria-pressed="true"] { color: var(--accent); }
 .tile[aria-pressed="true"] span { color: var(--accent); }
 /* Every player button presses in a little when tapped, and nothing more. */
-.player :is(.icon-btn, .skip-btn, .play-btn, .tile, .like-btn), .mini :is(.icon-btn, .mini-skip) { transition: transform 120ms ease, color 200ms ease; }
-.player :is(.icon-btn, .skip-btn, .play-btn, .tile, .like-btn):active, .mini :is(.icon-btn, .mini-skip):active { transform: scale(0.88); }
+.player :is(.icon-btn, .skip-btn, .play-btn, .tile), .mini :is(.icon-btn, .mini-skip) { transition: transform 120ms ease, color 200ms ease; }
+.player :is(.icon-btn, .skip-btn, .play-btn, .tile):active, .mini :is(.icon-btn, .mini-skip):active { transform: scale(0.88); }
 /* Shuffle and repeat show a small accent dot under them while on. */
 :is(.player-controls, .pbar-controls) .icon-btn.on { position: relative; }
 :is(.player-controls, .pbar-controls) .icon-btn.on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--accent); }
-@media (prefers-reduced-motion: reduce) { .player :is(.icon-btn, .skip-btn, .play-btn, .tile, .like-btn), .mini :is(.icon-btn, .mini-skip) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .player :is(.icon-btn, .skip-btn, .play-btn, .tile), .mini :is(.icon-btn, .mini-skip) { transition: none; } }
 
 /*
  * Light mode: a lighter tint and bleed, frosted white tiles (a grey wash disappears into the

@@ -208,20 +208,18 @@ export async function saveChapters(ctx: AppContext, bookId: string, input: Chapt
 
 const MAX_COVER_BYTES = 20 * 1024 * 1024;
 
-/** Stores an uploaded or downloaded image as the book's cover. */
-export async function setCover(ctx: AppContext, bookId: string, image: Buffer) {
-  scannedRow(ctx, bookId);
+/** Stores an image someone uploaded or linked (a cover, an artist photo) and returns its hash. */
+export async function storeChosenImage(image: Buffer): Promise<string> {
   if (image.length > MAX_COVER_BYTES) throw new HttpError(400, "That image is over 20 MB.");
-  let hash: string;
   try {
-    hash = await storeCover(env.coversDir, image);
+    return await storeCover(env.coversDir, image);
   } catch {
     throw new HttpError(400, "That file isn't an image Murmur can read. Use a JPG, PNG or WebP.");
   }
-  writeOverride(ctx, bookId, { cover_hash: hash });
 }
 
-export async function setCoverFromUrl(ctx: AppContext, bookId: string, url: string) {
+/** Downloads an image from a link someone pasted. */
+export async function downloadImage(url: string): Promise<Buffer> {
   let res: Response;
   try {
     res = await safeFetch(url, { signal: AbortSignal.timeout(20_000), headers: { "User-Agent": `Murmur/${env.version}` } });
@@ -230,7 +228,17 @@ export async function setCoverFromUrl(ctx: AppContext, bookId: string, url: stri
     throw new HttpError(400, "Couldn't download that image.");
   }
   if (!res.ok) throw new HttpError(400, `Couldn't download that image (the site answered ${res.status}).`);
-  await setCover(ctx, bookId, await readCapped(res, MAX_COVER_BYTES, "That image"));
+  return readCapped(res, MAX_COVER_BYTES, "That image");
+}
+
+/** Stores an uploaded or downloaded image as the book's cover. */
+export async function setCover(ctx: AppContext, bookId: string, image: Buffer) {
+  scannedRow(ctx, bookId);
+  writeOverride(ctx, bookId, { cover_hash: await storeChosenImage(image) });
+}
+
+export async function setCoverFromUrl(ctx: AppContext, bookId: string, url: string) {
+  await setCover(ctx, bookId, await downloadImage(url));
 }
 
 /** Goes back to the cover found in the files. */

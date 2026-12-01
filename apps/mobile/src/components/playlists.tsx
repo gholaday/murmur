@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { Image, type ImageStyle } from "expo-image";
@@ -14,19 +14,19 @@ import {
   type PlaylistSummary,
 } from "@murmur/shared/client";
 import { absolute, api, authHeaders } from "@/lib/api";
-import { withLongPressHaptic } from "@/lib/haptics";
-import { addToPlaylist, createPlaylist, deletePlaylist, keys, updatePlaylist, usePlaylists } from "@/lib/data";
+import { selectHaptic, withLongPressHaptic } from "@/lib/haptics";
+import { addToPlaylist, createPlaylist, deletePlaylist, fetchPlaylists, keys, takeFromPlaylist, updatePlaylist } from "@/lib/data";
 import { queryClient } from "@/lib/query";
-import { isPlayingFrom } from "@/player/engine";
+import { addToUpNext, isPlayingFrom, isWaiting, removeWaiting, usePlayerSelect } from "@/player/engine";
 import { useTheme } from "@/theme";
 import { Cover, useRetryOnFail } from "./cover";
-import { PlusIcon } from "./icons";
+import { CheckIcon, HeartIcon, PlusIcon, QueueAddIcon } from "./icons";
 import { Mixer, useNowPlaying } from "./mixer";
 import { addSongsToUpNext } from "./music";
-import { ConfirmSheet, Sheet, SheetItem, useCardMenu, useMenuIdle } from "./sheet";
-import { Bone, Skeleton } from "./skeleton";
+import { Tile } from "./player-controls";
+import { ConfirmSheet, Sheet, SHEET_ROW, SheetItem, useCardMenu, useMenuIdle } from "./sheet";
 import { toast } from "./toast";
-import { Button, Field, Text } from "./ui";
+import { Button, Caption, Field, IconButton, Input, Text } from "./ui";
 
 // Each person's own playlists: the Music tab's Playlists, a playlist's page, and adding songs.
 
@@ -310,70 +310,192 @@ export function NamePlaylistSheet({
   );
 }
 
-/** Pick one of your playlists to add songs to, or make a new one with them. */
-export function AddToPlaylistSheet({ open, onClose, title, trackIds }: { open: boolean; onClose: () => void; title: string; trackIds: string[] }) {
+/**
+ * The + on a song or an album: Like and Add to queue as two tiles, then your playlists to add it to,
+ * or a new one. For one song, a playlist already holding it shows a check, and a tap takes it out.
+ * The tiles stay open to show what changed; a playlist pick closes the sheet.
+ */
+export function AddSheet({
+  open,
+  onClose,
+  title,
+  songId,
+  trackIds,
+  liked,
+  onLike,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  /** One song: its place in the queue and the playlists holding it show. */
+  songId?: string;
+  /** An album's songs, undefined while they load. */
+  trackIds?: string[];
+  /** Undefined on a server from before likes: no Like. */
+  liked: boolean | undefined;
+  onLike: (on: boolean) => void;
+}) {
   const t = useTheme();
-  const lists = usePlaylists(open);
+  const ids = songId ? [songId] : trackIds;
+  const ref = songId ? { itemType: "track" as const, itemId: songId } : null;
+  const queued = usePlayerSelect((s) => (ref ? isWaiting(s.upNext, ref) : false));
   const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
-  // Each time it opens, it starts at the list rather than the name field.
+  // Fetched each time it opens, and the sheet rises only once they're in, so its height never jumps.
+  const [lists, setLists] = useState<PlaylistSummary[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Each time it opens, it starts at the New playlist row rather than the name field.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setNaming(false);
+    if (open) {
+      setNaming(false);
+      setLists(null);
+      setLoadError(null);
+    }
   }
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    fetchPlaylists(songId).then(
+      (l) => live && setLists(l),
+      (err: unknown) => live && setLoadError(errorText(err, "Couldn't load your playlists.")),
+    );
+    return () => {
+      live = false;
+    };
+  }, [open, songId]);
+  const ready = lists !== null || loadError !== null;
 
   const done = (p: PlaylistDetail, verb: string) => {
     onClose();
     toast.show(`${verb} ${p.name}`, { action: { label: "Open", onPress: () => openPlaylist(p.id) } });
   };
-  const add = async (p: PlaylistSummary) => {
+  const failed = (fallback: string) => (err: unknown) => toast.error(errorText(err, fallback));
+  const pick = async (p: PlaylistSummary) => {
+    if (!ids) return;
     setBusy(true);
     try {
-      done(await addToPlaylist(p.id, trackIds), "Added to");
+      if (p.hasTrack && songId) {
+        const undo = await takeFromPlaylist(p.id, songId);
+        onClose();
+        toast.show(`Removed from ${p.name}`, { action: { label: "Undo", onPress: () => void undo().catch(failed("Couldn't put it back.")) }, duration: 5000 });
+      } else {
+        done(await addToPlaylist(p.id, ids), "Added to");
+      }
     } catch (err) {
-      toast.error(errorText(err, "Couldn't add that."));
+      failed("Couldn't do that.")(err);
     } finally {
       setBusy(false);
     }
   };
+  const queue = () => {
+    if (!ids) return;
+    selectHaptic();
+    if (ref && queued) return removeWaiting(ref);
+    const adding = addToUpNext(
+      ids.map((id) => ({ itemType: "track" as const, itemId: id })),
+      "last",
+    );
+    // A song shows Queued in place; an album's songs just go in, so say so and close.
+    if (ref) return void adding.catch(failed("Couldn't add that."));
+    onClose();
+    adding.then(() => toast.show("Added to queue"), failed("Couldn't add that."));
+  };
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Add ${trackIds.length === 1 ? title : plural(trackIds.length, "song")} to a playlist`}>
+    <Sheet open={open && ready} onClose={onClose} title={title}>
+      {/* Equal halves, so a label that changes (Queued) moves nothing. */}
+      <View style={{ flexDirection: "row", paddingBottom: 8 }}>
+        {liked === undefined ? null : (
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <Tile
+              label={liked ? "Liked" : "Like"}
+              active={liked}
+              onPress={() => {
+                selectHaptic();
+                onLike(!liked);
+              }}
+            >
+              <HeartIcon size={22} filled={liked} color={liked ? t.accent : t.text} />
+            </Tile>
+          </View>
+        )}
+        <View style={{ flex: 1, alignItems: "center" }}>
+          <Tile label={queued ? "Queued" : "Add to queue"} active={queued} disabled={!ids} onPress={queue}>
+            <QueueAddIcon size={22} queued={queued} color={queued ? t.accent : t.text} />
+          </Tile>
+        </View>
+      </View>
+      <Caption style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 }}>Add to playlist</Caption>
       {naming ? (
-        <NameForm
-          action="Make playlist"
-          busyLabel="Making…"
-          onSubmit={async (name) => {
+        <NewPlaylistRow
+          onMake={async (name) => {
             try {
-              done(await createPlaylist(name, trackIds), "Made");
+              done(await createPlaylist(name, ids ?? []), "Made");
             } catch (err) {
-              toast.error(errorText(err, "Couldn't make that playlist."));
+              failed("Couldn't make that playlist.")(err);
             }
           }}
         />
       ) : (
-        <>
-          <SheetItem label="New playlist…" onPress={() => setNaming(true)} />
-          {lists.data ? (
-            lists.data.map((p) => <SheetItem key={p.id} label={p.name} hint={plural(p.trackCount, "song")} disabled={busy} onPress={() => void add(p)} />)
-          ) : lists.isError ? (
-            <Text variant="small" style={{ color: t.danger, padding: 12 }}>
-              {lists.error.message}
-            </Text>
-          ) : (
-            // Placeholders shaped like the playlist rows: a name with a song count under it.
-            <Skeleton>
-              {[0, 1, 2].map((i) => (
-                <View key={i} style={{ minHeight: 52, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", gap: 6 }}>
-                  <Bone width="50%" height={15} />
-                  <Bone width="20%" height={11} />
-                </View>
-              ))}
-            </Skeleton>
-          )}
-        </>
+        <SheetItem label="New playlist" accent disabled={!ids} onPress={() => setNaming(true)} />
+      )}
+      {lists ? (
+        lists.map((p) => (
+          <SheetItem
+            key={p.id}
+            label={p.name}
+            // A check where the song is already; an older server doesn't say, and every one shows its count.
+            active={p.hasTrack || undefined}
+            value={p.hasTrack ? undefined : plural(p.trackCount, "song")}
+            disabled={busy || !ids}
+            onPress={() => void pick(p)}
+          />
+        ))
+      ) : (
+        <Text variant="small" style={{ color: t.danger, padding: 12 }}>
+          {loadError}
+        </Text>
       )}
     </Sheet>
+  );
+}
+
+/**
+ * New playlist, typed in place of its row: a name field and a check that makes it. The check stays
+ * muted until there's a name; the playlists below stay in view.
+ */
+function NewPlaylistRow({ onMake }: { onMake: (name: string) => Promise<void> }) {
+  const t = useTheme();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ok = name.trim().length > 0 && !busy;
+  const make = async () => {
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await onMake(name.trim());
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: SHEET_ROW, paddingLeft: 12, paddingRight: 4 }}>
+      <Input
+        value={name}
+        onChangeText={setName}
+        placeholder="Playlist name"
+        accessibilityLabel="Playlist name"
+        autoFocus
+        maxLength={200}
+        returnKeyType="done"
+        onSubmitEditing={() => void make()}
+        style={{ flex: 1, minHeight: 40, height: 40, borderRadius: 12, paddingVertical: 0 }}
+      />
+      <IconButton label="Make playlist" disabled={!ok} onPress={() => void make()}>
+        <CheckIcon size={22} color={ok ? t.accent : t.faint} />
+      </IconButton>
+    </View>
   );
 }

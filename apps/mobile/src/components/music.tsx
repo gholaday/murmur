@@ -22,17 +22,17 @@ import {
 } from "@murmur/shared/client";
 import { setLiked, useAlbum } from "@/lib/data";
 import { useCanHideAndLike } from "@/lib/hidden";
-import { selectHaptic, withLongPressHaptic } from "@/lib/haptics";
+import { withLongPressHaptic } from "@/lib/haptics";
 import { downloadTrack, removeDownload, useDownload, useInAlbumDownload } from "@/lib/downloads";
 import { useIsAdmin } from "@/lib/session";
 import { createSavedStore } from "@/lib/store";
-import { addToUpNext, playMusic, isCurrent, isPlayingFrom, isWaiting, removeWaiting, toggle, toggleShuffle, usePlayerSelect } from "@/player/engine";
+import { addToUpNext, playMusic, isCurrent, isPlayingFrom, toggle, toggleShuffle, usePlayerSelect } from "@/player/engine";
 import { fonts, useTheme } from "@/theme";
 import { Cover } from "./cover";
-import { DragIcon, HeartIcon, MoreIcon, PauseIcon, PlayIcon, ProfileIcon, ShuffleIcon } from "./icons";
+import { AddCircleIcon, DragIcon, MoreIcon, PauseIcon, PlayIcon, ProfileIcon, ShuffleIcon } from "./icons";
 import { AlbumMatchSheet, ArtistPhotoSheet } from "./match";
 import { Mixer, MixerBars, useNowPlaying } from "./mixer";
-import { AddToPlaylistSheet } from "./playlists";
+import { AddSheet } from "./playlists";
 import { HideItem, Sheet, SheetDivider, SheetItem, useCardMenu, useMenuIdle } from "./sheet";
 import { DragHandle } from "./sortable-list";
 import { toast } from "./toast";
@@ -129,7 +129,7 @@ export function AlbumActions({
         ) : null}
         <HideItem kind="album" id={album.id} title={album.title} onClose={onClose} onHidden={onHidden} />
       </Sheet>
-      <AddToPlaylistSheet open={adding} onClose={() => setAdding(false)} title={album.title} trackIds={tracks?.map((tr) => tr.id) ?? []} />
+      <AlbumAddSheet album={album} open={adding} onClose={() => setAdding(false)} />
       {admin ? <AlbumMatchSheet album={matching ? album : null} onClose={() => setMatching(false)} /> : null}
     </>
   );
@@ -137,7 +137,23 @@ export function AlbumActions({
 
 // ---------- Albums' filter and sort, kept on this phone ----------
 
-const albumSort = createSavedStore<AlbumSort>(storageKeys.albumSort, "added");
+/** An album's +: Like the album, Add to queue and your playlists for all its songs. */
+export function AlbumAddSheet({ album, open, onClose }: { album: AlbumSummary; open: boolean; onClose: () => void }) {
+  // Already cached on the album page.
+  const tracks = useAlbum(album.id).data?.tracks;
+  return (
+    <AddSheet
+      open={open}
+      onClose={onClose}
+      title={album.title}
+      trackIds={tracks?.map((tr) => tr.id)}
+      liked={album.liked}
+      onLike={(on) => void setLiked({ albums: [album] }, on)}
+    />
+  );
+}
+
+const albumSort =createSavedStore<AlbumSort>(storageKeys.albumSort, "added");
 const albumShow = createSavedStore<AlbumShow>(storageKeys.albumShow, "all");
 
 export const useAlbumSort = albumSort.useValue;
@@ -219,7 +235,7 @@ export function ArtistActions({
   onIdle,
   onHidden,
 }: {
-  artist: { id: string; name: string };
+  artist: ArtistSummary;
   open: boolean;
   onClose: () => void;
   onIdle?: () => void;
@@ -335,9 +351,8 @@ export function ActionButton({
 }
 
 /**
- * A song's ⋯ menu (also a long press): add it to Up Next (or take it out while it's still to come),
- * add it to a playlist, go to its album, download it on its own (or remove that copy), then any
- * `extra` items.
+ * A song's ⋯ menu (also a long press): go to its album or its first artist, download it on its own
+ * (or remove that copy), then any `extra` items. Like, the queue and playlists are on its +.
  */
 export function SongSheet({
   track,
@@ -352,54 +367,26 @@ export function SongSheet({
   /** More items at the end, given the song and a function that closes the menu. */
   extra?: (track: TrackDto, close: () => void) => React.ReactNode;
 }) {
-  // Kept after the menu closes, so the playlist picker can slide up in its place.
-  const [adding, setAdding] = useState<TrackDto | null>(null);
   return (
-    <>
-      <Sheet open={track !== null} onClose={onClose} title={track?.title}>
-        {track ? (
-          <SongSheetItems
-            track={track}
-            onClose={onClose}
-            hideAlbum={hideAlbum}
-            onAddToPlaylist={() => {
-              setAdding(track);
-              onClose();
-            }}
-          />
-        ) : null}
-        {track ? extra?.(track, onClose) : null}
-      </Sheet>
-      <AddToPlaylistSheet open={adding !== null} onClose={() => setAdding(null)} title={adding?.title ?? ""} trackIds={adding ? [adding.id] : []} />
-    </>
+    <Sheet open={track !== null} onClose={onClose} title={track?.title}>
+      {track ? <SongSheetItems track={track} onClose={onClose} hideAlbum={hideAlbum} /> : null}
+      {track ? extra?.(track, onClose) : null}
+    </Sheet>
   );
 }
 
-function SongSheetItems({ track, onClose, hideAlbum, onAddToPlaylist }: { track: TrackDto; onClose: () => void; hideAlbum?: boolean; onAddToPlaylist: () => void }) {
+function SongSheetItems({ track, onClose, hideAlbum }: { track: TrackDto; onClose: () => void; hideAlbum?: boolean }) {
   const own = useDownload("track", track.id);
   const withAlbum = useInAlbumDownload(track);
+  const artist = songArtists(track)[0];
   const close = (fn: () => void) => () => {
     fn();
     onClose();
   };
-  const run = (fn: () => Promise<void>, done: string) =>
-    close(() =>
-      fn().then(
-        () => toast.show(done),
-        (err: unknown) => toast.error(err instanceof Error ? err.message : "Couldn't do that."),
-      ),
-    );
-  const ref = { itemType: "track" as const, itemId: track.id };
-  const queued = usePlayerSelect((s) => isWaiting(s.upNext, ref));
   return (
     <>
-      {queued ? (
-        <SheetItem label="Remove from queue" onPress={run(async () => removeWaiting(ref), "Removed from queue")} />
-      ) : (
-        <SheetItem label="Add to queue" onPress={run(() => addToUpNext(ref, "last"), "Added to queue")} />
-      )}
-      <SheetItem label="Add to playlist…" onPress={onAddToPlaylist} />
       {hideAlbum ? null : <SheetItem label="Go to album" onPress={close(() => openAlbum(track.albumId))} />}
+      {artist ? <SheetItem label={`Go to ${artist.name}`} onPress={close(() => openArtist(artist.id))} /> : null}
       {own ? (
         <SheetItem
           label={own.status === "downloading" ? `Cancel download, ${own.waiting ? "waiting" : `${Math.round(own.progress * 100)}%`}` : "Remove download"}
@@ -419,7 +406,7 @@ function SongSheetItems({ track, onClose, hideAlbum, onAddToPlaylist }: { track:
 const usePlayingSong = (id: string) => useNowPlaying((s) => isCurrent(s, "track", id));
 
 /**
- * A song with its album's cover, title, artists, length and heart. A tap on the song that's
+ * A song with its album's cover, title, artists, length, + and ⋯. A tap on the song that's
  * loaded pauses or resumes it; otherwise with `onPlay` a tap plays it, else it opens its album.
  */
 export const SongRow = memo(function SongRow({
@@ -470,7 +457,7 @@ export const SongRow = memo(function SongRow({
         <Pressable {...press} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.7 : 1 })}>
           {body}
         </Pressable>
-        <SongLike track={track} />
+        <SongAdd track={track} />
         {more ? <SongMoreButton track={track} onPress={more} /> : null}
         <DragHandle label={`Drag to reorder ${track.title}`}>
           <DragIcon size={20} color={t.muted} />
@@ -484,7 +471,7 @@ export const SongRow = memo(function SongRow({
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, borderBottomWidth: 1, borderBottomColor: t.line, opacity: pressed ? 0.7 : 1 })}
     >
       {body}
-      <SongLike track={track} />
+      <SongAdd track={track} />
       {more ? <SongMoreButton track={track} onPress={more} last /> : null}
     </Pressable>
   );
@@ -500,7 +487,7 @@ function SongMoreButton({ track, onPress, last }: { track: TrackDto; onPress: ()
 }
 
 /**
- * A numbered song on an album: number, title (and its own artist when it differs), length, heart.
+ * A numbered song on an album: number, title (and its own artist when it differs), length, + and ⋯.
  * A tap on the song that's loaded pauses or resumes it; on any other it plays the album from there.
  */
 export function TrackRow({
@@ -564,50 +551,46 @@ export function TrackRow({
         </View>
         <Length track={track} />
       </Pressable>
-      <SongLike track={track} />
+      <SongAdd track={track} />
       {onMore ? <SongMoreButton track={track} onPress={onMore} last /> : null}
     </View>
   );
 }
 
-/** A song's heart: filled in the accent once liked. */
-function SongLike({ track }: { track: TrackDto }) {
+/** A song row's circled +: Like, Add to queue and your playlists. */
+function SongAdd({ track }: { track: TrackDto }) {
   const t = useTheme();
-  const on = !!track.liked;
-  // A server from before likes sends none, and there's no heart.
-  if (track.liked === undefined) return null;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={on ? `Unlike ${track.title}` : `Like ${track.title}`}
-      accessibilityState={{ checked: on }}
-      onPress={() => {
-        selectHaptic();
-        void setLiked({ tracks: [track] }, !on);
-      }}
-      style={({ pressed }) => ({ width: 40, height: 44, marginRight: -6, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
-    >
-      <HeartIcon size={20} filled={on} color={on ? t.accent : t.faint} />
-    </Pressable>
+    <AddButton
+      title={track.title}
+      songId={track.id}
+      liked={track.liked}
+      onLike={(on) => void setLiked({ tracks: [track] }, on)}
+      size={22}
+      color={t.muted}
+      style={{ width: 36, marginRight: -4 }}
+    />
   );
 }
 
 /**
- * A round heart for a whole album or the song playing: filled in the accent once liked, an
- * outline otherwise.
+ * A circled + that opens the AddSheet for a song: Like, Add to queue and your playlists. The sheet
+ * is mounted only while it's in use, so a long list of rows carries none of it.
  */
-export function LikeButton({
+export function AddButton({
+  title,
+  songId,
   liked,
-  label,
-  onPress,
+  onLike,
   size = 24,
   color,
   style,
   scale,
 }: {
-  liked: boolean;
-  label: string;
-  onPress: () => void;
+  title: string;
+  songId: string;
+  liked: boolean | undefined;
+  onLike: (on: boolean) => void;
   size?: number;
   color?: string;
   style?: StyleProp<ViewStyle>;
@@ -615,19 +598,15 @@ export function LikeButton({
   scale?: boolean;
 }) {
   const t = useTheme();
+  const menu = useCardMenu();
+  useMenuIdle(menu.open, menu.shown ? menu.idle : undefined);
   return (
-    <IconButton
-      label={liked ? `Unlike ${label}` : `Like ${label}`}
-      accessibilityState={{ checked: liked }}
-      style={style}
-      scale={scale}
-      onPress={() => {
-        selectHaptic();
-        onPress();
-      }}
-    >
-      <HeartIcon size={size} filled={liked} color={liked ? t.accent : (color ?? t.text)} />
-    </IconButton>
+    <>
+      <IconButton label={`Add ${title}`} style={style} scale={scale} onPress={menu.show}>
+        <AddCircleIcon size={size} color={color ?? t.text} checkColor={t.onAccent} />
+      </IconButton>
+      {menu.shown ? <AddSheet open={menu.open} onClose={menu.close} title={title} songId={songId} liked={liked} onLike={onLike} /> : null}
+    </>
   );
 }
 

@@ -46,6 +46,8 @@
 .pic-current .cover { width: 132px; height: 132px; border-radius: 12px; flex-shrink: 0; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35); }
 .pic-tab.poster .pic-current .cover { height: auto; aspect-ratio: 2 / 3; }
 .pic-tab.still .pic-current .cover { width: 220px; height: auto; aspect-ratio: 16 / 9; }
+.pic-tab.round .pic-current .cover, .pic-tab.round .pic-thumb, .pic-tab.round .pic-option .pic-thumb img { border-radius: 50%; }
+.pic-tab.round .pic-option { text-align: center; }
 .pic-current-text { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; min-width: 0; }
 .pic-current-title { font-size: 15px; font-weight: 700; }
 .pic-reset { margin: 6px 0 0 -10px; align-self: flex-start; }

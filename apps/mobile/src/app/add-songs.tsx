@@ -101,7 +101,7 @@ export default function AddSongsScreen() {
     </Skeleton>
   ) : (
     <Empty>
-      {searching ? `No songs match "${q}".` : view === "recent" ? "Songs you play show up here." : "Tap the heart on any song or album to find it here."}
+      {searching ? `No songs match "${q}".` : view === "recent" ? "Songs you play show up here." : "Songs you like show up here."}
     </Empty>
   );
 

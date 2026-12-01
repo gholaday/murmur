@@ -55,7 +55,7 @@ Optional. More in [Music](music.md).
 
 - Music folders mounted at `/music` (and `/music-<name>`); with none, Library's Music section (if you've turned it on) shows an empty state
 - Albums, artists and songs from the tags, with covers from the folder or the files. Everyone sees all of it
-- Home, Playlists, Albums and Artists tabs. A heart on albums, songs and the player likes them: liked songs gather in the Liked songs playlist, and Albums can show only liked albums
+- Home, Playlists, Albums and Artists tabs. A + on albums, songs and the player likes them, queues them or adds them to a playlist: liked songs gather in the Liked songs playlist, and Albums can show only liked albums
 - Play or shuffle an album, an artist's songs, Liked songs or a playlist, with the next song loaded early so albums play without a gap
 - Playlists of your own, and single songs in the queue
 - Download albums or songs to the phone

@@ -8,12 +8,12 @@ import { Mixer } from "../mixer";
 import { PauseIcon, PlayIcon } from "../icons";
 import { useNowPlaying, usePlayerControls } from "../player/engine";
 import { DragHandle, type useSortable } from "../sortable";
-import { LikeButton } from "./likes";
+import { AddButton } from "./add-button";
 import { SongMenuButton } from "./song-menu";
 
 /**
  * A song with its album's cover, title, artists (each linking to their page) and length. With `onPlay` the row plays it,
- * otherwise it opens the album. Every row has its heart. In a list that's dragged into order,
+ * otherwise it opens the album. Every row has its + (like, queue, playlists) and ⋯. In a list that's dragged into order,
  * `sortable` gives the row its place and a drag handle.
  */
 export function SongRow({
@@ -65,7 +65,7 @@ export function SongRow({
         </Link>
       )}
       <span className="muted small">{songLength(track)}</span>
-      <LikeButton title={track.title} liked={!!track.liked} change={{ trackIds: [track.id] }} />
+      <AddButton target={{ kind: "track", track }} />
       <SongMenuButton track={track} extra={menuExtra} />
       {sortable ? <DragHandle label={track.title} {...sortable.list.handleProps(sortable.index)} /> : null}
     </div>

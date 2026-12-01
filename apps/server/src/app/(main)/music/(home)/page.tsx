@@ -4,14 +4,13 @@ import { musicHome } from "@/server/music/home";
 import { likedSongsSummary, listPlaylists } from "@/server/music/playlists";
 import { listAlbums, listArtists, musicSummary } from "@/server/music/queries";
 import { requirePageUser } from "@/server/session";
-import { albumsByArtist, apiPaths, FIRST_CARDS, FIRST_GROUPS, musicTabFrom, pageOf } from "@murmur/shared/client";
+import { albumsByArtist, apiPaths, FIRST_CARDS, FIRST_GROUPS, pageOf } from "@murmur/shared/client";
 import { MusicView } from "@/web/music/music-view";
 
 /** Library's Music section: Home's shelves, playlists with Liked songs first, and every album and artist, less what you hid. */
-export default async function MusicPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function MusicPage() {
   const user = await requirePageUser();
   const ctx = await getContext();
-  const tab = (await searchParams).tab;
   const playlists = listPlaylists(ctx, user.id);
   const hidden = hiddenFor(ctx, user.id);
   const albums = visibleAlbums(await listAlbums(ctx, user.id, "added"), hidden);
@@ -33,7 +32,6 @@ export default async function MusicPage({ searchParams }: { searchParams: Promis
           FIRST_GROUPS,
         ),
       }}
-      tab={musicTabFrom(tab)}
     />
   );
 }

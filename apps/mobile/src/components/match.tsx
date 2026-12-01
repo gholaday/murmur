@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import {
   ALBUM_PROVIDER_NAME,
   type AlbumMatchField,
@@ -10,6 +11,8 @@ import {
   BOOK_PROVIDER_NAME,
   bookMatchText,
   type ArtistPhotoOption,
+  artistImage,
+  type ArtistSummary,
   duration,
   errorText,
   type MatchField,
@@ -23,13 +26,14 @@ import {
   seriesLabel,
   storageKeys,
 } from "@murmur/shared/client";
-import { api } from "@/lib/api";
+import { api, uploadImage } from "@/lib/api";
 import { selectHaptic } from "@/lib/haptics";
 import { queryClient } from "@/lib/query";
 import { getJson, setJson } from "@/lib/storage";
 import { fonts, useTheme } from "@/theme";
 import { Cover } from "./cover";
 import { BackIcon, CheckIcon, SearchIcon } from "./icons";
+import { PictureEdit, usePicturePick } from "./picture-edit";
 import { Sheet } from "./sheet";
 import { Bone, Skeleton } from "./skeleton";
 import { toast } from "./toast";
@@ -434,9 +438,12 @@ function AlbumMatch({ album, open, onClose }: { album: AlbumRef; open: boolean; 
 
 // ---------- Artists ----------
 
-type ArtistRef = { id: string; name: string };
+type ArtistRef = ArtistSummary;
 
-/** Pick an artist's photo from the ones found online, or use their newest album's cover. */
+/**
+ * An artist's photo, like a book's cover tab: the current one, then upload, Deezer's photos, or a
+ * link; with a photo set, a way back to the album cover.
+ */
 export function ArtistPhotoSheet({ artist, onClose }: { artist: ArtistRef | null; onClose: () => void }) {
   const { open, shown, round } = useOpening(artist);
   return shown ? <ArtistPhoto key={round} artist={shown} open={open} onClose={onClose} /> : null;
@@ -464,6 +471,7 @@ function ArtistPhoto({ artist, open, onClose }: { artist: ArtistRef; open: boole
   }, [url]);
   const search = async (q: string) => {
     setBusy(true);
+    setOptions(null);
     try {
       setOptions(await api<ArtistPhotoOption[]>(apiPaths.artistPhotoOptions(artist.id, q)));
     } catch (err) {
@@ -474,47 +482,68 @@ function ArtistPhoto({ artist, open, onClose }: { artist: ArtistRef; open: boole
     }
   };
 
-  const pick = async (providerId: string | null) => {
+  // Every save says so, refreshes the artist everywhere, and closes.
+  const act = async (send: () => Promise<unknown>, done = "Photo changed") => {
     setBusy(true);
     try {
-      await api(apiPaths.artistPhoto(artist.id), { method: "PUT", body: { providerId } });
-      toast.show(providerId ? "Photo changed" : "Using the album cover");
+      await send();
+      toast.show(done);
       void queryClient.invalidateQueries();
       onClose();
+      return true;
     } catch (err) {
       toast.error(errorText(err));
+      return false;
     } finally {
       setBusy(false);
     }
   };
+  const upload = (file: ImagePicker.ImagePickerAsset) => void act(() => uploadImage(apiPaths.artistPhoto(artist.id), file.uri));
+  const fromUrl = (u: string) => act(() => api(apiPaths.artistPhoto(artist.id), { method: "POST", body: { url: u } }));
+  const picture = usePicturePick();
+  const submit = () => {
+    const q = query.trim();
+    if (!q) return;
+    picture.setPicked(null);
+    void search(q);
+  };
 
   return (
-    <Sheet open={open} onClose={onClose} head={<SheetHead title="Change photo" sub={artist.name} />}>
-      <View style={{ paddingHorizontal: 12, gap: 10, paddingBottom: 8 }}>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <SearchInput value={query} onChange={setQuery} placeholder="Artist" label="Search artist" icon onSubmit={() => query.trim() && void search(query.trim())} />
-          <SearchButton disabled={busy || !query.trim()} onPress={() => void search(query.trim())} />
-        </View>
-        {options === null ? (
-          <ResultBones round />
-        ) : (
-          <>
-            {options.length === 0 ? <NoResults text="No photos found." /> : null}
-            {options.map((o) => (
-              <ResultCard
-                key={o.providerId}
-                selected={o.current}
-                disabled={busy}
-                onPress={() => void pick(o.providerId)}
-                art={o.thumbUrl}
-                round
-                title={o.name}
-                tags={[plural(o.fans, "fan"), o.current ? "Now" : null]}
-              />
-            ))}
-            <Button label="Use the album cover" kind="secondary" disabled={busy} onPress={() => void pick(null)} />
-          </>
-        )}
+    <Sheet open={open} onClose={onClose} head={<SheetHead title="Change photo" sub={artist.name} />} foot={picture.foot} tall>
+      <View style={{ paddingHorizontal: 12, gap: 14, paddingBottom: 8 }}>
+        <PictureEdit
+          path={artistImage(artist, 600)}
+          title={artist.name}
+          round
+          source={artist.photoHash ? "Artist photo" : "Album cover"}
+          reset={
+            artist.photoHash
+              ? { label: "Use the album cover", onPress: () => void act(() => api(apiPaths.artistPhoto(artist.id), { method: "PUT", body: { providerId: null } }), "Using the album cover") }
+              : undefined
+          }
+          search={
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <SearchInput value={query} onChange={setQuery} placeholder="Artist" label="Search artist" icon onSubmit={submit} />
+              <SearchButton disabled={busy || !query.trim()} onPress={submit} />
+            </View>
+          }
+          busy={busy}
+          onUpload={upload}
+          onLink={fromUrl}
+          options={
+            options?.map((o) => ({
+              key: o.providerId,
+              thumb: o.thumbUrl,
+              label: `Pick this photo of ${o.name}`,
+              caption: o.name,
+              // The image goes along, so the server saves the very picture shown.
+              apply: () => act(() => api(apiPaths.artistPhoto(artist.id), { method: "PUT", body: { providerId: o.providerId, imageUrl: o.imageUrl } })),
+            })) ?? null
+          }
+          emptyText="No photos found on Deezer."
+          picked={picture.picked}
+          onPick={picture.setPicked}
+        />
       </View>
     </Sheet>
   );
@@ -621,7 +650,6 @@ function ResultCard({
   disabled,
   onPress,
   art,
-  round,
   title,
   sub,
   tags,
@@ -632,7 +660,6 @@ function ResultCard({
   disabled?: boolean;
   onPress: () => void;
   art: string | null;
-  round?: boolean;
   title: string;
   sub?: string;
   tags: (string | null)[];
@@ -659,7 +686,7 @@ function ResultCard({
         backgroundColor: pressed ? t.surface2 : "transparent",
       })}
     >
-      <Cover path={art} title={title} size={56} radius={round ? 28 : 6} />
+      <Cover path={art} title={title} size={56} radius={6} />
       <View style={{ flex: 1, gap: 4 }}>
         <Text variant="bodyStrong" numberOfLines={2}>
           {title}
@@ -792,12 +819,12 @@ function CoverWithSize({ uri, width }: { uri: string | null; width: number | nul
   );
 }
 
-function ResultBones({ round }: { round?: boolean }) {
+function ResultBones() {
   return (
     <Skeleton style={{ gap: 8 }}>
       {[0, 1, 2].map((i) => (
         <View key={i} style={{ flexDirection: "row", gap: 12, padding: 10 }}>
-          <Bone width={56} height={56} radius={round ? 28 : 6} />
+          <Bone width={56} height={56} radius={6} />
           <View style={{ flex: 1, gap: 8, paddingTop: 2 }}>
             <Bone width="70%" height={15} />
             <Bone width="45%" height={11} />

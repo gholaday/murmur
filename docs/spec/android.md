@@ -10,7 +10,7 @@ The layout follows the familiar podcast-app pattern: bottom tabs, a persistent m
 | Library | Books, Music and Watch as sections, switched by tapping their names in the title row |
 | Books (Library) | Home shelves, then books by author or series, and finished; All books has the sort and filters |
 | Podcasts | Subscribed shows with unplayed counts and new episodes; find a show by name or add one by RSS URL |
-| Music (Library) | Home, Playlists (Liked songs first), Albums (with a Liked filter) and Artists, with hearts on albums, songs and the player |
+| Music (Library) | Home, Playlists (Liked songs first), Albums (with a Liked filter) and Artists, with a + (like, queue, playlists) on albums, songs and the player |
 | Watch (Library) | Home, Movies, Shows and Watched |
 | You | Downloads at the top in the app (what's saved on the phone, with its size), then the listening stats card and settings: account, appearance, playback, server, tabs, Hidden, and admin settings |
 | Book, show, album, artist or playlist page | Header with cover and colour band, description, chapters, episodes or songs, download and play buttons |

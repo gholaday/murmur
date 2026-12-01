@@ -434,6 +434,7 @@ export function SheetItem({
   label,
   onPress,
   active,
+  accent,
   danger,
   disabled,
   hint,
@@ -443,6 +444,8 @@ export function SheetItem({
   label: string;
   onPress: () => void;
   active?: boolean;
+  /** The label in the accent, for the item that makes something new (New playlist). */
+  accent?: boolean;
   danger?: boolean;
   disabled?: boolean;
   /** A short line under the label. */
@@ -477,7 +480,7 @@ export function SheetItem({
       })}
     >
       <View style={{ flexShrink: 1, gap: 2 }}>
-        <Text style={{ fontFamily: active ? fonts.bold : fonts.medium, fontSize: 16, color: danger ? t.danger : active ? t.accent : t.text }}>
+        <Text style={{ fontFamily: active ? fonts.bold : fonts.medium, fontSize: 16, color: danger ? t.danger : active || accent ? t.accent : t.text }}>
           {label}
         </Text>
         {hint ? <Text variant="small">{hint}</Text> : null}

@@ -7,7 +7,7 @@ import { api } from "../api";
 import { Cover } from "../cover";
 import { PlayIcon } from "../icons";
 import { MixerBars } from "../mixer";
-import { LikeButton } from "../music/likes";
+import { AddButton } from "../music/add-button";
 import { SongMenuButton } from "../music/song-menu";
 import { RowsSkeleton } from "../skeletons";
 import { Chip, Chips, EmptyState } from "../ui";
@@ -96,7 +96,7 @@ function PanelSongRow({ track, index, album }: { track: TrackDto; index: number;
       </button>
       <span className="panel-row-end muted small">{songLength(track)}</span>
       <span className="panel-row-actions">
-        <LikeButton title={track.title} liked={!!track.liked} change={{ trackIds: [track.id] }} />
+        <AddButton target={{ kind: "track", track }} />
         <SongMenuButton track={track} />
       </span>
     </li>
@@ -119,7 +119,7 @@ function ArtistAlbums({ artistId, albumId }: { artistId: string; albumId: string
           </Link>
           <span className="panel-row-end muted small">{a.year}</span>
           <span className="panel-row-actions">
-            <LikeButton title={a.title} liked={!!a.liked} change={{ albumIds: [a.id] }} />
+            <AddButton target={{ kind: "album", album: a }} />
           </span>
         </li>
       ))}

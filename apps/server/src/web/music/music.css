@@ -22,12 +22,52 @@
 .list-row-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
 .list-row-link:hover .list-row-title { color: var(--accent); }
 
-/* Likes: an outline heart, filled in accent once liked. */
-.like-btn { color: var(--muted); flex-shrink: 0; }
-.like-btn.on, .btn-round.like-btn[aria-pressed="true"] { color: var(--accent); }
-.btn-round.like-btn { color: var(--text); }
-.btn-round.like-btn[aria-pressed="true"] { background: var(--surface-2); }
-.list-row .like-btn, .queue-row .like-btn, .track-list .like-btn { margin-right: -8px; }
+/*
+ * The + on every song and album (add-button.tsx): Like and Add to queue as the player's tiles, then
+ * your playlists. A popover under the button with a mouse, a sheet on phones.
+ */
+.add-btn { flex-shrink: 0; }
+.btn-round.add-btn { color: var(--text); }
+.add-pop {
+  position: fixed; z-index: 40; display: flex; flex-direction: column; padding: 8px; border-radius: 14px;
+  background: var(--surface-2); box-shadow: var(--shadow); animation: add-pop-in 140ms ease-out both;
+}
+/* A small rise, no fade: like the bar's popovers, it's never see-through, even mid-animation. */
+@keyframes add-pop-in { from { translate: 0 4px; } }
+.add-tiles { display: flex; justify-content: space-around; padding: 2px 0 6px; }
+.add-tiles .tile[aria-pressed="true"], .add-tiles .tile[aria-pressed="true"] span { color: var(--accent); }
+.add-eyebrow { padding: 10px 12px 6px; }
+.add-choices .sheet-item { gap: 12px; }
+.add-new { color: var(--accent); }
+.add-name-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.add-check { color: var(--accent); flex-shrink: 0; display: flex; }
+/* The name field sits where New playlist was, the check beside it, enabled once there's a name. */
+.add-name { display: flex; align-items: center; gap: 4px; padding: 2px 0 4px 4px; }
+.add-name .input { flex: 1; min-width: 0; height: 40px; }
+.add-name-save { flex-shrink: 0; color: var(--accent); }
+.add-name-save:disabled { color: var(--muted); opacity: 0.5; }
+.add-pop .sheet-item { min-height: 40px; padding-inline: 12px; border-radius: 8px; font-size: 14px; }
+.add-pop .sheet-item:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+/*
+ * Many playlists: Like, Queue and New playlist stay put and only the list scrolls, about seven
+ * rows tall (less on a short window). Its bar is the side panel's: slim, no arrows, there while
+ * the pointer is over the list. The thumb is currentColor, so the rows set their colour back.
+ */
+.add-pop .add-choices { display: flex; flex-direction: column; min-height: 0; }
+.add-pop .add-choices > * { flex-shrink: 0; }
+.add-pop .add-choices > .add-lists { flex-shrink: 1; min-height: 80px; }
+.add-pop .add-lists { max-height: min(282px, 40vh); overflow-y: auto; color: transparent; transition: color 300ms ease; }
+.add-pop .add-lists > * { color: var(--text); }
+.add-pop .add-lists:hover { color: color-mix(in srgb, var(--text) 22%, transparent); }
+.add-pop .add-lists::-webkit-scrollbar { width: 6px; }
+.add-pop .add-lists::-webkit-scrollbar-track { background: transparent; }
+.add-pop .add-lists::-webkit-scrollbar-thumb { border-radius: 3px; box-shadow: inset 0 0 0 6px; }
+.add-pop .add-lists::-webkit-scrollbar-button { display: none; }
+@supports not selector(::-webkit-scrollbar) {
+  .add-pop .add-lists { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .add-pop .add-lists:hover { scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .add-pop { animation: none; } }
 /* Add songs to a playlist: a circled plus, filled in as an accent check once added. */
 .add-song-info { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; }
 .add-song { color: var(--text-2); flex-shrink: 0; margin-right: -8px; }

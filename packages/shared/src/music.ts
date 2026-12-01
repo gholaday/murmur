@@ -182,6 +182,8 @@ export interface PlaylistSummary {
   /** Up to four different album covers from its songs, for the cover grid. */
   covers: Array<{ albumId: string; coverHash: string }>;
   updatedAt: number;
+  /** Only when the list was asked for with a song (`playlistsWith`): whether that song is in it. */
+  hasTrack?: boolean;
 }
 
 /** A playlist's cover grid: the first four different albums with a cover, from its songs in order. */

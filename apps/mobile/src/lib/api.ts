@@ -1,3 +1,4 @@
+import { File as FsFile } from "expo-file-system";
 import { type ApiError, apiPaths, CHANGES_HEADER, type HealthProbeDto, HttpError, refusedStatus } from "@murmur/shared/client";
 
 // The signed-in server and token live here so non-React code (player, downloads, sync)
@@ -56,6 +57,20 @@ export function absolute(path: string): string {
 /** Headers for requests made outside fetch, like image loads, streams and downloads. */
 export function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/**
+ * Sends a picked image (a file on the phone) as the multipart `image` a cover, poster or photo
+ * upload takes, and gives back the answer. Expo's fetch reads a part's bytes itself, so the image
+ * goes as a file-system File; React Native's `{ uri, name, type }` part isn't supported there.
+ */
+export async function uploadImage<T = unknown>(path: string, uri: string): Promise<T | null> {
+  const body = new FormData();
+  body.append("image", new FsFile(uri) as unknown as Blob);
+  const res = await fetch(absolute(path), { method: "POST", headers: authHeaders(), body });
+  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!res.ok) throw new Error(data?.error ?? `Upload failed (${res.status}).`);
+  return data;
 }
 
 const TIMEOUT_MS = 15_000;

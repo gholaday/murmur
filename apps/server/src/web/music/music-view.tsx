@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   ALBUM_SHOWS,
@@ -23,6 +23,7 @@ import {
   plural,
   MUSIC_TABS,
   type MusicTab,
+  musicTabFrom,
   storageKeys,
 } from "@murmur/shared/client";
 import { type Firsts, More, usePaged } from "../paged";
@@ -202,7 +203,6 @@ export function MusicView({
   likedSongs,
   albumFirsts,
   artistFirsts,
-  tab: initialTab,
 }: {
   summary: MusicSummaryDto;
   home: MusicHomeDto;
@@ -212,17 +212,18 @@ export function MusicView({
   /** The first screen of Albums (newest added) and Artists, so each tab opens at once. */
   albumFirsts: Firsts<AlbumSummary>;
   artistFirsts: Firsts<ArtistWithAlbums>;
-  tab: MusicTab;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [tab, setTab] = useState<MusicTab>(initialTab);
+  // The tab is the address's, not state: Back restores a page as it was first loaded, so a page
+  // opened on Playlists and switched to Home would come back on Playlists.
+  const tab = musicTabFrom(useSearchParams().get("tab") ?? undefined);
   const [sort, setSort] = useAlbumSort();
   const [show, setShow] = useAlbumShow();
   const [filterOpen, setFilterOpen] = useState(false);
 
   const switchTab = (next: MusicTab) => {
-    setTab(next);
+    // Next keeps useSearchParams in step with replaceState, without asking the server again.
     window.history.replaceState(null, "", next === "home" ? pathname : `${pathname}?tab=${next}`);
   };
 
@@ -275,7 +276,7 @@ export function MusicView({
           <MusicHome home={home} />
         ) : tab === "albums" ? (
           show === "liked" && albums.total === 0 ? (
-            <EmptyState title="No liked albums">Tap the heart on any album to find it here.</EmptyState>
+            <EmptyState title="No liked albums">Like an album from its + to find it here.</EmptyState>
           ) : (
             <div key={show} className="grid view-fade">
               {albums.items.map((a) => (
@@ -314,7 +315,7 @@ export function MusicView({
                 <PlaylistCard key={p.id} playlist={p} />
               ))}
             </div>
-            {playlists.length ? null : <EmptyState>Make a playlist, then add songs to it from the menu on any song.</EmptyState>}
+            {playlists.length ? null : <EmptyState>Make a playlist, then add songs to it from the + on any song.</EmptyState>}
           </>
         )}
       </div>

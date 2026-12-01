@@ -27,7 +27,7 @@ import { BookmarkNoteSheet, BookmarkRows } from "@/components/bookmarks";
 import { Cover } from "@/components/cover";
 import { HeroBackdrop } from "@/components/hero";
 import { MarqueeText } from "@/components/marquee";
-import { Credit, LikeButton } from "@/components/music";
+import { AddButton, Credit } from "@/components/music";
 import {
   BookmarkIcon,
   CheckIcon,
@@ -278,16 +278,14 @@ function PlayerScreen({ item }: { item: Playable }) {
                 <MarqueeText text={item.title} variant="title" style={{ fontSize: 22 }} />
               </View>
               {song ? (
-                // No heart on a server from before likes.
-                songLiked === undefined ? null : (
-                  <LikeButton
-                    liked={songLiked}
-                    label={item.title}
-                    onPress={() => void setTrackLiked(item.id, !songLiked)}
-                    style={{ marginTop: -5, marginBottom: -11, marginRight: -10 }}
-                    scale
-                  />
-                )
+                <AddButton
+                  title={item.title}
+                  songId={item.id}
+                  liked={songLiked}
+                  onLike={(on) => void setTrackLiked(item.id, on)}
+                  style={{ marginTop: -5, marginBottom: -11, marginRight: -10 }}
+                  scale
+                />
               ) : (
                 <IconButton
                   scale

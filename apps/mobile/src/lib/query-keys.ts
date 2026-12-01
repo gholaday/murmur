@@ -102,6 +102,8 @@ export const keys = {
   /** One song, as the player's heart reads it. */
   track: (id: string) => [...root.track, id] as const,
   playlists: root.playlists,
+  /** Your playlists, each saying whether it holds this song; under `playlists`, so any playlist change refetches it. */
+  playlistsWith: (trackId: string) => [...root.playlists, "with", trackId] as const,
   trackPlays: root.trackPlays,
   hidden: root.hidden,
   playlist: (id: string) => [...root.playlist, id] as const,

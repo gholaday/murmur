@@ -14,6 +14,7 @@ import {
   type AlbumMatchValues,
   type ArtistDetail,
   type ArtistPhotoOption,
+  artistImage,
   errorText,
   plural,
   apiPaths,
@@ -24,6 +25,7 @@ import { api } from "../api";
 import { scoreClass, usePreviewAhead } from "../book/match-dialog";
 import { Cover } from "../cover";
 import { BackIcon } from "../icons";
+import { PicturePicker } from "../picture-picker";
 import { useSheetDialog } from "../sheet";
 import { ResultsSkeleton } from "../skeletons";
 
@@ -328,7 +330,7 @@ function AlbumMatchPanel({ albumId, onApplied }: { albumId: string; onApplied: (
   );
 }
 
-/** Pick an artist's photo from Deezer's, or use the newest album's cover. */
+/** An artist's photo, like a book's cover: upload one, paste a link, pick Deezer's, or use the newest album's cover. */
 export function ArtistPhotoDialog({ artist, onClose, onChanged }: { artist: ArtistDetail; onClose: () => void; onChanged: () => void }) {
   const { dialogProps, drag, dismiss } = useSheetDialog({ onClose });
   const [options, setOptions] = useState<ArtistPhotoOption[] | null>(null);
@@ -354,19 +356,36 @@ export function ArtistPhotoDialog({ artist, onClose, onChanged }: { artist: Arti
     void search();
   }, [search]);
 
-  const pick = async (providerId: string | null) => {
+  /** Saves, then sinks away; false (with the error shown) when it didn't work. */
+  const save = async (send: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try {
-      await api(apiPaths.artistPhoto(artist.id), { method: "PUT", body: { providerId } });
-      toast(providerId ? "Photo changed" : "Using the album cover");
+      await send();
+      toast(done);
       onChanged();
-      // Sinks away, then onClose.
       dismiss();
+      return true;
     } catch (err) {
       toast.error(errorText(err));
       setBusy(false);
+      return false;
     }
   };
+  const path = apiPaths.artistPhoto(artist.id);
+  const pick = (o: ArtistPhotoOption | null) =>
+    save(
+      // The picture shown, not whatever Deezer says for that artist on a second look.
+      () => api(path, { method: "PUT", body: o ? { providerId: o.providerId, imageUrl: o.imageUrl } : { providerId: null } }),
+      o ? "Photo changed" : "Using the album cover",
+    );
+  const upload = (file: File) =>
+    save(async () => {
+      const body = new FormData();
+      body.set("image", file);
+      const res = await fetch(path, { method: "POST", body });
+      if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `Upload failed (${res.status}).`);
+    }, "Photo changed");
+  const fromLink = (url: string) => save(() => api(path, { method: "POST", body: { url } }), "Photo changed");
 
   return (
     <dialog className="sheet wide" aria-label="Change photo" {...dialogProps}>
@@ -381,44 +400,35 @@ export function ArtistPhotoDialog({ artist, onClose, onChanged }: { artist: Arti
           </div>
         </div>
         <div className="edit-body">
-          <div className="match-panel">
-            <form
-              className="form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void search(query.trim());
-              }}
-            >
-              <div className="form-row">
+          <PicturePicker
+            shape="round"
+            current={<Cover src={artistImage(artist, 600)} color={null} title={artist.name} />}
+            source={artist.photoHash ? "Artist photo" : "Album cover"}
+            reset={artist.photoHash ? { label: "Use the album cover", onClick: () => void pick(null) } : undefined}
+            search={
+              <form
+                className="form-row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void search(query.trim());
+                }}
+              >
                 <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Artist" aria-label="Search artist" />
                 <button type="submit" className="btn" disabled={busy || !query.trim()}>
                   Search
                 </button>
-              </div>
-            </form>
-            {options === null ? (
-              <ResultsSkeleton round />
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {options.map((o) => (
-                  <button key={o.providerId} type="button" className="candidate" aria-pressed={o.current} disabled={busy} onClick={() => void pick(o.providerId)}>
-                    <img src={o.thumbUrl} alt="" loading="lazy" className="round" />
-                    <span className="candidate-main">
-                      <span style={{ fontWeight: 700 }}>{o.name}</span>
-                      <span className="candidate-tags">
-                        <span>{plural(o.fans, "fan")}</span>
-                        {o.current ? <span>Now</span> : null}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-                {options.length === 0 ? <p className="muted">No photos found.</p> : null}
-                <button type="button" className="btn" disabled={busy} onClick={() => void pick(null)}>
-                  Use the album cover
-                </button>
-              </div>
-            )}
-          </div>
+              </form>
+            }
+            suggestions={options === null ? null : options.map((o) => ({ key: o.providerId, src: o.thumbUrl, label: o.name }))}
+            emptyText="No photos found on Deezer."
+            busy={busy}
+            onUpload={upload}
+            onLink={fromLink}
+            onPick={(key) => {
+              const o = options?.find((x) => x.providerId === key);
+              return o ? pick(o) : Promise.resolve(false);
+            }}
+          />
         </div>
       </div>
     </dialog>

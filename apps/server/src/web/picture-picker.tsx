@@ -22,6 +22,7 @@ export function PicturePicker({
   current,
   source,
   reset,
+  search,
   suggestions,
   emptyText,
   busy,
@@ -29,13 +30,16 @@ export function PicturePicker({
   onLink,
   onPick,
 }: {
-  shape: "square" | "poster" | "still";
+  /** "round" for an artist's photo. */
+  shape: "square" | "poster" | "still" | "round";
   /** The current picture, as a Cover. */
   current: React.ReactNode;
   /** Where it's from: "Custom cover", "From the files". */
   source: string;
   /** Going back to the default picture, when there's one to go back to. */
   reset?: { label: string; onClick: () => void };
+  /** A search for the suggestions, under "Choose another": an artist's name. */
+  search?: React.ReactNode;
   /** null while they load; omitted when there are none to look for. */
   suggestions?: PictureSuggestion[] | null;
   emptyText?: string;
@@ -66,6 +70,7 @@ export function PicturePicker({
 
       <div className="pic-choose">
         <div className="eyebrow">Choose another</div>
+        {search}
         <div className="pic-grid">
           <button
             type="button"

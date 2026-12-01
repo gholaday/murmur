@@ -41,15 +41,18 @@ export function usePicturePick() {
 const COLUMNS = 3;
 
 /**
- * An edit sheet's picture tab, for a book's cover and a movie or show's poster and background, like
- * the web's: the current picture with where it's from and a way back to the default, then "Choose
- * another" (Upload first, then suggestions) and a link field. Nothing applies on a tap.
+ * An edit sheet's picture tab, for a book's cover, a movie or show's poster and background, and an
+ * artist's photo, like the web's: the current picture with where it's from and a way back to the
+ * default, then "Choose another" (Upload first, then suggestions) and a link field. Nothing applies
+ * on a tap.
  */
 export function PictureEdit({
   path,
   title,
   color,
   aspectRatio = 1,
+  round,
+  search,
   source,
   reset,
   busy,
@@ -64,6 +67,10 @@ export function PictureEdit({
   title: string;
   color?: string | null;
   aspectRatio?: number;
+  /** Round pictures, for an artist's photo. */
+  round?: boolean;
+  /** A search over the suggestions, between "Choose another" and the grid. */
+  search?: React.ReactNode;
   /** Where it's from: "Custom cover", "From the files". */
   source: string;
   /** Going back to the default picture, when there's one to go back to. */
@@ -84,6 +91,8 @@ export function PictureEdit({
   const [url, setUrl] = useState("");
   // The sheet's content is the screen less 20 each side; thumbs are spread with gaps of 12.
   const thumbWidth = Math.floor((width - 40 - 12 * (COLUMNS - 1)) / COLUMNS);
+  const currentSize = aspectRatio > 1.2 ? 200 : 132;
+  const thumbRadius = round ? thumbWidth / 2 : 8;
 
   const choose = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
@@ -98,8 +107,8 @@ export function PictureEdit({
   return (
     <>
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 16 }}>
-        <View style={{ elevation: 8, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 12 }, borderRadius: 12 }}>
-          <Cover path={path} title={title} color={color} size={aspectRatio > 1.2 ? 200 : 132} aspectRatio={aspectRatio} radius={12} />
+        <View style={{ elevation: 8, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 12 }, borderRadius: round ? currentSize / 2 : 12 }}>
+          <Cover path={path} title={title} color={color} size={currentSize} aspectRatio={aspectRatio} radius={round ? currentSize / 2 : 12} />
         </View>
         <View style={{ flex: 1, gap: 2, paddingBottom: 4 }}>
           <Text variant="bodyStrong" style={{ fontSize: 15 }}>
@@ -116,17 +125,18 @@ export function PictureEdit({
 
       <View style={{ gap: 10, marginTop: 10 }}>
         <Caption style={{ letterSpacing: 0.6 }}>Choose another</Caption>
+        {search}
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 14 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Upload a picture" disabled={busy} onPress={() => void choose()} style={({ pressed }) => ({ width: thumbWidth, gap: 6, opacity: pressed || busy ? 0.6 : 1 })}>
-            <View style={{ width: thumbWidth, aspectRatio, borderRadius: 8, backgroundColor: t.surface2, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: thumbWidth, aspectRatio, borderRadius: thumbRadius, backgroundColor: t.surface2, alignItems: "center", justifyContent: "center" }}>
               <PlusIcon size={28} color={t.accent} />
             </View>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: t.text }}>Upload</Text>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: t.text, textAlign: round ? "center" : undefined }}>Upload</Text>
           </Pressable>
           {options === null ? (
             <Skeleton style={{ flexDirection: "row", columnGap: 12 }}>
               {[0, 1].map((i) => (
-                <Bone key={i} width={thumbWidth} height={thumbWidth / aspectRatio} radius={8} />
+                <Bone key={i} width={thumbWidth} height={thumbWidth / aspectRatio} radius={thumbRadius} />
               ))}
             </Skeleton>
           ) : (
@@ -146,10 +156,10 @@ export function PictureEdit({
                   style={({ pressed }) => ({ width: thumbWidth, gap: 6, opacity: pressed || busy ? 0.6 : 1 })}
                 >
                   <View>
-                    <Cover path={o.thumb} title={title} color={t.surface2} size={thumbWidth} aspectRatio={aspectRatio} radius={8} />
+                    <Cover path={o.thumb} title={title} color={t.surface2} size={thumbWidth} aspectRatio={aspectRatio} radius={thumbRadius} />
                     {on ? (
                       <>
-                        <View pointerEvents="none" style={{ position: "absolute", inset: 0, borderRadius: 8, borderWidth: 3, borderColor: t.accent }} />
+                        <View pointerEvents="none" style={{ position: "absolute", inset: 0, borderRadius: thumbRadius, borderWidth: 3, borderColor: t.accent }} />
                         <View style={{ position: "absolute", top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: t.accent, alignItems: "center", justifyContent: "center" }}>
                           <CheckIcon size={14} color={t.onAccent} />
                         </View>
@@ -157,7 +167,7 @@ export function PictureEdit({
                     ) : null}
                   </View>
                   {o.caption ? (
-                    <Text numberOfLines={1} style={{ fontFamily: on ? fonts.bold : fonts.semibold, fontSize: 12, color: on ? t.accent : t.muted }}>
+                    <Text numberOfLines={1} style={{ fontFamily: on ? fonts.bold : fonts.semibold, fontSize: 12, color: on ? t.accent : t.muted, textAlign: round ? "center" : undefined }}>
                       {o.caption}
                     </Text>
                   ) : null}

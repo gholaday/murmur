@@ -16,6 +16,7 @@ import type { Sqlite } from "../db";
 import { env } from "../env";
 import { HttpError } from "../http";
 import { coverMeta, storeCover } from "../library/covers";
+import { storeChosenImage } from "../metadata/edits";
 import { createLogger, errorMessage } from "../log";
 import { createMusicProviders, type AlbumDetail as SourceAlbum, type MusicProviders } from "../metadata/music-providers";
 import { cleanArtist, scoreAlbum, searchTitle } from "./match-score";
@@ -282,25 +283,46 @@ export async function artistPhotoOptions(ctx: AppContext, artistId: string, quer
   return hits.map((h) => ({ ...h, current: h.providerId === current?.provider_id }));
 }
 
-/** Uses the picked photo, or the newest album's cover when `providerId` is null. */
-export async function setArtistPhoto(ctx: AppContext, artistId: string, providerId: string | null): Promise<void> {
+/** A picked photo's link must point at Deezer's image servers. */
+const isPhotoSource = (url: string) => {
+  const u = new URL(url);
+  return u.protocol === "https:" && (u.hostname === "dzcdn.net" || u.hostname.endsWith(".dzcdn.net"));
+};
+
+/**
+ * Uses the picked photo, or the newest album's cover when `providerId` is null. With `imageUrl`
+ * it's exactly the picture that was shown: looking the artist up again can give a different one
+ * (an older cached answer, or a duplicate artist page Deezer has since merged).
+ */
+export async function setArtistPhoto(ctx: AppContext, artistId: string, providerId: string | null, imageUrl?: string): Promise<void> {
   const artist = artistOf(ctx, artistId);
   if (providerId === null) {
     // Chosen with no photo: the album cover shows, and it's never looked up again.
     savePhoto(ctx.sqlite, artist.name_key, "chosen", null, null);
     return;
   }
-  const hit = await getProviders(ctx.sqlite)
-    .deezerArtist(providerId)
-    .catch((err: unknown) => {
-      throw new HttpError(502, `Deezer ${errorMessage(err)}.`);
-    });
-  if (!hit) throw new HttpError(404, "That photo no longer exists.");
+  if (imageUrl && !isPhotoSource(imageUrl)) throw new HttpError(400, "That photo isn't from Deezer.");
+  const url =
+    imageUrl ??
+    (
+      await getProviders(ctx.sqlite)
+        .deezerArtist(providerId)
+        .catch((err: unknown) => {
+          throw new HttpError(502, `Deezer ${errorMessage(err)}.`);
+        })
+    )?.imageUrl;
+  if (!url) throw new HttpError(404, "That photo no longer exists.");
   try {
-    savePhoto(ctx.sqlite, artist.name_key, "chosen", await downloadPhoto(hit.imageUrl), providerId);
+    savePhoto(ctx.sqlite, artist.name_key, "chosen", await downloadPhoto(url), providerId);
   } catch (err) {
     throw new HttpError(502, `Couldn't download the photo: ${errorMessage(err)}`);
   }
+}
+
+/** Uses a photo someone uploaded or linked. Like a picked one, it's never replaced by a lookup. */
+export async function setOwnArtistPhoto(ctx: AppContext, artistId: string, image: Buffer): Promise<void> {
+  const artist = artistOf(ctx, artistId);
+  savePhoto(ctx.sqlite, artist.name_key, "chosen", await storeChosenImage(image), null);
 }
 
 /**

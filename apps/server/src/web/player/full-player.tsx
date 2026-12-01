@@ -68,7 +68,8 @@ import { SongLists } from "./panel-music";
 import { EpisodeToggleButtons, useEpisodeToggles } from "../podcasts/episode-row";
 import { More, usePaged } from "../paged";
 import { RowsSkeleton } from "../skeletons";
-import { LikeButton, likeTaps, noteFetchedLike } from "../music/likes";
+import { AddButton } from "../music/add-button";
+import { likeTaps, noteFetchedLike } from "../music/likes";
 
 /**
  * On a phone, pulling the player's top bar or cover down drags the whole player with your finger;
@@ -572,7 +573,7 @@ export function FullPlayer() {
             </div>
           </div>
           {song ? (
-            <LikeButton key={item.id} title={item.title} liked={!!item.liked} change={{ trackIds: [item.id] }} size={24} />
+            <AddButton key={item.id} target={{ kind: "track", track: item }} size={24} />
           ) : (
             <button type="button" className={`icon-btn${nearBookmark ? " on" : ""}`} aria-label={nearBookmark ? "Edit bookmark" : "Bookmark this spot"} aria-pressed={!!nearBookmark} onClick={onBookmark}>
               <BookmarkIcon filled={!!nearBookmark} />

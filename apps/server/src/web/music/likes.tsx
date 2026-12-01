@@ -5,11 +5,10 @@ import { useSyncExternalStore } from "react";
 import { toast } from "../toast";
 import { apiPaths, errorText, type MusicLikeChange } from "@murmur/shared/client";
 import { api } from "../api";
-import { HeartIcon } from "../icons";
 
 // Likes changed in this browser since the page's data was read, by "track:<id>" or "album:<id>".
-// Every heart for the same song or album reads them, so liking a song on its album page also
-// fills the player's heart, which otherwise knows only how it was when the song was queued.
+// Every Like for the same song or album reads them, so liking a song on its album page also
+// shows in the player's, which otherwise knows only how it was when the song was queued.
 // A new page brings fresh data, so they're forgotten on every page change (see forgetLikes).
 const known = new Map<string, boolean>();
 const listeners = new Set<() => void>();
@@ -27,7 +26,7 @@ const lastTap = new Map<string, number>();
 
 const keysOf = (change: MusicLikeChange) => [...(change.trackIds ?? []).map((id) => `track:${id}`), ...(change.albumIds ?? []).map((id) => `album:${id}`)];
 
-/** Records likes as they are now, for every heart showing them. */
+/** Records likes as they are now, for every Like showing them. */
 function noteLikes(change: MusicLikeChange, on: boolean) {
   for (const k of keysOf(change)) known.set(k, on);
   notify();
@@ -71,22 +70,11 @@ function useLikeChange(): (on: boolean, change: MusicLikeChange) => Promise<bool
   };
 }
 
-/** The heart on a song or album: fills at once, and goes back if the server says no. */
-export function LikeButton({
-  title,
-  liked,
-  change,
-  size = 20,
-  round,
-}: {
-  title: string;
-  /** As the page's data has it; a like changed since then wins. */
-  liked: boolean;
-  change: MusicLikeChange;
-  size?: number;
-  /** The round button beside Play, rather than a plain icon. */
-  round?: boolean;
-}) {
+/**
+ * A song's or album's like: `liked` as the page's data has it, a like changed since then winning.
+ * `toggle` fills it at once, and it goes back if the server says no.
+ */
+export function useLike(change: MusicLikeChange, liked: boolean): { liked: boolean; toggle: () => void } {
   const send = useLikeChange();
   const key = keysOf(change)[0]!;
   const shown = useSyncExternalStore(
@@ -94,15 +82,5 @@ export function LikeButton({
     () => known.get(key) ?? liked,
     () => liked,
   );
-  return (
-    <button
-      type="button"
-      className={`${round ? "btn-round" : "icon-btn"} like-btn${shown ? " on" : ""}`}
-      aria-pressed={shown}
-      aria-label={shown ? `Unlike ${title}` : `Like ${title}`}
-      onClick={() => void send(!shown, change)}
-    >
-      <HeartIcon size={size} filled={shown} />
-    </button>
-  );
+  return { liked: shown, toggle: () => void send(!shown, change) };
 }

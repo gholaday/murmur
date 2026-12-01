@@ -3,16 +3,15 @@ import { Pressable, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { albumCover, type AlbumDetail, albumDiscs, albumFacts, songNumber, type TrackDto } from "@murmur/shared/client";
 import { Facts, HeroBackdrop, HeroBones, ItemHero } from "@/components/hero";
-import { CheckIcon, DownloadIcon, HeartIcon, MoreIcon } from "@/components/icons";
-import { ActionButton, AlbumActions, openArtist, PlayButton, ShuffleButton, SongSheet, TrackRow } from "@/components/music";
+import { CheckIcon, DownloadIcon, MoreIcon, PlusIcon } from "@/components/icons";
+import { ActionButton, AlbumActions, AlbumAddSheet, openArtist, PlayButton, ShuffleButton, SongSheet, TrackRow } from "@/components/music";
 import { Empty, NestedScreen, SectionTitle, useBackIfFocused, useTopInset } from "@/components/page";
 import { usePullRefresh } from "@/components/pull-refresh";
 import { RemoveDownloadSheet } from "@/components/sheet";
 import { Bone, FadeIn, Skeleton, useJustLoaded } from "@/components/skeleton";
 import { ACTION_HEIGHT, IconButton, Text } from "@/components/ui";
-import { setLiked, useAlbum } from "@/lib/data";
+import { useAlbum } from "@/lib/data";
 import { downloadAlbum, downloadingText, removeDownload, useDownload } from "@/lib/downloads";
-import { selectHaptic } from "@/lib/haptics";
 import { playMusic } from "@/player/engine";
 import { fonts, useTheme } from "@/theme";
 
@@ -29,6 +28,7 @@ export default function AlbumScreen() {
   const fade = useJustLoaded(!album.isPending);
   const a = album.data;
   const [more, setMore] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [song, setSong] = useState<TrackDto | null>(null);
   const backIfHere = useBackIfFocused();
 
@@ -48,19 +48,8 @@ export default function AlbumScreen() {
         <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
           <PlayButton from={{ kind: "album", refId: a.id }} opensPlayer onPress={() => playAlbum(a, -1)} />
           <ShuffleButton from={{ kind: "album", refId: a.id }} onPlay={() => playAlbum(a, -1, true)} />
-          {/* A server from before likes sends none, and there's no heart. */}
-          {a.liked === undefined ? null : (
-            <ActionButton
-              label={a.liked ? `Unlike ${a.title}` : `Like ${a.title}`}
-              round
-              selected={a.liked}
-              icon={<HeartIcon size={22} filled={a.liked} color={a.liked ? t.accent : t.text} />}
-              onPress={() => {
-                selectHaptic();
-                void setLiked({ albums: [a] }, !a.liked);
-              }}
-            />
-          )}
+          {/* Like, Add to queue and your playlists, for the whole album. */}
+          <ActionButton label={`Add ${a.title}`} round icon={<PlusIcon size={22} color={t.text} />} onPress={() => setAdding(true)} />
           <AlbumDownloadButton album={a} />
         </View>
 
@@ -110,6 +99,7 @@ export default function AlbumScreen() {
       after={
         <>
           {a ? <AlbumActions album={a} open={more} onClose={() => setMore(false)} onHidden={backIfHere} /> : null}
+          {a ? <AlbumAddSheet album={a} open={adding} onClose={() => setAdding(false)} /> : null}
           <SongSheet track={song} onClose={() => setSong(null)} hideAlbum />
         </>
       }

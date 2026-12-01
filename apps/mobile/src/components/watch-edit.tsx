@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { apiPaths, changedFields, errorText, pastStart, showEpisodes, showPlayEpisode, type WatchArtOption, type WatchMatchResult } from "@murmur/shared/client";
-import { absolute, api, authHeaders } from "@/lib/api";
+import { api, uploadImage } from "@/lib/api";
 import { selectHaptic } from "@/lib/haptics";
 import { useIsAdmin } from "@/lib/session";
 import { invalidateWatch, markWatched, openVideoPlayer, useMovie, useShow, type WatchMark } from "@/lib/watch";
@@ -315,13 +315,7 @@ function ArtTab({
   };
 
   const upload = (file: ImagePicker.ImagePickerAsset) => {
-    void act(async () => {
-      const body = new FormData();
-      // React Native's FormData takes a file as its uri, name and type.
-      body.append("image", { uri: file.uri, name: file.fileName ?? "image.jpg", type: file.mimeType ?? "image/jpeg" } as unknown as Blob);
-      const res = await fetch(absolute(`${base}/${which}`), { method: "POST", headers: authHeaders(), body });
-      if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `Upload failed (${res.status}).`);
-    });
+    void act(() => uploadImage(`${base}/${which}`, file.uri));
   };
 
   return (

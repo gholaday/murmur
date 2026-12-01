@@ -10,7 +10,7 @@ import { CardMenu, MenuItem, MenuSep } from "../card-menu";
 import { HideMenuItem } from "../hidden";
 import { usePlayerControls } from "../player/engine";
 import { AlbumMatchDialog } from "./match";
-import { AddToPlaylistSheet } from "./song-menu";
+import { AddSheet } from "./add-button";
 
 const loadAlbum = (id: string) => api<AlbumDetail>(apiPaths.album(id));
 
@@ -27,7 +27,7 @@ export function AlbumMenuItems({
 }: {
   album: AlbumSummary;
   choose: (fn: () => unknown) => () => void;
-  onAddToPlaylist: (trackIds: string[]) => void;
+  onAddToPlaylist: () => void;
   onMatch: () => void;
   /** Runs once the album is hidden: its own page goes back. */
   after?: () => void;
@@ -58,7 +58,7 @@ export function AlbumMenuItems({
       >
         Add to queue
       </MenuItem>
-      <MenuItem onClick={choose(async () => onAddToPlaylist((await loadAlbum(album.id)).tracks.map((t) => t.id)))}>Add to playlist…</MenuItem>
+      <MenuItem onClick={choose(onAddToPlaylist)}>Add to playlist…</MenuItem>
       <MenuItem onClick={choose(() => router.push(`/music/artist/${album.artistId}`))}>Go to {album.artist}</MenuItem>
       {isAdmin ? (
         <>
@@ -71,20 +71,20 @@ export function AlbumMenuItems({
   );
 }
 
-/** The album's sheets that its menu opens: Add to playlist and Match. */
+/** The album's sheets that its menu opens: the +'s (like, queue, playlists) and Match. */
 export function useAlbumMenuSheets(album: AlbumSummary) {
   const router = useRouter();
-  const [adding, setAdding] = useState<string[] | null>(null);
+  const [adding, setAdding] = useState(false);
   // Mounted once it's needed, since a page can have hundreds of album cards.
   const [added, setAdded] = useState(false);
   const [matching, setMatching] = useState(false);
-  const onAddToPlaylist = (trackIds: string[]) => {
+  const onAddToPlaylist = () => {
     setAdded(true);
-    setAdding(trackIds);
+    setAdding(true);
   };
   const sheets = (
     <>
-      {added ? <AddToPlaylistSheet open={adding !== null} onClose={() => setAdding(null)} title={album.title} trackIds={adding ?? []} /> : null}
+      {added ? <AddSheet open={adding} onClose={() => setAdding(false)} target={{ kind: "album", album }} /> : null}
       {matching ? (
         <AlbumMatchDialog
           album={album}

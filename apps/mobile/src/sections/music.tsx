@@ -190,11 +190,11 @@ export function MusicSection() {
   ) : current.isError ? (
     <Empty title="Couldn't load your music">{current.error.message}</Empty>
   ) : view === "playlists" ? (
-    <Empty>Make a playlist, then add songs to it from the menu on any song.</Empty>
+    <Empty>Make a playlist, then add songs to it from the + on any song.</Empty>
   ) : view === "home" ? (
     <Empty>Play something and it shows up here.</Empty>
   ) : view === "albums" && likedOnly ? (
-    <Empty title="No liked albums">Tap the heart on any album to find it here.</Empty>
+    <Empty title="No liked albums">Like an album from its + to find it here.</Empty>
   ) : (
     <Empty>Nothing here yet.</Empty>
   );
@@ -211,7 +211,7 @@ export function MusicSection() {
         ListEmptyComponent={<Animated.View style={tabFade}>{empty}</Animated.View>}
         // With no playlists, the grid is just the New playlist tile, with the note under it.
         ListFooterComponent={
-          view === "playlists" && playlists.data?.length === 0 ? <Empty>Make a playlist, then add songs to it from the menu on any song.</Empty> : undefined
+          view === "playlists" && playlists.data?.length === 0 ? <Empty>Make a playlist, then add songs to it from the + on any song.</Empty> : undefined
         }
         ItemSeparatorComponent={view === "albums" || view === "playlists" ? RowGap : undefined}
         windowSize={7}

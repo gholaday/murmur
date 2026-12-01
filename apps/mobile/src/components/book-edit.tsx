@@ -25,7 +25,7 @@ import {
   scannedText,
   suggestSeries,
 } from "@murmur/shared/client";
-import { absolute, api, authHeaders } from "@/lib/api";
+import { api, uploadImage } from "@/lib/api";
 import { removeBooks } from "@/lib/data";
 import { queryClient } from "@/lib/query";
 import { fonts, useTheme } from "@/theme";
@@ -380,15 +380,7 @@ function CoverTab({
   }, [book.id]);
 
   const upload = (file: ImagePicker.ImagePickerAsset) => {
-    void act(async () => {
-      const body = new FormData();
-      // React Native's FormData takes a file as its uri, name and type.
-      body.append("image", { uri: file.uri, name: file.fileName ?? "cover.jpg", type: file.mimeType ?? "image/jpeg" } as unknown as Blob);
-      const res = await fetch(absolute(apiPaths.bookCover(book.id)),{ method: "POST", headers: authHeaders(), body });
-      const data = (await res.json().catch(() => null)) as (BookEditInfo & { error?: string }) | null;
-      if (!res.ok) throw new Error(data?.error ?? `Upload failed (${res.status}).`);
-      return data as BookEditInfo;
-    }, "Cover updated");
+    void act(async () => (await uploadImage<BookEditInfo>(apiPaths.bookCover(book.id), file.uri))!, "Cover updated");
   };
   const fromUrl = (u: string) => act(() => api<BookEditInfo>(apiPaths.bookCover(book.id), { method: "POST", body: { url: u } }), "Cover updated");
   const covers = suggestions && suggestions.candidates.filter((c) => c.coverUrl).slice(0, 8);

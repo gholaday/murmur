@@ -341,6 +341,17 @@ export async function setTrackLiked(id: string, on: boolean) {
 export const usePlaylists = (enabled = true) =>
   useQuery({ queryKey: keys.playlists, queryFn: () => api<PlaylistSummary[]>(apiPaths.playlists), enabled });
 
+/**
+ * Your playlists fresh from the server, for the + to open on. With a song, each says whether it
+ * holds it; an older server leaves that out.
+ */
+export const fetchPlaylists = (trackId?: string) =>
+  queryClient.fetchQuery({
+    queryKey: trackId ? keys.playlistsWith(trackId) : keys.playlists,
+    queryFn: () => api<PlaylistSummary[]>(trackId ? apiPaths.playlistsWith(trackId) : apiPaths.playlists),
+    staleTime: 0,
+  });
+
 export const usePlaylist = (id: string) => useQuery({ queryKey: keys.playlist(id), queryFn: () => api<PlaylistDetail>(apiPaths.playlist(id)) });
 
 /** Keeps the playlist's page and the list of playlists in step with what the server sent back. */
@@ -393,6 +404,19 @@ export const restorePlaylistTrack = (id: string, trackId: string, afterId: strin
     },
     order,
   );
+
+/** Takes a song out of a playlist from outside its page. Gives back an undo that puts it where it was. */
+export async function takeFromPlaylist(id: string, trackId: string): Promise<() => Promise<void>> {
+  const p = await queryClient.fetchQuery({ queryKey: keys.playlist(id), queryFn: () => api<PlaylistDetail>(apiPaths.playlist(id)), staleTime: 0 });
+  const i = p.tracks.findIndex((t) => t.id === trackId);
+  const afterId = i > 0 ? p.tracks[i - 1]!.id : null;
+  await removePlaylistTrack(id, trackId, p.tracks.filter((t) => t.id !== trackId));
+  void queryClient.invalidateQueries({ queryKey: keys.playlist(id) });
+  return async () => {
+    await restorePlaylistTrack(id, trackId, afterId, p.tracks);
+    void queryClient.invalidateQueries({ queryKey: keys.playlist(id) });
+  };
+}
 
 export const createPlaylist = async (name: string, trackIds: string[] = []) =>
   savedPlaylist(await api<PlaylistDetail>(apiPaths.playlists, { method: "POST", body: { name, trackIds } }));

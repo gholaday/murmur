@@ -453,7 +453,7 @@ export function PlaylistView({
         </>
       ) : liked ? (
         <EmptyState title="No likes yet" style={{ marginTop: 24 }}>
-          Tap the heart on any song to find it here.
+          Like a song from its + to find it here.
         </EmptyState>
       ) : (
         <EmptyState title="No songs yet" style={{ marginTop: 24 }}>

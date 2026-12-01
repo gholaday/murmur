@@ -82,7 +82,7 @@ export default function LikedSongsScreen() {
             </View>
           </>
         ) : (
-          <Empty title="No likes yet">Tap the heart on any song to find it here.</Empty>
+          <Empty title="No likes yet">Like a song from its + to find it here.</Empty>
         )}
       </FadeIn>
     );

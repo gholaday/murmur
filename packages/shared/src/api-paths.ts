@@ -82,6 +82,8 @@ export const apiPaths = {
   track: (trackId: string) => `/api/music/tracks/${trackId}`,
   /** GET PlaylistSummary[] (yours, newest change first), POST a new one: returns PlaylistDetail. */
   playlists: "/api/music/playlists",
+  /** GET PlaylistSummary[] like `playlists`, each saying whether this song is in it (`hasTrack`). */
+  playlistsWith: (trackId: string) => `/api/music/playlists?track=${encodeURIComponent(trackId)}`,
   /** GET PlaylistDetail, PATCH name or song order, DELETE. */
   playlist: (playlistId: string) => `/api/music/playlists/${playlistId}`,
   /** POST { trackIds } adds songs to the end: returns PlaylistDetail. */

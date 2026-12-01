@@ -236,7 +236,11 @@ export const playlistRemoveSchema = z.object({ trackIds: trackIdsSchema.min(1) }
 /** One song moved to just after another, or to the top (`afterId` null): how a long playlist is reordered. */
 export const playlistMoveSchema = z.object({ trackId: z.string().min(1).max(64), afterId: z.string().min(1).max(64).nullable() });
 /** A photo picked from the options, or null for the newest album's cover. */
-export const artistPhotoSchema = z.object({ providerId: z.string().min(1).max(64).nullable() });
+/**
+ * `imageUrl` is the option's own `imageUrl`, so the photo saved is the one that was shown; older
+ * apps send only `providerId`, and the server looks the artist up again.
+ */
+export const artistPhotoSchema = z.object({ providerId: z.string().min(1).max(64).nullable(), imageUrl: z.string().url().max(500).optional() });
 
 /** Up Next holds episodes and songs; books line up on the Play next shelf instead. */
 const queueRefSchema = z.object({

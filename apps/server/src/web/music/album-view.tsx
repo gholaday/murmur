@@ -30,7 +30,7 @@ import { MenuItem, MenuSheet } from "../card-menu";
 import { HideMenuItem, useLeave } from "../hidden";
 import { AlbumMenuItems, useAlbumMenuSheets } from "./album-menu";
 import { ArtistPhotoDialog } from "./match";
-import { LikeButton } from "./likes";
+import { AddButton } from "./add-button";
 import { SongMenuButton } from "./song-menu";
 import { AlbumCard } from "./music-view";
 import { SongRow } from "./song-row";
@@ -91,7 +91,7 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
           <span>{from ? (playing ? "Pause" : "Resume") : "Play"}</span>
         </button>
         <ShuffleButton source={source} />
-        <LikeButton round size={22} title={album.title} liked={!!album.liked} change={{ albumIds: [album.id] }} />
+        <AddButton round size={24} target={{ kind: "album", album, tracks: album.tracks }} />
       </div>
 
       {albumDiscs(album.tracks).map((d) => (
@@ -121,7 +121,7 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
                   ) : null}
                 </span>
                 <span className="muted small">{songLength(t)}</span>
-                <LikeButton title={t.title} liked={!!t.liked} change={{ trackIds: [t.id] }} />
+                <AddButton target={{ kind: "track", track: t }} />
                 <SongMenuButton track={t} hideAlbum />
               </li>
             ))}

@@ -51,11 +51,16 @@ function detail(ctx: AppContext, userId: number, row: PlaylistRow): PlaylistDeta
   return { ...summarize(row, tracks), tracks };
 }
 
-/** Your playlists, the most recently changed first. */
-export function listPlaylists(ctx: AppContext, userId: number): PlaylistSummary[] {
+/** Your playlists, the most recently changed first. With `trackId`, each says whether that song is in it. */
+export function listPlaylists(ctx: AppContext, userId: number, trackId?: string): PlaylistSummary[] {
   const rows = ctx.sqlite.prepare("SELECT id, name, updated_at FROM playlists WHERE user_id = ? ORDER BY updated_at DESC").all(userId) as PlaylistRow[];
+  const holding = trackId
+    ? new Set(
+        (ctx.sqlite.prepare("SELECT playlist_id AS id FROM playlist_tracks WHERE track_id = ?").all(trackId) as Array<{ id: string }>).map((r) => r.id),
+      )
+    : null;
   // The count and length are added up by the database, and only the first songs are read for the covers.
-  return rows.map((r) => leanSummary(ctx, r));
+  return rows.map((r) => (holding ? { ...leanSummary(ctx, r), hasTrack: holding.has(r.id) } : leanSummary(ctx, r)));
 }
 
 export function getPlaylist(ctx: AppContext, userId: number, id: string): PlaylistDetail {
