@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Animated, type LayoutChangeEvent, View } from "react-native";
 import { useTheme } from "@/theme";
 import { PAD } from "./library";
@@ -16,10 +16,21 @@ import { Text } from "./ui";
  * strip the colour of the page then fills in behind the status bar, so rows pass under it. It
  * moves by transform only, so nothing changes size and nothing jumps.
  */
-export function useStickyHeading() {
-  const top = useTopInset();
+export function useStickyHeading(
+  /** Where it stops, from the top of the screen, when something covers more than the status bar (a MiniHeadBar). */
+  stop?: number,
+  /** Told the scroll position, e.g. MiniHead's `onY`. */
+  onY?: (y: number) => void,
+) {
+  const inset = useTopInset();
+  const top = stop ?? inset;
   const [y] = useState(() => new Animated.Value(0));
   const [onScroll] = useState(() => Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true }));
+  useEffect(() => {
+    if (!onY) return;
+    const id = y.addListener(({ value }) => onY(value));
+    return () => y.removeListener(id);
+  }, [y, onY]);
   // Where the page has scrolled when the heading reaches the status bar.
   const [at, setAt] = useState(0);
   const cover = y.interpolate({ inputRange: [at - 1, at], outputRange: [0, 1], extrapolate: "clamp" });
@@ -32,7 +43,7 @@ export function useStickyHeading() {
       // The gap above the heading.
       style: { paddingBottom: 12 },
     },
-    sticky: { cover, shift },
+    sticky: { cover, shift, top },
   };
 }
 
@@ -50,7 +61,7 @@ export function StickyHeading({
   children?: React.ReactNode;
 }) {
   const t = useTheme();
-  const top = useTopInset();
+  const { top } = sticky;
   return (
     <Animated.View style={{ transform: [{ translateY: sticky.shift }] }}>
       <Animated.View pointerEvents="none" style={{ position: "absolute", top: -top, left: 0, right: 0, height: top, backgroundColor: t.bg, opacity: sticky.cover }} />

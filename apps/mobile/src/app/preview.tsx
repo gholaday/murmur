@@ -16,6 +16,7 @@ import {
 import { MoreLikeList } from "@/components/browse";
 import { HeroBackdrop } from "@/components/hero";
 import { PAD } from "@/components/library";
+import { MiniHeadBar, MiniHeadSource, useMiniHead, useMiniHeadHeight } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { BackRow, Empty, NestedFallback, useBottomPad, useTopInset } from "@/components/page";
 import { ShowHero, ShowHeroBones, SubscribeButton } from "@/components/podcasts";
@@ -42,7 +43,9 @@ export default function PreviewScreen() {
   const { feedUrl, art } = useLocalSearchParams<{ feedUrl: string; art?: string }>();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const sticky = useStickyHeading();
+  const mini = useMiniHead();
+  // The tabs stop under the slim bar, which shows by the time they reach it.
+  const sticky = useStickyHeading(useMiniHeadHeight(), mini.onY);
   const hasDirectory = useHasDirectory();
   const [tab, setTab] = useState<ShowTab>("episodes");
   const tabFade = useTabFade(tab);
@@ -91,9 +94,10 @@ export default function PreviewScreen() {
 
   const topBlock = (
     <View>
-          <HeroBackdrop path={artwork} color={null} height={top + 400} />
-          <View {...sticky.topProps} style={[sticky.topProps.style, { paddingTop: top, paddingHorizontal: PAD }]}>
-          <BackRow />
+      <HeroBackdrop path={artwork} color={null} height={top + 400} />
+      <View {...sticky.topProps} style={[sticky.topProps.style, { paddingTop: top, paddingHorizontal: PAD }]}>
+        <BackRow />
+        <MiniHeadSource head={mini}>
           <ShowHero
             cover={artwork}
             color={null}
@@ -102,19 +106,20 @@ export default function PreviewScreen() {
             episodeCount={preview.episodeCount}
             latestPublishedAt={preview.latestPublishedAt}
           />
-          <SubscribeButton busy={busy} onPress={() => void subscribe()} />
+        </MiniHeadSource>
+        <SubscribeButton busy={busy} onPress={() => void subscribe()} />
 
-          {preview.description ? (
-            <Pressable onPress={() => setAboutOpen((o) => !o)} style={{ marginTop: 18, gap: 4 }}>
-              <Text numberOfLines={aboutOpen ? undefined : 2}>{preview.description}</Text>
-              {preview.description.length > 120 ? (
-                <Text variant="small" style={{ color: t.accent, fontFamily: fonts.bold }}>
-                  {aboutOpen ? "Less" : "More"}
-                </Text>
-              ) : null}
-            </Pressable>
-          ) : null}
-          </View>
+        {preview.description ? (
+          <Pressable onPress={() => setAboutOpen((o) => !o)} style={{ marginTop: 18, gap: 4 }}>
+            <Text numberOfLines={aboutOpen ? undefined : 2}>{preview.description}</Text>
+            {preview.description.length > 120 ? (
+              <Text variant="small" style={{ color: t.accent, fontFamily: fonts.bold }}>
+                {aboutOpen ? "Less" : "More"}
+              </Text>
+            ) : null}
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 
@@ -162,6 +167,7 @@ export default function PreviewScreen() {
           }
         />
       </FadeIn>
+      <MiniHeadBar head={mini} title={preview.title} art={artwork} />
       <BottomMiniPlayer />
     </View>
   );

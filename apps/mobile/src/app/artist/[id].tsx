@@ -6,6 +6,7 @@ import { Cover } from "@/components/cover";
 import { MoreIcon, ProfileIcon } from "@/components/icons";
 import { Grid, useGridWidth } from "@/components/library";
 import { AlbumCard, ArtistActions, SongRow, SongSheet, useHasArtistActions } from "@/components/music";
+import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { Empty, NestedScreen, PageTitle, SectionTitle, useBackIfFocused } from "@/components/page";
 import { usePullRefresh } from "@/components/pull-refresh";
 import { Bone, CoverGridBones, FadeIn, Skeleton, useJustLoaded } from "@/components/skeleton";
@@ -30,24 +31,27 @@ export default function ArtistScreen() {
   const [menu, setMenu] = useState(false);
   const hasMenu = useHasArtistActions();
   const backIfHere = useBackIfFocused();
+  const mini = useMiniHead();
 
   let body: React.ReactNode;
   if (a) {
     body = (
       <FadeIn when={fade}>
         {/* Their photo beside the name, like the web; an album cover of theirs, else a person icon. */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-          {photo ? (
-            <Cover path={photo} title={a.name} size={PHOTO} radius={PHOTO / 2} />
-          ) : (
-            <View style={{ width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2, backgroundColor: t.surface, alignItems: "center", justifyContent: "center" }}>
-              <ProfileIcon size={40} color={t.muted} />
+        <MiniHeadSource head={mini}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+            {photo ? (
+              <Cover path={photo} title={a.name} size={PHOTO} radius={PHOTO / 2} />
+            ) : (
+              <View style={{ width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2, backgroundColor: t.surface, alignItems: "center", justifyContent: "center" }}>
+                <ProfileIcon size={40} color={t.muted} />
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <PageTitle title={a.name} sub={artistSub(a)} />
             </View>
-          )}
-          <View style={{ flex: 1 }}>
-            <PageTitle title={a.name} sub={artistSub(a)} />
           </View>
-        </View>
+        </MiniHeadSource>
         {a.albums.length ? (
           <View style={{ marginTop: 16 }}>
             <Grid>
@@ -89,17 +93,20 @@ export default function ArtistScreen() {
     );
   }
 
+  // The menu holds Change photo (admins) and Hide (servers that can), as the cards do.
+  const menuButton =
+    a && hasMenu ? (
+      <IconButton label="Artist options" onPress={() => setMenu(true)}>
+        <MoreIcon size={22} color={t.text} />
+      </IconButton>
+    ) : null;
+
   return (
     <NestedScreen
       refreshControl={refresh}
-      right={
-        // The menu holds Change photo (admins) and Hide (servers that can), as the cards do.
-        a && hasMenu ? (
-          <IconButton label="Artist options" onPress={() => setMenu(true)}>
-            <MoreIcon size={22} color={t.text} />
-          </IconButton>
-        ) : null
-      }
+      right={menuButton}
+      onScroll={mini.onScroll}
+      bar={a ? <MiniHeadBar head={mini} title={a.name} art={photo} shape="round" right={menuButton} /> : null}
       after={
         <>
           <SongSheet track={song} onClose={() => setSong(null)} />

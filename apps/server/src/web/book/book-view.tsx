@@ -68,7 +68,7 @@ export function BookView({ book, bookmarks: firstBookmarks }: { book: BookDetail
           } as React.CSSProperties
         }
       >
-        <HeroBar onMore={() => setMenu(true)} />
+        <HeroBar onMore={() => setMenu(true)} mini={{ title: book.title, art: coverSrc }} />
         <div className="book-hero">
           <Cover
             src={coverSrc}

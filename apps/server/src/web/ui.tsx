@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { plural } from "@murmur/shared/client";
 import { BackIcon, ChevronIcon, MoreIcon, SearchIcon } from "./icons";
 import { ChoiceSheet } from "./sheet";
@@ -120,26 +121,100 @@ function BackButton({ fallback = "/", onClick, className = "" }: { fallback?: st
   );
 }
 
-/** The back arrow on its own row, above a nested screen's title; `children` go on the right. */
-export function BackRow({ fallback, onClick, children }: { fallback?: string; onClick?: () => void; children?: React.ReactNode }) {
+/** What the slim bar shows once a page's head has scrolled away: its title, and its art if it has any. */
+type MiniHeadInfo = { title: string; art?: string | null; artShape?: "square" | "round" | "poster" };
+
+const MINI_HEAD_H = 56;
+
+/**
+ * The slim bar a detail page gets once its head (the hero, or an artist's photo and name) has
+ * scrolled up under the top edge: back, small art, the title and the page's actions, so they're
+ * in reach anywhere down a long list. It fades in and out in place and covers the page's column
+ * only. While it shows, `--mini-head` on the page tells sticky heads further down to sit under it.
+ */
+function MiniHead({ anchor, info, fallback, onBack, actions }: { anchor: React.RefObject<HTMLDivElement | null>; info: MiniHeadInfo; fallback?: string; onBack?: () => void; actions?: React.ReactNode }) {
+  const [shown, setShown] = useState(false);
+  const [box, setBox] = useState<{ left: number; width: number } | null>(null);
+
+  useEffect(() => {
+    const bar = anchor.current;
+    // The head it stands in for: the hero the bar sits in, or the artist's head right after it.
+    const head = bar?.closest(".hero") ?? bar?.nextElementSibling;
+    const page = bar?.closest<HTMLElement>(".page");
+    if (!head || !page) return;
+    const place = () => {
+      const r = page.getBoundingClientRect();
+      setBox((b) => (b && b.left === r.left && b.width === r.width ? b : { left: r.left, width: r.width }));
+    };
+    place();
+    const resize = new ResizeObserver(place);
+    resize.observe(page);
+    window.addEventListener("resize", place);
+    const watch = new IntersectionObserver(
+      (entries) => {
+        const e = entries[entries.length - 1];
+        if (!e) return;
+        const gone = !e.isIntersecting && e.boundingClientRect.top < 0;
+        setShown(gone);
+        if (gone) page.style.setProperty("--mini-head", `${MINI_HEAD_H}px`);
+        else page.style.removeProperty("--mini-head");
+      },
+      { rootMargin: `-${MINI_HEAD_H}px 0px 0px 0px` },
+    );
+    watch.observe(head);
+    return () => {
+      resize.disconnect();
+      watch.disconnect();
+      window.removeEventListener("resize", place);
+      page.style.removeProperty("--mini-head");
+    };
+  }, [anchor]);
+
+  if (!box) return null;
+  return createPortal(
+    <div className={`mini-head${shown ? " on" : ""}`} style={{ left: box.left, width: box.width }} inert={!shown} aria-hidden={!shown}>
+      <BackButton fallback={fallback} onClick={onBack} />
+      {info.art ? <img className={`mini-head-art ${info.artShape ?? "square"}`} src={info.art} alt="" /> : null}
+      <div className="mini-head-title" title={info.title}>
+        {info.title}
+      </div>
+      {actions ? <div className="head-actions">{actions}</div> : null}
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * The back arrow on its own row, above a nested screen's title; `children` go on the right. With
+ * `mini`, the slim bar takes over once the head after it has scrolled away (an artist's page).
+ */
+export function BackRow({ fallback, onClick, mini, children }: { fallback?: string; onClick?: () => void; mini?: MiniHeadInfo; children?: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
   return (
-    <div className="hero-bar back-row">
+    <div ref={ref} className="hero-bar back-row">
       <BackButton fallback={fallback} onClick={onClick} />
       {children}
+      {mini ? <MiniHead anchor={ref} info={mini} fallback={fallback} onBack={onClick} actions={children} /> : null}
     </div>
   );
 }
 
-/** The top row of a page with a hero (a book, show, movie): the back arrow, and More on the right. */
-export function HeroBar({ fallback, onMore }: { fallback?: string; onMore?: () => void }) {
+/**
+ * The top row of a page with a hero (a book, show, movie): the back arrow, and More on the right.
+ * With `mini`, the slim bar takes over once the hero has scrolled away.
+ */
+export function HeroBar({ fallback, onMore, mini }: { fallback?: string; onMore?: () => void; mini?: MiniHeadInfo }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const more = onMore ? (
+    <button type="button" className="icon-btn" aria-label="More options" onClick={onMore}>
+      <MoreIcon />
+    </button>
+  ) : null;
   return (
-    <div className="hero-bar">
+    <div ref={ref} className="hero-bar">
       <BackButton fallback={fallback} />
-      {onMore ? (
-        <button type="button" className="icon-btn" aria-label="More options" onClick={onMore}>
-          <MoreIcon />
-        </button>
-      ) : null}
+      {more}
+      {mini ? <MiniHead anchor={ref} info={mini} fallback={fallback} actions={more} /> : null}
     </div>
   );
 }

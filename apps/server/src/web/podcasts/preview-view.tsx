@@ -62,7 +62,7 @@ export function PreviewView({ preview, error }: { preview?: PodcastPreview; erro
   return (
     <>
       <div className="hero" style={{ "--tint": FALLBACK_TINT.show } as React.CSSProperties}>
-        <HeroBar fallback="/podcasts" />
+        <HeroBar fallback="/podcasts" mini={{ title: preview.title, art: preview.artworkUrl }} />
         <div className="book-hero">
           <Cover src={preview.artworkUrl} color={null} title={preview.title} large />
           <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>

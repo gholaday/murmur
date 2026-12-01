@@ -106,7 +106,7 @@ export function ShowView({
   return (
     <>
       <div className="hero" style={{ "--tint": podcast.coverColor ?? FALLBACK_TINT.show } as React.CSSProperties}>
-        <HeroBar fallback="/podcasts" onMore={() => setSheet("menu")} />
+        <HeroBar fallback="/podcasts" onMore={() => setSheet("menu")} mini={{ title: podcast.title, art: podcast.coverHash ? apiPaths.podcastCoverUrl(podcast.id, podcast.coverHash, 600) : null }} />
         <div className="book-hero">
           <div className="cover-wrap">
             <Cover

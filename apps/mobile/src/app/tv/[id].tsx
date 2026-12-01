@@ -4,6 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { apiPaths, episodeLabel, percentDone, plural, seasonName, showEpisodes, type ShowDetail, type VideoEpisode, type VideoQuality } from "@murmur/shared/client";
 import { CheckIcon, MoreIcon, PlayedIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
+import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { Empty, NestedFallback, SectionTitle, useBackIfFocused, useBottomPad } from "@/components/page";
 import { Card } from "@/components/settings";
@@ -61,6 +62,7 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
   const [sheet, setSheet] = useState<null | "menu">(null);
   const [expanded, setExpanded] = useState(false);
   const backIfHere = useBackIfFocused();
+  const mini = useMiniHead();
   /** A converted-video quality picked for this viewing; null means your setting. */
   const [quality, setQuality] = useState<VideoQuality | null>(null);
   const online = useOnline();
@@ -102,23 +104,23 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
   // The same function between renders, so the memoised rows don't all redraw.
   const downloadEpisode = useCallback((ep: VideoEpisode) => void startEpisodeDownload(show, ep, quality), [show, quality]);
 
+  const moreButton = (
+    <IconButton label="More options" onPress={() => setSheet("menu")} style={{ marginRight: -10 }}>
+      <MoreIcon color={t.text} />
+    </IconButton>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: bottomPad }} keyboardShouldPersistTaps="handled">
-        <WatchHero
-          kind="show"
-          id={show.id}
-          title={show.title}
-          posterHash={show.posterHash}
-          color={show.color}
-          art={art}
-          facts={facts}
-          right={
-            <IconButton label="More options" onPress={() => setSheet("menu")} style={{ marginRight: -10 }}>
-              <MoreIcon color={t.text} />
-            </IconButton>
-          }
-        />
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: bottomPad }}
+        keyboardShouldPersistTaps="handled"
+        onScroll={mini.onScroll}
+        scrollEventThrottle={16}
+      >
+        <MiniHeadSource head={mini}>
+          <WatchHero kind="show" id={show.id} title={show.title} posterHash={show.posterHash} color={show.color} art={art} facts={facts} right={moreButton} />
+        </MiniHeadSource>
 
         <View style={{ flexDirection: "row", gap: 10, marginTop: 22 }}>
           {upNext ? (
@@ -174,6 +176,7 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
           <EpisodeRow key={e.id} e={e} quality={quality} onMark={markEpisode} onDownload={downloadEpisode} />
         ))}
       </ScrollView>
+      <MiniHeadBar head={mini} title={show.title} art={posterPath} shape="poster" right={moreButton} />
 
       <BottomMiniPlayer />
       <WatchActions

@@ -5,6 +5,7 @@ import { albumCover, movedKey, type PlaylistDetail, ROW_PAGE, type TrackDto } fr
 import { Facts, HERO_COVER, HeroBackdrop, HeroBones, ItemHero } from "@/components/hero";
 import { MoreIcon, PlusIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
+import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { ActionButton, PlayButton, ShuffleButton, SongRow, SongSheet } from "@/components/music";
 import { BackRow, Empty, useBottomPad, useTopInset } from "@/components/page";
@@ -33,6 +34,7 @@ export default function PlaylistScreen() {
   const p = playlist.data;
   const [more, setMore] = useState(false);
   const [song, setSong] = useState<TrackDto | null>(null);
+  const mini = useMiniHead();
   const source: MusicSource | null = p ? { kind: "playlist", refId: p.id, title: p.name, tracks: p.tracks } : null;
   const first = p?.covers[0];
   const firstCover = first ? albumCover(first.albumId, first.coverHash, 600) : null;
@@ -84,19 +86,21 @@ export default function PlaylistScreen() {
   if (p && source) {
     body = (
       <FadeIn when={fade} style={{ gap: 16 }}>
-        <ItemHero
-          cover={null}
-          color={null}
-          title={p.name}
-          art={<PlaylistCover playlist={p} size={HERO_COVER} radius={12} />}
-          above={
-            <Text variant="small" style={{ marginTop: 14, color: t.text2 }}>
-              Playlist
-            </Text>
-          }
-        >
-          <Facts items={playlistFacts(p)} />
-        </ItemHero>
+        <MiniHeadSource head={mini}>
+          <ItemHero
+            cover={null}
+            color={null}
+            title={p.name}
+            art={<PlaylistCover playlist={p} size={HERO_COVER} radius={12} />}
+            above={
+              <Text variant="small" style={{ marginTop: 14, color: t.text2 }}>
+                Playlist
+              </Text>
+            }
+          >
+            <Facts items={playlistFacts(p)} />
+          </ItemHero>
+        </MiniHeadSource>
 
         {p.tracks.length ? (
           <>
@@ -146,27 +150,29 @@ export default function PlaylistScreen() {
     );
   }
 
+  const moreButton = p ? (
+    <IconButton label="Playlist options" onPress={() => setMore(true)} style={{ marginRight: -10 }}>
+      <MoreIcon color={t.text} />
+    </IconButton>
+  ) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <SortableScrollView
         contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: top, paddingBottom: bottom }}
         refreshControl={refresh}
-        onScroll={nearEnd}
-        scrollEventThrottle={100}
+        onScroll={(e) => {
+          nearEnd(e);
+          mini.onScroll(e);
+        }}
+        scrollEventThrottle={16}
       >
         {/* Tinted from the first album, as the web's is. */}
         {p ? <HeroBackdrop path={firstCover} color={null} height={top + 460} /> : null}
-        <BackRow
-          right={
-            p ? (
-              <IconButton label="Playlist options" onPress={() => setMore(true)} style={{ marginRight: -10 }}>
-                <MoreIcon color={t.text} />
-              </IconButton>
-            ) : null
-          }
-        />
+        <BackRow right={moreButton} />
         {body}
       </SortableScrollView>
+      {p ? <MiniHeadBar head={mini} title={p.name} art={firstCover} right={moreButton} /> : null}
       <BottomMiniPlayer />
       <SongSheet
         track={song}

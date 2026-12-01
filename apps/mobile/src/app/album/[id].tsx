@@ -5,6 +5,7 @@ import { albumCover, type AlbumDetail, albumDiscs, albumFacts, songNumber, type 
 import { Facts, HeroBackdrop, HeroBones, ItemHero } from "@/components/hero";
 import { CheckIcon, DownloadIcon, MoreIcon, PlusIcon } from "@/components/icons";
 import { ActionButton, AlbumActions, AlbumAddSheet, openArtist, PlayButton, ShuffleButton, SongSheet, TrackRow } from "@/components/music";
+import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { Empty, NestedScreen, SectionTitle, useBackIfFocused, useTopInset } from "@/components/page";
 import { usePullRefresh } from "@/components/pull-refresh";
 import { RemoveDownloadSheet } from "@/components/sheet";
@@ -31,19 +32,22 @@ export default function AlbumScreen() {
   const [adding, setAdding] = useState(false);
   const [song, setSong] = useState<TrackDto | null>(null);
   const backIfHere = useBackIfFocused();
+  const mini = useMiniHead();
 
   let body: React.ReactNode;
   if (a) {
     body = (
       <FadeIn when={fade} style={{ gap: 16 }}>
-        <ItemHero cover={albumCover(a.id, a.coverHash, 600)} color={a.coverColor} title={a.title}>
-          <Pressable accessibilityRole="link" onPress={() => openArtist(a.artistId)} hitSlop={6} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-            <Text numberOfLines={2} style={{ fontFamily: fonts.bold, fontSize: 15, color: t.accent, textAlign: "center" }}>
-              {a.artist}
-            </Text>
-          </Pressable>
-          <Facts items={albumFacts(a)} />
-        </ItemHero>
+        <MiniHeadSource head={mini}>
+          <ItemHero cover={albumCover(a.id, a.coverHash, 600)} color={a.coverColor} title={a.title}>
+            <Pressable accessibilityRole="link" onPress={() => openArtist(a.artistId)} hitSlop={6} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+              <Text numberOfLines={2} style={{ fontFamily: fonts.bold, fontSize: 15, color: t.accent, textAlign: "center" }}>
+                {a.artist}
+              </Text>
+            </Pressable>
+            <Facts items={albumFacts(a)} />
+          </ItemHero>
+        </MiniHeadSource>
 
         <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
           <PlayButton from={{ kind: "album", refId: a.id }} opensPlayer onPress={() => playAlbum(a, -1)} />
@@ -85,17 +89,19 @@ export default function AlbumScreen() {
     );
   }
 
+  const moreButton = a ? (
+    <IconButton label="More options" onPress={() => setMore(true)} style={{ marginRight: -10 }}>
+      <MoreIcon color={t.text} />
+    </IconButton>
+  ) : null;
+
   return (
     <NestedScreen
       refreshControl={refresh}
       backdrop={a ? <HeroBackdrop path={albumCover(a.id, a.coverHash, 600)} color={a.coverColor} height={top + 460} /> : null}
-      right={
-        a ? (
-          <IconButton label="More options" onPress={() => setMore(true)} style={{ marginRight: -10 }}>
-            <MoreIcon color={t.text} />
-          </IconButton>
-        ) : null
-      }
+      right={moreButton}
+      onScroll={mini.onScroll}
+      bar={a ? <MiniHeadBar head={mini} title={a.title} art={albumCover(a.id, a.coverHash, 600)} right={moreButton} /> : null}
       after={
         <>
           {a ? <AlbumActions album={a} open={more} onClose={() => setMore(false)} onHidden={backIfHere} /> : null}

@@ -396,7 +396,7 @@ export function PlaylistView({
           } as React.CSSProperties
         }
       >
-        <HeroBar fallback="/music" onMore={liked && !playlist.trackCount ? undefined : () => setMenu(true)} />
+        <HeroBar fallback="/music" onMore={liked && !playlist.trackCount ? undefined : () => setMenu(true)} mini={{ title: playlist.name, art: heroArt }} />
         <div className="book-hero">
           <PlaylistCover playlist={playlist} large />
           <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>

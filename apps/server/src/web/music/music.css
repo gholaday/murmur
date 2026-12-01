@@ -42,8 +42,10 @@
 .add-name-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .add-check { color: var(--accent); flex-shrink: 0; display: flex; }
 /* The name field sits where New playlist was, the check beside it, enabled once there's a name. */
-.add-name { display: flex; align-items: center; gap: 4px; padding: 2px 0 4px 4px; }
+.add-name { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
 .add-name .input { flex: 1; min-width: 0; height: 40px; }
+/* In the popover it's the size of the rows. Not on phones: a field under 16px makes iOS zoom. */
+.add-pop .add-name .input { height: 36px; padding-inline: 11px; border-radius: 8px; font-size: 14px; }
 .add-name-save { flex-shrink: 0; color: var(--accent); }
 .add-name-save:disabled { color: var(--muted); opacity: 0.5; }
 .add-pop .sheet-item { min-height: 40px; padding-inline: 12px; border-radius: 8px; font-size: 14px; }
@@ -55,7 +57,7 @@
  */
 .add-pop .add-choices { display: flex; flex-direction: column; min-height: 0; }
 .add-pop .add-choices > * { flex-shrink: 0; }
-.add-pop .add-choices > .add-lists { flex-shrink: 1; min-height: 80px; }
+.add-pop .add-choices > .add-lists { flex-shrink: 1; min-height: 40px; }
 .add-pop .add-lists { max-height: min(282px, 40vh); overflow-y: auto; color: transparent; transition: color 300ms ease; }
 .add-pop .add-lists > * { color: var(--text); }
 .add-pop .add-lists:hover { color: color-mix(in srgb, var(--text) 22%, transparent); }

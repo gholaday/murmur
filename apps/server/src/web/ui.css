@@ -12,6 +12,24 @@
 .group-title { display: flex; align-items: baseline; text-align: left; min-width: 0; white-space: nowrap; }
 .group-title .section-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .group-title:hover { color: var(--accent); }
+/*
+ * A detail page's slim bar (MiniHead), there once its head has scrolled away: back, small art, the
+ * title ending in "…" and the actions, over the page's column. It fades in place; hidden, it
+ * takes no clicks. The page's hero has 12px sides, so the arrow and ⋮ stay where they were.
+ */
+.mini-head {
+  position: fixed; top: 0; z-index: 10; box-sizing: border-box; height: calc(56px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 12px 0; display: flex; align-items: center; gap: 10px;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+  opacity: 0; visibility: hidden; transition: opacity 160ms ease, visibility 0s linear 160ms;
+}
+.mini-head.on { opacity: 1; visibility: visible; transition: opacity 160ms ease; }
+.mini-head-art { width: 32px; height: 32px; flex-shrink: 0; object-fit: cover; border-radius: 6px; }
+.mini-head-art.round { border-radius: 50%; }
+.mini-head-art.poster { width: 24px; height: 36px; border-radius: 4px; }
+.mini-head-title { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 900px) { .mini-head-title { font-size: 17px; } }
+@media (prefers-reduced-motion: reduce) { .mini-head, .mini-head.on { transition: none; } }
 /* Nested pages: the back arrow sits on its own row above the title. */
 .back-row { margin: -12px 0 4px -8px; }
 /* A nested screen's head: back arrow, title and actions on one row. A long title ends in "…". */

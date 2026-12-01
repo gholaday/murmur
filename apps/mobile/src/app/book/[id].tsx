@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { apiPaths, type BookDetail, chapterAt, type ChapterDto, duration, HttpError, pastStart, plural, timeLeft } from "@murmur/shared/client";
 import { BookmarkRows, openBookmark } from "@/components/bookmarks";
 import { ChapterList } from "@/components/chapters";
+import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { HeroBackdrop, ItemHero, MetaLine } from "@/components/hero";
 import { CheckIcon, DownloadIcon, MoreIcon, PauseIcon, PlayIcon, QueueAddIcon } from "@/components/icons";
@@ -68,6 +69,7 @@ function BookView({ book, download }: { book: BookDetail; download: Download | u
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const backIfHere = useBackIfFocused();
+  const mini = useMiniHead();
   // Stable, so the chapter list only redraws when the chapter changes.
   const playChapter = useCallback((c: ChapterDto) => play(bookToPlayable(book), c.startSec), [book]);
 
@@ -113,48 +115,50 @@ function BookView({ book, download }: { book: BookDetail; download: Download | u
           ? "Download failed, try again"
           : "Download";
 
+  const moreButton = (
+    <IconButton label="More options" onPress={() => setMenu(true)} style={{ marginRight: -10 }}>
+      <MoreIcon color={t.text} />
+    </IconButton>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: bottomPad }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomPad }} keyboardShouldPersistTaps="handled" onScroll={mini.onScroll} scrollEventThrottle={16}>
         <View style={{ paddingTop: top, paddingHorizontal: PAD }}>
           <HeroBackdrop path={cover600} color={book.coverColor} height={top + 460} />
-          <BackRow
-            right={
-              <IconButton label="More options" onPress={() => setMenu(true)} style={{ marginRight: -10 }}>
-                <MoreIcon color={t.text} />
-              </IconButton>
-            }
-          />
-          <ItemHero
-            cover={cover600}
-            color={book.coverColor}
-            title={book.title}
-            above={
-              book.series ? (
-                <View style={{ flexDirection: "row", gap: 8, marginTop: 14 }}>
-                  <Pressable accessibilityRole="link" onPress={() => openGroup({ series: book.series! })} hitSlop={6}>
-                    <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: t.accent }}>{book.series}</Text>
-                  </Pressable>
-                  {book.seriesPosition !== null ? <Text variant="small" style={{ fontFamily: fonts.semibold }}>Book {book.seriesPosition}</Text> : null}
-                </View>
-              ) : undefined
-            }
-          >
-            {book.author ? (
-              <Pressable accessibilityRole="link" onPress={() => openGroup({ author: book.author! })} hitSlop={6}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: t.accent }}>{book.author}</Text>
-              </Pressable>
-            ) : (
-              <Text variant="small">Unknown author</Text>
-            )}
-            {book.narrator ? <Text variant="small" style={{ color: t.text2 }}>Narrated by {book.narrator}</Text> : null}
-            <MetaLine>
-              <Text variant="small">{duration(book.durationSec)}</Text>
-              {book.year ? <Text variant="small">{book.year}</Text> : null}
-              {book.chapters.length > 1 ? <Text variant="small">{plural(book.chapters.length, "chapter")}</Text> : null}
-              {book.missingSince ? <Text variant="small" style={{ color: t.danger }}>Files missing</Text> : null}
-            </MetaLine>
-          </ItemHero>
+          <BackRow right={moreButton} />
+          <MiniHeadSource head={mini}>
+            <ItemHero
+              cover={cover600}
+              color={book.coverColor}
+              title={book.title}
+              above={
+                book.series ? (
+                  <View style={{ flexDirection: "row", gap: 8, marginTop: 14 }}>
+                    <Pressable accessibilityRole="link" onPress={() => openGroup({ series: book.series! })} hitSlop={6}>
+                      <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: t.accent }}>{book.series}</Text>
+                    </Pressable>
+                    {book.seriesPosition !== null ? <Text variant="small" style={{ fontFamily: fonts.semibold }}>Book {book.seriesPosition}</Text> : null}
+                  </View>
+                ) : undefined
+              }
+            >
+              {book.author ? (
+                <Pressable accessibilityRole="link" onPress={() => openGroup({ author: book.author! })} hitSlop={6}>
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: t.accent }}>{book.author}</Text>
+                </Pressable>
+              ) : (
+                <Text variant="small">Unknown author</Text>
+              )}
+              {book.narrator ? <Text variant="small" style={{ color: t.text2 }}>Narrated by {book.narrator}</Text> : null}
+              <MetaLine>
+                <Text variant="small">{duration(book.durationSec)}</Text>
+                {book.year ? <Text variant="small">{book.year}</Text> : null}
+                {book.chapters.length > 1 ? <Text variant="small">{plural(book.chapters.length, "chapter")}</Text> : null}
+                {book.missingSince ? <Text variant="small" style={{ color: t.danger }}>Files missing</Text> : null}
+              </MetaLine>
+            </ItemHero>
+          </MiniHeadSource>
 
           <View style={{ flexDirection: "row", gap: 10, marginTop: 22 }}>
             <Pressable
@@ -243,6 +247,7 @@ function BookView({ book, download }: { book: BookDetail; download: Download | u
           ) : null}
         </View>
       </ScrollView>
+      <MiniHeadBar head={mini} title={book.title} art={cover600} right={moreButton} />
 
       <BottomMiniPlayer />
       <BookActions book={book} open={menu} onClose={() => setMenu(false)} onHidden={backIfHere} onRemoved={toLibrary} />

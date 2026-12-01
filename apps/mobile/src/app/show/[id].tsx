@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { apiPaths, type BookmarkDto, type EpisodeWithShow, SHOW_TABS, type ShowTab } from "@murmur/shared/client";
 import { BookmarkRows, openBookmark } from "@/components/bookmarks";
 import { MoreLikeList } from "@/components/browse";
+import { MiniHeadBar, MiniHeadSource, useMiniHead, useMiniHeadHeight } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { EpisodeRow } from "@/components/episode-row";
 import { HeroBackdrop } from "@/components/hero";
@@ -98,7 +99,9 @@ export default function ShowScreen() {
     [episodes, show],
   );
   const more = !offline && picked.more;
-  const sticky = useStickyHeading();
+  const mini = useMiniHead();
+  // The tabs stop under the slim bar, which shows by the time they reach it.
+  const sticky = useStickyHeading(useMiniHeadHeight(), mini.onY);
   const refresh = usePullRefresh(() => Promise.all([podcast.refetch(), picked.refetch()]));
   // The list's items: the top of the page, the heading (which sticks), then the tab's content.
   const items: Item[] = useMemo(() => {
@@ -116,27 +119,29 @@ export default function ShowScreen() {
 
   const cover600 = show.coverHash ? apiPaths.podcastCoverUrl(show.id, show.coverHash, 600) : null;
 
+  const moreButton = (
+    <IconButton label="More options" onPress={() => setSheet("menu")} style={{ marginRight: -10 }}>
+      <MoreIcon color={t.text} />
+    </IconButton>
+  );
+
   const topBlock = (
     <View>
       <HeroBackdrop path={cover600} color={show.coverColor} height={top + 400} />
       <View {...sticky.topProps} style={[sticky.topProps.style, { paddingTop: top, paddingHorizontal: PAD }]}>
-        <BackRow
-          right={
-            <IconButton label="More options" onPress={() => setSheet("menu")} style={{ marginRight: -10 }}>
-              <MoreIcon color={t.text} />
-            </IconButton>
-          }
-        />
-        <ShowHero
-          cover={cover600}
-          color={show.coverColor}
-          title={show.title}
-          author={show.author}
-          episodeCount={show.episodeCount}
-          latestPublishedAt={show.latestPublishedAt}
-          privateFeed={show.privateFeed}
-          onUnsubscribe={() => setSheet("unsubscribe")}
-        />
+        <BackRow right={moreButton} />
+        <MiniHeadSource head={mini}>
+          <ShowHero
+            cover={cover600}
+            color={show.coverColor}
+            title={show.title}
+            author={show.author}
+            episodeCount={show.episodeCount}
+            latestPublishedAt={show.latestPublishedAt}
+            privateFeed={show.privateFeed}
+            onUnsubscribe={() => setSheet("unsubscribe")}
+          />
+        </MiniHeadSource>
 
         {show.lastError ? (
           <Text variant="small" style={{ color: t.danger, marginTop: 14 }}>
@@ -281,6 +286,7 @@ export default function ShowScreen() {
           }
         />
       </FadeIn>
+      <MiniHeadBar head={mini} title={show.title} art={cover600} right={moreButton} />
 
       <BottomMiniPlayer />
       <ShowActions show={show} open={sheet === "menu"} onClose={() => setSheet(null)} onUnsubscribed={toPodcasts} />

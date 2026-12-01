@@ -118,7 +118,7 @@ export function MovieView({ movie }: { movie: MovieDetail }) {
           } as React.CSSProperties
         }
       >
-        <HeroBar fallback="/watch" onMore={() => setMenu(true)} />
+        <HeroBar fallback="/watch" onMore={() => setMenu(true)} mini={{ title: movie.title, art: posterSrc, artShape: "poster" }} />
         {/* Laid out like a book's page: the collection where a book has its series. */}
         <div className="book-hero">
           <Poster kind="movie" id={movie.id} hash={movie.posterHash} color={movie.color} title={movie.title} sub={movie.year} />

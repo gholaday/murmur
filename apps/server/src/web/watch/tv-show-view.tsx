@@ -117,7 +117,7 @@ export function TvShowView({ show }: { show: ShowDetail }) {
           } as React.CSSProperties
         }
       >
-        <HeroBar fallback="/watch" onMore={() => setMenu(true)} />
+        <HeroBar fallback="/watch" onMore={() => setMenu(true)} mini={{ title: show.title, art: posterSrc, artShape: "poster" }} />
         {/* Laid out like a book's page. */}
         <div className="book-hero">
           <Poster kind="show" id={show.id} hash={show.posterHash} color={show.color} title={show.title} sub={show.year} />

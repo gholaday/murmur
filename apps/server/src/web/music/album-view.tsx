@@ -66,7 +66,7 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
           } as React.CSSProperties
         }
       >
-        <HeroBar fallback="/music" onMore={() => setMenu(true)} />
+        <HeroBar fallback="/music" onMore={() => setMenu(true)} mini={{ title: album.title, art: coverSrc }} />
         <div className="book-hero">
           <Cover src={coverSrc} color={album.coverColor} title={album.title} subtitle={album.artist} large />
           <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
@@ -152,7 +152,7 @@ export function ArtistView({ artist }: { artist: ArtistDetail }) {
 
   return (
     <>
-      <BackRow fallback="/music">
+      <BackRow fallback="/music" mini={{ title: artist.name, art: artistImage(artist, 600), artShape: "round" }}>
         <button type="button" className="icon-btn" aria-label="Artist options" onClick={() => setMenu(true)}>
           <MoreIcon />
         </button>

@@ -68,6 +68,8 @@ export function NestedScreen({
   refreshControl,
   after,
   backdrop,
+  bar,
+  onScroll,
   children,
 }: {
   title?: string;
@@ -77,6 +79,9 @@ export function NestedScreen({
   after?: React.ReactNode;
   /** Behind the top of the page and the status bar, e.g. a HeroBackdrop. */
   backdrop?: React.ReactNode;
+  /** Over the top of the page, e.g. a MiniHeadBar, fed by `onScroll`. */
+  bar?: React.ReactNode;
+  onScroll?: React.ComponentProps<typeof ScrollView>["onScroll"];
   children: React.ReactNode;
 }) {
   const t = useTheme();
@@ -84,11 +89,18 @@ export function NestedScreen({
   const bottom = useBottomPad();
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: top, paddingBottom: bottom }} refreshControl={refreshControl} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: top, paddingBottom: bottom }}
+        refreshControl={refreshControl}
+        keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={onScroll ? 16 : undefined}
+      >
         {backdrop}
         <BackRow title={title} sub={sub} right={right} />
         {children}
       </ScrollView>
+      {bar}
       <BottomMiniPlayer />
       {after}
     </View>

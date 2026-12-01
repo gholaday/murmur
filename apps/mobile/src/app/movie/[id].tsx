@@ -5,7 +5,8 @@ import { apiPaths, duration, type MovieDetail, pastStart, resolutionLabel, timeL
 import { CheckIcon, MoreIcon } from "@/components/icons";
 import { PAD, Shelf, useShelfWidth } from "@/components/library";
 import { BottomMiniPlayer } from "@/components/mini-player";
-import { Empty, NestedFallback, SectionTitle, useBackIfFocused, useBottomPad, useTopInset } from "@/components/page";
+import { MiniHeadBar, MiniHeadSource, useMiniHead, useMiniHeadHeight } from "@/components/mini-head";
+import { Empty, NestedFallback, SectionTitle, useBackIfFocused, useBottomPad } from "@/components/page";
 import { Card } from "@/components/settings";
 import { Sheet, SheetItem } from "@/components/sheet";
 import { HeroBones } from "@/components/hero";
@@ -63,7 +64,9 @@ function MovieView({ movie }: { movie: MovieDetail }) {
   const [sheet, setSheet] = useState<null | "menu" | "version">(null);
   const [expanded, setExpanded] = useState(false);
   const backIfHere = useBackIfFocused();
-  const top = useTopInset();
+  const mini = useMiniHead();
+  // The collection's shelf lands just under the slim bar, which shows by then.
+  const top = useMiniHeadHeight();
   const scroll = useRef<ScrollViewInstance>(null);
   // Where the collection's shelf is, for its name in the header to scroll to.
   const [collectionY, setCollectionY] = useState(0);
@@ -89,36 +92,46 @@ function MovieView({ movie }: { movie: MovieDetail }) {
   const mark = (done: boolean) =>
     markWatched([{ id: movie.id, durationSec: version.durationSec, progress: movie.progress }], done, done ? "Marked as watched" : "Marked as not watched");
 
+  const moreButton = (
+    <IconButton label="More options" onPress={() => setSheet("menu")} style={{ marginRight: -10 }}>
+      <MoreIcon color={t.text} />
+    </IconButton>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: bottomPad }} keyboardShouldPersistTaps="handled">
-        <WatchHero
-          kind="movie"
-          id={movie.id}
-          title={movie.title}
-          posterHash={movie.posterHash}
-          color={movie.color}
-          art={art}
-          facts={facts}
-          above={
-            movie.collection?.items.length ? (
-              <Pressable
-                accessibilityRole="link"
-                accessibilityHint="Scrolls to the collection"
-                onPress={() => scroll.current?.scrollTo({ y: collectionY - top, animated: true })}
-                hitSlop={6}
-                style={{ marginTop: 14 }}
-              >
-                <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: t.accent }}>{movie.collection.name}</Text>
-              </Pressable>
-            ) : undefined
-          }
-          right={
-            <IconButton label="More options" onPress={() => setSheet("menu")} style={{ marginRight: -10 }}>
-              <MoreIcon color={t.text} />
-            </IconButton>
-          }
-        />
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: bottomPad }}
+        keyboardShouldPersistTaps="handled"
+        onScroll={mini.onScroll}
+        scrollEventThrottle={16}
+      >
+        <MiniHeadSource head={mini}>
+          <WatchHero
+            kind="movie"
+            id={movie.id}
+            title={movie.title}
+            posterHash={movie.posterHash}
+            color={movie.color}
+            art={art}
+            facts={facts}
+            above={
+              movie.collection?.items.length ? (
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityHint="Scrolls to the collection"
+                  onPress={() => scroll.current?.scrollTo({ y: collectionY - top, animated: true })}
+                  hitSlop={6}
+                  style={{ marginTop: 14 }}
+                >
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: t.accent }}>{movie.collection.name}</Text>
+                </Pressable>
+              ) : undefined
+            }
+            right={moreButton}
+          />
+        </MiniHeadSource>
 
         <View style={{ flexDirection: "row", gap: 10, marginTop: 22 }}>
           <WidePlayButton
@@ -169,6 +182,7 @@ function MovieView({ movie }: { movie: MovieDetail }) {
 
         <FileDetails file={version.file} />
       </ScrollView>
+      <MiniHeadBar head={mini} title={movie.title} art={posterPath} shape="poster" right={moreButton} />
 
       <BottomMiniPlayer />
       <Sheet open={sheet === "version"} onClose={() => setSheet(null)} title="Version">
