@@ -24,6 +24,8 @@ const subscribeDocked = (onChange: () => void) => {
   return () => mq.removeEventListener("change", onChange);
 };
 
+export const isDocked = (): boolean => window.matchMedia(DOCKED).matches;
+
 /** Whether the player opens as a side panel (wide windows) rather than over the page. */
 export const useDocked = (): boolean =>
   useSyncExternalStore(subscribeDocked, () => window.matchMedia(DOCKED).matches, () => false);

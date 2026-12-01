@@ -51,7 +51,7 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
   const onPlay = () => {
     if (from) return p.toggle();
     p.playMusic(source, -1);
-    p.setExpanded(true);
+    p.openPlayer();
   };
 
   return (
@@ -111,7 +111,7 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
                   <span className="track-num-play">{nowId === t.id && playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}</span>
                 </button>
                 <span className="track-main">
-                  <button type="button" className="track-title" onClick={() => p.playMusic(source, album.tracks.indexOf(t))}>
+                  <button type="button" className="track-title" onClick={() => (nowId === t.id ? p.toggle() : p.playMusic(source, album.tracks.indexOf(t)))}>
                     {t.title}
                   </button>
                   {guestArtist(t, album.artistId) ? (
@@ -192,7 +192,6 @@ export function ArtistView({ artist }: { artist: ArtistDetail }) {
                 key={t.id}
                 track={t}
                 onPlay={() => p.playMusic({ kind: "artist", refId: artist.id, title: artist.name, tracks: artist.appearsOn }, artist.appearsOn.indexOf(t))}
-                from={{ kind: "artist", refId: artist.id }}
               />
             ))}
           </div>

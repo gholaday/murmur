@@ -108,11 +108,12 @@ export const RepeatOneIcon = (p: IconProps) => (
     <path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3M11 10h1v4" />
   </Icon>
 );
-/** A window with a panel on its right: opens the player beside the page. */
-export const PanelIcon = (p: IconProps) => (
+/** A window with a side panel; `open` fills the panel. */
+export const PanelIcon = ({ open, ...p }: IconProps & { open?: boolean }) => (
   <Icon {...p}>
     <rect x="3" y="4" width="18" height="16" rx="2.5" />
     <path d="M14 4v16" />
+    {open ? <path d="M14 4h4.5A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14z" fill="currentColor" /> : null}
   </Icon>
 );
 

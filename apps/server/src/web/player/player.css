@@ -72,7 +72,6 @@
   .mini:hover .mini-bar, .mini:has(:focus-visible) .mini-bar { opacity: 0; }
 }
 
-.mini-panel { display: none; }
 /* Sleep is for phones and tablets: a wide window with a mouse leaves it out. */
 @media (min-width: 900px) and (hover: hover) {
   .player-tiles .tile-sleep { display: none; }
@@ -81,53 +80,137 @@
 }
 
 /*
- * Wide windows: the open player is a panel on the right, and the page makes room for it instead of
- * hiding behind it. Closed, it's the mini player as usual, which gains a button to open the panel.
- * The width matches useDocked in css-vars.ts.
+ * Wide windows: a solid bar along the bottom holds every control (PlayerBar), and the open player
+ * is a panel on the right above it, showing what's playing and the queue. The page makes room for
+ * both instead of hiding behind them. The width matches useDocked in css-vars.ts.
  */
 @media (min-width: 1200px) {
-  :root { --panel-w: 384px; }
-  .mini-panel { display: flex; }
-  .shell.panel-open .mini { display: none; }
+  :root {
+    --panel-w: 384px;
+    --bar-h: 84px;
+    /* One curve for the panel and the page moving with it, so no gap opens between them. */
+    --panel-ease: cubic-bezier(0.3, 0, 0.2, 1);
+    /* Four arrows pointing out to the corners: opens the player, on the bars' covers. */
+    --expand-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7'/%3E%3C/svg%3E");
+  }
+  .shell.has-player .page { padding-bottom: calc(var(--bar-h) + 40px); }
+  /* The page slides over as the panel opens and closes: margins it can animate between (not `auto`). */
+  .shell .page { margin-right: 0; transition: margin 0.22s var(--panel-ease); }
+  .panel-resizing .shell .page { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .shell .page { transition: none; } }
   .shell.panel-open .page {
     margin-left: calc(var(--side-w) + max(0px, (100vw - var(--side-w) - var(--panel-w) - 1080px) / 2));
     margin-right: var(--panel-w);
-    padding-bottom: 48px;
   }
+  .pbar {
+    position: fixed;
+    z-index: 31;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--bar-h);
+    display: grid;
+    /* The middle stays narrow enough that the song on the left gets room for a full title. */
+    grid-template-columns: minmax(0, 1fr) min(520px, 38%) minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+    padding: 0 16px;
+    background: var(--nav);
+    border-top: 1px solid var(--line);
+  }
+  .pbar-open { display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; text-align: left; }
+  .pbar-open .mini-cover { width: 52px; }
+  .pbar-open .mini-text { flex: 1; }
+  /* The song is a link to its album, show or book, underlined on hover like one. */
+  .pbar-open { color: inherit; text-decoration: none; }
+  /* On the copies too: an underline doesn't reach into the scrolling track by itself. */
+  .pbar-open:hover .mini-title :is(.marquee, .marquee-track > span) { text-decoration: underline; }
+  .pbar-center { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .pbar-controls { display: flex; align-items: center; gap: 6px; }
+  .pbar-controls .icon-btn.dim { color: var(--muted); }
+  .pbar-controls .icon-btn.on { color: var(--accent); }
+  .pbar-play { width: 40px; height: 40px; margin: 0 4px; border-radius: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--accent); color: var(--on-accent); }
+  /* The bar's seek bar has its times at either end, and no chapter line. */
+  .pbar .player-scrub { width: 100%; padding: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+  .pbar .scrub-wrap { grid-row: 1; grid-column: 2; }
+  /* A block, so the wrap is exactly the input's 20px and the times centre on the line drawn in it. */
+  .pbar .scrubber { display: block; }
+  .pbar .player-times { display: contents; font-size: 11px; }
+  .pbar .player-times > :first-child { grid-row: 1; grid-column: 1; min-width: 36px; text-align: right; }
+  .pbar .player-times > :nth-child(2) { display: none; }
+  .pbar .player-times > :last-child { grid-row: 1; grid-column: 3; min-width: 36px; }
+  .pbar-end { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+  .pbar-speed { height: 32px; padding: 0 10px; border-radius: 16px; font-size: 13px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .pbar-speed:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .pbar-speed[aria-pressed="true"] { color: var(--accent); }
+  /* One width for 1× through 2.25×, so changing it doesn't shift the bar or its popover. */
+  .pbar-speed:not(.pbar-sleep) { min-width: 58px; justify-content: center; }
+  .pbar-sleep { display: inline-flex; align-items: center; gap: 6px; }
+  /* Speed and Sleep open a card right above their button, pointing at it; the page stays usable. */
+  .pbar-pop-wrap { position: relative; display: inline-flex; }
+  .pbar-pop {
+    position: absolute; bottom: calc(100% + 22px); left: 50%; translate: -50% 0; z-index: 5;
+    /* Lighter than the panel it covers, with a clear edge, so the rows behind don't read as bleeding into it. */
+    --pop-bg: color-mix(in srgb, var(--surface) 92%, var(--text));
+    --pop-edge: color-mix(in srgb, var(--text) 14%, transparent);
+    background: var(--pop-bg); border: 1px solid var(--pop-edge); border-radius: 14px;
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--bg) 55%, transparent), 0 16px 40px rgb(0 0 0 / 0.6); padding: 8px 6px;
+    animation: pbar-pop-in 140ms ease-out;
+  }
+  .pbar-pop::after {
+    content: ""; position: absolute; bottom: -7px; left: 50%; width: 12px; height: 12px; margin-left: -6px;
+    background: var(--pop-bg); border-right: 1px solid var(--pop-edge); border-bottom: 1px solid var(--pop-edge); rotate: 45deg;
+  }
+  .pbar-pop-title { padding: 6px 12px 8px; }
+  .pbar-pop { min-width: 180px; }
+  .pbar-pop .sheet-item { min-height: 36px; padding-inline: 12px; border-radius: 8px; font-size: 14px; }
+  /* A small rise, no fade: a fading card shows the rows behind it whenever its first frames stall. */
+  @keyframes pbar-pop-in { from { translate: -50% 4px; } }
+  @media (prefers-reduced-motion: reduce) { .pbar-pop { animation: none; } }
+  /* Sleep and Speed sit together; volume keeps a little room from them. */
+  .pbar .vol-row { width: 150px; padding: 0; margin-left: 10px; }
+  .pbar-panel { color: var(--text-2); }
+  .pbar-panel.on { color: var(--accent); }
+  .pbar :is(.icon-btn, .mini-skip, .pbar-play) { transition: transform 120ms ease, color 200ms ease; }
+  .pbar :is(.icon-btn, .mini-skip, .pbar-play):active { transform: scale(0.88); }
   .player.docked {
     z-index: 30;
     left: auto;
+    bottom: var(--bar-h);
     width: var(--panel-w);
     border-left: 1px solid var(--line);
-    animation: panel-in 0.22s ease-out;
+    animation: panel-in 0.22s var(--panel-ease);
   }
-  .player.docked.closing { animation: panel-out var(--player-close) ease-in forwards; }
+  .player.docked.closing { animation: panel-out var(--player-close) var(--panel-ease) forwards; }
+  /*
+   * The panel's scrollbar: slim, no arrows, and only there while the pointer is over the panel or
+   * it's scrolling, like the shelves' (.scroll-track). The thumb is drawn in currentColor so it can
+   * fade as a colour transition; what's inside sets its text colour back.
+   */
+  .player.docked { color: transparent; transition: color 300ms ease; }
+  .player.docked > * { color: var(--text); }
+  .player.docked:hover, .player.docked.scrolling { color: color-mix(in srgb, var(--text) 22%, transparent); }
+  .player.docked::-webkit-scrollbar { width: 6px; }
+  /* Its room is kept even when nothing scrolls, so a longer list (Album, then Artist) doesn't narrow the cover. */
+  .player.docked { scrollbar-gutter: stable; }
+  .player.docked::-webkit-scrollbar-track { background: transparent; }
+  .player.docked::-webkit-scrollbar-thumb { border-radius: 3px; box-shadow: inset 0 0 0 6px; }
+  .player.docked::-webkit-scrollbar-button { display: none; }
   .player.docked .player-top { grid-template-columns: 1fr auto; gap: 4px; padding: 12px 12px 0 24px; }
-  /* A solid bar along the panel's bottom, in the panel's own bottom colour, with close at its left;
-     what scrolls ends above it instead of showing through. */
-  .player.docked { padding-bottom: 56px; }
-  .panel-foot {
-    position: fixed;
-    z-index: 3;
-    right: 0;
-    bottom: 0;
-    width: var(--panel-w);
-    height: 56px;
-    display: flex;
-    align-items: center;
-    padding: 0 12px;
-    background: color-mix(in srgb, var(--tint) var(--tint-bottom), var(--bg));
-  }
+  .panel-title { margin: 0; font-size: 15px; font-weight: 700; }
   .player.docked .player-top .chips { margin: 0; box-shadow: none; }
-  /* The cover grows and shrinks with the panel. */
-  /* The cover, title and bar stay at the top and the controls sit at the bottom, with or without tiles under them. */
+  /* The Queue tab: where the songs come from and Clear, then the running list. */
+  .panel-queue { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 16px 24px; }
+  .panel-queue .panel-list-head { font-size: 12px; color: var(--muted); }
+  .panel-queue .queue-row { background: none; }
+  /* The cover grows and shrinks with the panel, and the list under it scrolls with the panel. */
   .player.docked .player-main { flex: 1; max-width: none; padding: 0 24px 24px; }
-  .player.docked .player-main > .player-controls { margin-top: auto; }
   .player.docked .player-cover-wrap { max-width: 46vh; }
   .player.docked .player-main > .player-from { margin-top: 18px; }
   .player.docked .player-cover-wrap { margin-top: 14px; }
-  .player.docked .play-btn { width: 68px; height: 68px; border-radius: 34px; }
-  .player.docked .player-tiles { margin-top: 0; padding: 0 24px 24px; }
+  .panel-list { margin: 24px -8px 0; }
+  .panel-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 0 8px; }
+  .panel-list .chips { margin: 0 8px 8px; box-shadow: none; }
   .player.docked > .float-card { position: absolute; left: 16px; right: 16px; }
   /* The panel's sheets (sleep, chapters, bookmarks, ⋮) rise from its bottom at its width, as on a phone, not as dialogs mid-screen. */
   .player.docked .sheet { margin: auto 0 0 auto; width: var(--panel-w); max-width: none; max-height: 75dvh; border-radius: 20px 20px 0 0; }
@@ -135,23 +218,43 @@
   .player.docked .sheet.sheet-closing { transform: translateY(100%) !important; opacity: 1; transition: transform 0.18s ease-in; }
   /* The left edge drags to resize (PanelResizer); a line shows on hover and while dragging. */
   .panel-resize { position: sticky; z-index: 2; top: 0; flex-shrink: 0; height: 0; overflow: visible; cursor: col-resize; touch-action: none; }
-  .panel-resize::before { content: ""; position: absolute; top: 0; left: -4px; width: 8px; height: 100vh; cursor: col-resize; }
-  .panel-resize::after { content: ""; position: absolute; top: 0; left: -1px; width: 2px; height: 100vh; background: var(--accent); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
+  /* The panel's height, which stops at the bar; a full 100vh would make an empty panel scroll. */
+  .panel-resize::before { content: ""; position: absolute; top: 0; left: -4px; width: 8px; height: calc(100dvh - var(--bar-h)); cursor: col-resize; }
+  .panel-resize::after { content: ""; position: absolute; top: 0; left: -1px; width: 2px; height: calc(100dvh - var(--bar-h)); background: var(--accent); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
   .panel-resize:hover::after, .panel-resize:focus-visible::after, .panel-resizing .panel-resize::after { opacity: 1; }
   .panel-resize:focus-visible { outline: none; }
   /* While dragging, the page doesn't select text. (Touching the panel's animation here would replay its slide-in.) */
   .panel-resizing { cursor: col-resize; user-select: none; }
 }
-@keyframes panel-in { from { transform: translateX(32px); opacity: 0; } }
-@keyframes panel-out { to { transform: translateX(32px); opacity: 0; } }
+/*
+ * The side panel's lists under an episode or a song (its show's episodes, its album, its artist's
+ * albums): rows like the chapter list's. The number column shows play on hover (or the playing
+ * bars), and the length or year at the end gives way to the row's buttons.
+ */
+.panel-rows { list-style: none; margin: 0; padding: 0; }
+.panel-row { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.panel-row-open { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 12px; text-align: left; color: inherit; text-decoration: none; }
+.panel-row-play { display: none; color: var(--text); }
+.panel-row:is(:hover, :focus-within) .panel-row-play { display: block; }
+.panel-row:is(:hover, :focus-within) .panel-row-num { display: none; }
+.panel-row-open[aria-current="true"] .chapter-title { color: var(--accent); font-weight: 700; }
+.panel-row.done .chapter-title { color: var(--muted); }
+.panel-row-cover { width: 36px; border-radius: 6px; flex-shrink: 0; }
+.panel-row-end { flex-shrink: 0; }
+.panel-row-actions { display: none; flex-shrink: 0; align-items: center; }
+.panel-row:is(:hover, :focus-within) .panel-row-actions { display: flex; }
+.panel-row:is(:hover, :focus-within) .panel-row-end { display: none; }
 
-/* The panel's Queue tab: the item playing on a card, then the running list. */
-.panel-queue { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 20px 24px; }
-.panel-now { display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--text) 7%, transparent); }
-.panel-now .mini-text { flex: 1; }
-.panel-play { width: 40px; height: 40px; border-radius: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--accent); color: var(--on-accent); }
-.panel-queue-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-top: 10px; font-size: 12px; color: var(--muted); }
-.panel-queue .queue-row { background: none; }
+/* Firefox has no ::-webkit-scrollbar; its thin bar has no arrows already. */
+@supports not selector(::-webkit-scrollbar) {
+  @media (min-width: 1200px) {
+    .player.docked { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+    .player.docked:hover, .player.docked.scrolling { scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
+  }
+}
+/* The side panel slides its whole width in from the right edge and back out, no fade. */
+@keyframes panel-in { from { transform: translateX(100%); } }
+@keyframes panel-out { to { transform: translateX(100%); } }
 
 [data-loading] { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
@@ -267,8 +370,8 @@
 .player :is(.icon-btn, .skip-btn, .play-btn, .tile, .like-btn), .mini :is(.icon-btn, .mini-skip) { transition: transform 120ms ease, color 200ms ease; }
 .player :is(.icon-btn, .skip-btn, .play-btn, .tile, .like-btn):active, .mini :is(.icon-btn, .mini-skip):active { transform: scale(0.88); }
 /* Shuffle and repeat show a small accent dot under them while on. */
-.player-controls .icon-btn.on { position: relative; }
-.player-controls .icon-btn.on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--accent); }
+:is(.player-controls, .pbar-controls) .icon-btn.on { position: relative; }
+:is(.player-controls, .pbar-controls) .icon-btn.on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .player :is(.icon-btn, .skip-btn, .play-btn, .tile, .like-btn), .mini :is(.icon-btn, .mini-skip) { transition: none; } }
 
 /*

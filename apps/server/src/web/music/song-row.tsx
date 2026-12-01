@@ -6,8 +6,7 @@ import { Credit } from "./credit";
 import { Cover } from "../cover";
 import { Mixer } from "../mixer";
 import { PauseIcon, PlayIcon } from "../icons";
-import { useNowPlaying, usePlayerControls, usePlayerSelect } from "../player/engine";
-import type { UpNextSource } from "@murmur/shared/client";
+import { useNowPlaying, usePlayerControls } from "../player/engine";
 import { DragHandle, type useSortable } from "../sortable";
 import { LikeButton } from "./likes";
 import { SongMenuButton } from "./song-menu";
@@ -20,22 +19,19 @@ import { SongMenuButton } from "./song-menu";
 export function SongRow({
   track,
   onPlay,
-  from,
   menuExtra,
   sortable,
 }: {
   track: TrackDto;
   onPlay?: () => void;
-  /** The list `onPlay` plays: while the song plays from it, the row pauses instead. From anywhere else it starts this list. */
-  from?: Pick<UpNextSource, "kind" | "refId">;
   /** More items for the song's ⋯ menu, such as removing it from a playlist. */
   menuExtra?: (close: () => void) => React.ReactNode;
   sortable?: { list: ReturnType<typeof useSortable>; index: number };
 }) {
   const { current, playing } = useNowPlaying((n) => n.type === "track" && n.id === track.id);
   const { toggle } = usePlayerControls();
-  const fromHere = usePlayerSelect((s) => !!from && s.isPlayingFrom(from.kind, from.refId));
-  const toggles = current && fromHere;
+  // The song that's on pauses and resumes from any list it's in.
+  const toggles = current;
   const body = (
     <>
       <span className="thumb-wrap">

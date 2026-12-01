@@ -325,7 +325,7 @@ export function PlaylistView({
   // Starting the playlist opens the full player; pausing and resuming leave it as it is.
   const onPlay = () => {
     if (from) return player.toggle();
-    void play(-1).then(() => player.setExpanded(true));
+    void play(-1).then(() => player.openPlayer());
   };
 
   const actions = usePlaylistMenu(playlist, {
@@ -431,7 +431,6 @@ export function PlaylistView({
                   key={t.id}
                   track={t}
                   onPlay={() => void play(i)}
-                  from={ref}
                   sortable={liked ? undefined : { list: sortable, index: i }}
                   menuExtra={liked ? undefined : (close) => (
                     <SheetItem

@@ -10,8 +10,8 @@ import { REPEAT_MODES, type RepeatMode } from "./music";
 export const MIN_SPEED = 0.5;
 /** The app's player (expo-audio) can't go faster, so the web player stops there too. */
 export const MAX_SPEED = 2;
-/** The − and + buttons jump by this. */
-export const SPEED_STEP = 0.25;
+/** The speeds to pick from, slowest first. */
+export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 /**
  * A title too long for its line scrolls at a steady reading speed, so a long one takes longer

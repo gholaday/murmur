@@ -12,16 +12,13 @@ import {
   bookmarkNear,
   bookmarkSpot,
   chapterAt,
-  clampSpeed,
   clock,
   type EpisodeAdsDto,
   FALLBACK_TINT,
-  MAX_SPEED,
-  MIN_SPEED,
   SLEEP_MINUTES,
   sleepLabel,
   showMarkPlayed,
-  SPEED_STEP,
+  SPEEDS,
   speedText,
   thirdTile,
   timeLeft,
@@ -37,13 +34,11 @@ import {
   CloseIcon,
   DownIcon,
   ListIcon,
-  MinusIcon,
   MoonIcon,
   MoreIcon,
   NextChapterIcon,
   PauseIcon,
   PlayIcon,
-  PlusIcon,
   PrevChapterIcon,
   QueueIcon,
   RepeatIcon,
@@ -130,7 +125,6 @@ function PlayerScreen({ item }: { item: Playable }) {
   const [editingBookmark, setEditingBookmark] = useState<{ bookmark: BookmarkDto; isNew: boolean } | null>(null);
   const bookmarks = useBookmarks(item.type, item.id);
   const [scrub, setScrub] = useState<number | null>(null);
-  const [speedDraft, setSpeedDraft] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [titleY, setTitleY] = useState(0);
   const titleRef = useRef<ViewInstance>(null);
@@ -186,8 +180,7 @@ function PlayerScreen({ item }: { item: Playable }) {
     chapter && multiChapter && !segmented ? { start: chapter.startSec, end: chapter.endSec } : { start: 0, end: item.durationSec || 0 };
   const spanLen = Math.max(1, span.end - span.start);
   const within = (at: number) => Math.min(spanLen, Math.max(0, at - span.start));
-  const speed = speedDraft ?? p.speed;
-  // Reset and the step buttons tick like any other choice; the slider stays quiet while it moves.
+  // A speed ticks like any other choice.
   const pickSpeed = (v: number) => {
     selectHaptic();
     setSpeed(v);
@@ -528,40 +521,9 @@ function PlayerScreen({ item }: { item: Playable }) {
       ) : null}
 
       <Sheet open={sheet === "speed"} onClose={() => setSheet(null)} title="Playback speed">
-        <View style={{ paddingHorizontal: 12, paddingBottom: 8, gap: 12 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={{ fontFamily: fonts.extrabold, fontSize: 28, color: t.text }}>{speedText(speed)}</Text>
-            {speed !== 1 ? (
-              <Pressable onPress={() => pickSpeed(1)} hitSlop={8}>
-                <Text style={{ fontFamily: fonts.bold, color: t.accent }}>Reset</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <StepButton label={`Slower by ${SPEED_STEP}`} disabled={p.speed <= MIN_SPEED} onPress={() => pickSpeed(clampSpeed(p.speed - SPEED_STEP))}>
-              <MinusIcon size={20} color={t.text} />
-            </StepButton>
-            <Slider
-              accessibilityLabel="Playback speed"
-              style={{ flex: 1, height: 40 }}
-              minimumValue={MIN_SPEED}
-              maximumValue={MAX_SPEED}
-              step={0.05}
-              value={p.speed}
-              minimumTrackTintColor={t.accent}
-              maximumTrackTintColor={t.track}
-              thumbTintColor={t.accent}
-              onValueChange={(v) => setSpeedDraft(clampSpeed(v))}
-              onSlidingComplete={(v) => {
-                setSpeed(clampSpeed(v));
-                setSpeedDraft(null);
-              }}
-            />
-            <StepButton label={`Faster by ${SPEED_STEP}`} disabled={p.speed >= MAX_SPEED} onPress={() => pickSpeed(clampSpeed(p.speed + SPEED_STEP))}>
-              <PlusIcon size={20} color={t.text} />
-            </StepButton>
-          </View>
-        </View>
+        {SPEEDS.map((s) => (
+          <SheetItem key={s} label={speedText(s)} active={s === p.speed} onPress={choose(() => pickSpeed(s))} />
+        ))}
       </Sheet>
 
       <Sheet open={sheet === "sleep"} onClose={() => setSheet(null)} title="Sleep timer">
@@ -831,29 +793,5 @@ function MoreItems({ item, close, ads, openAds }: { item: Playable; close: () =>
       )}
       <SheetItem label="Stop playback" danger onPress={choose(stop)} />
     </>
-  );
-}
-
-
-function StepButton({ label, disabled, onPress, children }: { label: string; disabled?: boolean; onPress: () => void; children: React.ReactNode }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        width: 44,
-        height: 44,
-        borderRadius: 12,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: pressed ? t.surface2 : t.chip,
-        opacity: disabled ? 0.4 : 1,
-      })}
-    >
-      {children}
-    </Pressable>
   );
 }

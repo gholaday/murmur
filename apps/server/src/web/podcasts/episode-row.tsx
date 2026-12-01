@@ -30,7 +30,7 @@ export function useEpisodePlay(episode: EpisodeWithShow) {
   const onPlay = () => {
     if (current) return player.toggle();
     player.play(episodeToPlayable(episode), played ? 0 : undefined);
-    player.setExpanded(true);
+    player.openPlayer();
   };
   return { current, playing, loading, played, dur, position, time, onPlay };
 }
@@ -163,9 +163,67 @@ export function EpisodeActions({
   /** Called after played changes so the list can refresh. */
   onChanged?: () => void;
 }) {
-  const player = usePlayerControls();
   const { current, played, dur } = play;
-  const queued = usePlayerSelect((s) => s.isWaiting({ itemType: "episode", itemId: episode.id }));
+  const toggles = useEpisodeToggles(episode.id, {
+    current,
+    played,
+    finished: !!episode.progress?.finished,
+    dur,
+    onChanged,
+  });
+
+  return (
+    <div className="episode-actions">
+      <EpisodePlayPill play={play} />
+      <EpisodeToggleButtons finished={!!episode.progress?.finished} toggles={toggles} current={current} />
+    </div>
+  );
+}
+
+/** An episode's queue and played buttons, wherever it's listed. */
+export function EpisodeToggleButtons({
+  finished,
+  toggles,
+  current,
+}: {
+  finished: boolean;
+  toggles: ReturnType<typeof useEpisodeToggles>;
+  current: boolean;
+}) {
+  const { queued, busy, toggleQueue, togglePlayed } = toggles;
+  return (
+    <>
+      <button
+        type="button"
+        className="episode-icon"
+        aria-label={queued ? "Remove from queue" : "Add to queue"}
+        aria-pressed={queued}
+        disabled={busy || current}
+        onClick={() => void toggleQueue()}
+      >
+        <QueueAddIcon size={20} queued={queued} />
+      </button>
+      <button
+        type="button"
+        className="episode-icon"
+        aria-label={finished ? "Mark unplayed" : "Mark played"}
+        aria-pressed={finished}
+        disabled={busy}
+        onClick={() => void togglePlayed()}
+      >
+        <PlayedIcon size={20} played={finished} />
+      </button>
+    </>
+  );
+}
+
+/** Adding an episode to the queue (or taking it out) and marking it played (or not), with a toast for each. */
+export function useEpisodeToggles(
+  episodeId: string,
+  { current, played, finished, dur, onChanged }: { current: boolean; played: boolean; finished: boolean; dur: number; onChanged?: () => void },
+) {
+  const player = usePlayerControls();
+  const queued = usePlayerSelect((s) => s.isWaiting({ itemType: "episode", itemId: episodeId }));
   const [busy, setBusy] = useState(false);
 
   const run = async (fn: () => Promise<unknown>, done: string) => {
@@ -183,40 +241,16 @@ export function EpisodeActions({
 
   const toggleQueue = () =>
     queued
-      ? run(async () => player.removeWaiting({ itemType: "episode", itemId: episode.id }), "Removed from queue")
-      : run(() => player.addToUpNext({ itemType: "episode", itemId: episode.id }, "last"), "Added to queue");
+      ? run(async () => player.removeWaiting({ itemType: "episode", itemId: episodeId }), "Removed from queue")
+      : run(() => player.addToUpNext({ itemType: "episode", itemId: episodeId }, "last"), "Added to queue");
 
   const togglePlayed = () =>
     run(async () => {
-      const finished = current ? !played : !episode.progress?.finished;
+      const next = current ? !played : !finished;
       // The player saves the one it has loaded; the refresh after this waits for either save.
-      if (current) await player.markCurrent(finished);
-      else await setFinished("episode", episode.id, dur, finished);
-    }, episode.progress?.finished ? "Marked as unplayed" : "Marked as played");
+      if (current) await player.markCurrent(next);
+      else await setFinished("episode", episodeId, dur, next);
+    }, finished ? "Marked as unplayed" : "Marked as played");
 
-  return (
-    <div className="episode-actions">
-      <EpisodePlayPill play={play} />
-      <button
-        type="button"
-        className="episode-icon"
-        aria-label={queued ? "Remove from queue" : "Add to queue"}
-        aria-pressed={queued}
-        disabled={busy || current}
-        onClick={() => void toggleQueue()}
-      >
-        <QueueAddIcon size={20} queued={queued} />
-      </button>
-      <button
-        type="button"
-        className="episode-icon"
-        aria-label={episode.progress?.finished ? "Mark unplayed" : "Mark played"}
-        aria-pressed={!!episode.progress?.finished}
-        disabled={busy}
-        onClick={() => void togglePlayed()}
-      >
-        <PlayedIcon size={20} played={!!episode.progress?.finished} />
-      </button>
-    </div>
-  );
+  return { queued, busy, toggleQueue, togglePlayed };
 }

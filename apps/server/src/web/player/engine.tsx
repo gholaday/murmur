@@ -39,6 +39,8 @@ import { useBookmarkSync } from "../bookmarks";
 import { CastMedia, MEDIA_EVENTS, type MediaEventName, stopCasting, useCast } from "../cast/cast";
 import { getJson, removeKey, setJson } from "../storage";
 import { adPrefsStore } from "./ad-prefs";
+import { isDocked } from "../css-vars";
+import { readPanel } from "./panel-state";
 import { effectiveVolume, volumeStore } from "./volume";
 
 // The web's side of the shared player (packages/shared/src/player-core.ts): two <audio> elements
@@ -266,6 +268,8 @@ export interface PlayerApi extends Omit<PlayerState, "ads"> {
   /** Points the browser's media controls back at the audio player, once a video has let go of them. */
   claimMediaSession: () => void;
   setExpanded: (open: boolean) => void;
+  /** Opens the full player as something starts; on a wide window, not if you closed the side panel. */
+  openPlayer: () => void;
   /** Marks the current item finished (or not) and saves it; resolves once saved. */
   markCurrent: (finished: boolean) => Promise<void>;
   /** Saves where it was and unloads; resolves once that save is done (signing out waits for it). */
@@ -501,6 +505,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setSkip: core.setSkip,
       claimMediaSession,
       setExpanded,
+      openPlayer() {
+        if (!(isDocked() && readPanel() === "closed")) setExpanded(true);
+      },
       async markCurrent(finished: boolean) {
         await core.markCurrent(finished);
         // A finish refreshes the pages as it saves; back to the start needs it here.

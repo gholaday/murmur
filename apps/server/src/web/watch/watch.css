@@ -76,7 +76,8 @@ button.setting-link { width: 100%; text-align: left; color: inherit; }
 .vol-row .scrubber::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4px; }
 .vol-row .scrubber::-moz-range-thumb { width: 12px; height: 12px; }
 .vol-row > svg { flex-shrink: 0; }
-@media (hover: none) and (pointer: coarse) { .vol, .vol-row { display: none; } }
+/* Phones set volume with their own buttons: a touch screen or a phone-width window gets no slider. */
+@media (hover: none) and (pointer: coarse), (max-width: 899px) { .vol, .vol-row { display: none; } }
 .vp-over .vol { --text: #fff; }
 .vp-tiles { position: relative; flex-shrink: 0; padding-top: 16px; padding-bottom: 8px; }
 .vp-tiles .tile.tile-on { background: var(--accent); color: var(--on-accent); }
@@ -185,6 +186,56 @@ button.setting-link { width: 100%; text-align: left; color: inherit; }
 .vp-mini .vp-head, .vp-mini .vp-overlay, .vp-mini .vp-main, .vp-mini .vp-next { display: none; }
 .vp-mini .vp-stage { height: calc(var(--mini-h) - 16px); margin: 0; border-radius: 6px; cursor: pointer; }
 .vp-mini-row { flex: 1; min-width: 0; }
+.vp-mini-fwd { display: none; }
+/*
+ * Wide windows: the same solid bar along the whole bottom as the audio player (.pbar), with the
+ * picture and title on the left, the skips and play in the middle, and close at the right end.
+ * Progress is the thin line along its top edge.
+ */
+@media (min-width: 1200px) {
+  .mini.vp-mini {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 31;
+    max-width: none;
+    height: var(--bar-h);
+    margin: 0;
+    padding: 0 16px;
+    border-radius: 0;
+    border-top: 1px solid var(--line);
+    box-shadow: none;
+    background: var(--nav);
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr) auto auto auto minmax(0, 1fr) 120px;
+    align-items: center;
+    gap: 0 12px;
+    overflow: visible;
+  }
+  .mini.vp-mini::before { display: none; }
+  .mini.vp-mini > *, .vp-mini-row > * { grid-row: 1; }
+  .mini.vp-mini:hover, .mini.vp-mini:has(:focus-visible) { height: var(--bar-h); transform: none; box-shadow: none; }
+  .vp-mini .vp-stage { grid-column: 1; width: 120px; height: 68px; }
+  .vp-mini-row { display: contents; }
+  .vp-mini .mini-open { grid-column: 2; }
+  .vp-mini .mini-skip:not(.vp-mini-fwd) { grid-column: 3; }
+  .vp-mini .mini-play { grid-column: 4; width: 40px; height: 40px; border-radius: 20px; background: var(--accent); color: var(--on-accent); }
+  .vp-mini .mini-play svg { width: 20px; height: 20px; }
+  .vp-mini-fwd { display: flex; grid-column: 5; }
+  .vp-mini .vp-mini-close { grid-column: 7; justify-self: end; }
+  /* The line stays while hovering, which only grows the floating mini player (player.css). */
+  .vp-mini .mini-bar { top: -1px; bottom: auto; }
+  .mini.vp-mini:hover .mini-bar, .mini.vp-mini:has(:focus-visible) .mini-bar { opacity: 1; }
+  /* Hovering the picture or title shows that a click opens the player: the picture dims under an expand mark. */
+  .vp-mini .vp-stage::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
+  .vp-mini .vp-stage::before {
+    content: ""; position: absolute; z-index: 1; inset: 0; margin: auto; width: 22px; height: 22px; background: #fff; opacity: 0; transition: opacity 150ms ease; pointer-events: none;
+    mask: var(--expand-mark) center / contain no-repeat;
+  }
+  .vp-mini:has(.vp-stage:hover, .mini-open:hover, .mini-open:focus-visible) .vp-stage::after,
+  .vp-mini:has(.vp-stage:hover, .mini-open:hover, .mini-open:focus-visible) .vp-stage::before { opacity: 1; }
+  .vp-mini .mini-open:hover .mini-title :is(.marquee, .marquee-track > span) { text-decoration: underline; }
+}
 
 /* Full screen, or a phone turned sideways: the video fills the window and the controls sit over it, fading. */
 .vp.vp-over { background: #000; padding: 0; overflow: hidden; }

@@ -41,7 +41,7 @@ export function AlbumMenuItems({
         onClick={choose(async () => {
           const a = await loadAlbum(album.id);
           p.playMusic({ kind: "album", refId: a.id, title: a.title, tracks: a.tracks }, -1);
-          p.setExpanded(true);
+          p.openPlayer();
         })}
       >
         Play

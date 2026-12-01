@@ -43,7 +43,7 @@ export function BookView({ book, bookmarks: firstBookmarks }: { book: BookDetail
   const onPlay = () => {
     if (current) return player.toggle();
     player.play(bookToPlayable(book), finished ? 0 : undefined);
-    player.setExpanded(true);
+    player.openPlayer();
   };
 
   const left = timeLeft(book.durationSec, position);

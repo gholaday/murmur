@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "../toast";
 import { Cover } from "../cover";
@@ -12,17 +13,14 @@ import {
   bookmarkNear,
   bookmarkSpot,
   chapterAt,
-  clampSpeed,
   clock,
-  MAX_SPEED,
-  MIN_SPEED,
+  duration,
+  type EpisodeDto,
+  ROW_PAGE,
   showMarkPlayed,
-  SLEEP_MINUTES,
   sleepLabel,
-  SPEED_STEP,
   speedText,
   thirdTile,
-  timeLeft,
   FALLBACK_TINT,
   apiPaths,
   storageKeys,
@@ -38,13 +36,11 @@ import {
   ChevronIcon,
   DownIcon,
   ListIcon,
-  MinusIcon,
   MoonIcon,
   MoreIcon,
   NextChapterIcon,
   PauseIcon,
   PlayIcon,
-  PlusIcon,
   PrevChapterIcon,
   QueueIcon,
   RepeatIcon,
@@ -60,9 +56,18 @@ import { Credit } from "../music/credit";
 import { AD_MODES, adBreak, adModeFor, adPrefsStore, setShowMode, useAdPrefs } from "./ad-prefs";
 import { CastButton } from "../cast/cast-button";
 import { cssMs, isNarrow, useDocked } from "../css-vars";
+import { readPanel, savePanel } from "./panel-state";
+import { SleepSheet } from "./sleep-sheet";
 import { useCast } from "../cast/cast";
-import { playableHref, usePlayer, usePosition, useTint } from "./engine";
+import { playableHref, usePlayer, usePlayerControls, usePlayerSelect, usePosition, useTint } from "./engine";
 import { VolumeRow } from "./volume-control";
+import { PlayerScrub, useAdMarks } from "./scrub";
+import { SpeedSheet } from "./speed-sheet";
+import { MixerBars } from "../mixer";
+import { SongLists } from "./panel-music";
+import { EpisodeToggleButtons, useEpisodeToggles } from "../podcasts/episode-row";
+import { More, usePaged } from "../paged";
+import { RowsSkeleton } from "../skeletons";
 import { LikeButton, likeTaps, noteFetchedLike } from "../music/likes";
 
 /**
@@ -118,22 +123,6 @@ export function usePullToClose(onClose: () => void) {
     onPointerCancel: (e: React.PointerEvent) => end(e, true),
   };
   return { ref, pulled, setPulled, handlers };
-}
-
-function readPanel(): string | null {
-  try {
-    return localStorage.getItem(storageKeys.playerPanel);
-  } catch {
-    return null;
-  }
-}
-
-function savePanel(state: "open" | "closed") {
-  try {
-    localStorage.setItem(storageKeys.playerPanel, state);
-  } catch {
-    // Blocked storage: the panel just starts closed.
-  }
 }
 
 /**
@@ -223,6 +212,135 @@ function PanelResizer() {
   );
 }
 
+/** Under a book's cover in the side panel (a book has no queue): its chapters and bookmarks. */
+function BookLists({
+  multiChapter,
+  chapterIndex,
+  bookmarks,
+  onJump,
+  empty,
+}: {
+  multiChapter: boolean;
+  chapterIndex: number;
+  bookmarks: BookmarkDto[];
+  onJump: (b: BookmarkDto) => void;
+  empty: React.ReactNode;
+}) {
+  const { seek } = usePlayerControls();
+  const playing = usePlayerSelect((p) => p.playing);
+  const chapters = usePlayerSelect((p) => p.item?.chapters ?? null);
+  const [tab, setTab] = useState<"chapters" | "bookmarks">("chapters");
+  const bookmarkList = bookmarks.length ? <BookmarkRows bookmarks={bookmarks} onJump={onJump} /> : empty;
+  if (!multiChapter || !chapters) {
+    return (
+      <section className="panel-list" aria-label="Bookmarks">
+        <div className="panel-list-head">
+          <h2 className="eyebrow">Bookmarks</h2>
+        </div>
+        {bookmarkList}
+      </section>
+    );
+  }
+  return (
+    <section className="panel-list" aria-label="Chapters and bookmarks">
+      <Chips kind="tabs" label="Chapters or bookmarks">
+        <Chip selected={tab === "chapters"} onClick={() => setTab("chapters")}>
+          Chapters
+        </Chip>
+        <Chip selected={tab === "bookmarks"} onClick={() => setTab("bookmarks")}>
+          Bookmarks
+        </Chip>
+      </Chips>
+      {tab === "bookmarks" ? bookmarkList : <ChapterList chapters={chapters} current={chapterIndex} playing={playing} onPick={(sec) => seek(sec)} />}
+    </section>
+  );
+}
+
+/** Under an episode's cover in the side panel: its show's episodes, and this episode's bookmarks. */
+function EpisodeLists({
+  podcastId,
+  bookmarks,
+  onJump,
+  empty,
+}: {
+  podcastId: string;
+  bookmarks: BookmarkDto[];
+  onJump: (b: BookmarkDto) => void;
+  empty: React.ReactNode;
+}) {
+  const [tab, setTab] = useState<"episodes" | "bookmarks">("episodes");
+  return (
+    <section className="panel-list" aria-label="Episodes and bookmarks">
+      <Chips kind="tabs" label="Episodes or bookmarks">
+        <Chip selected={tab === "episodes"} onClick={() => setTab("episodes")}>
+          Episodes
+        </Chip>
+        <Chip selected={tab === "bookmarks"} onClick={() => setTab("bookmarks")}>
+          Bookmarks
+        </Chip>
+      </Chips>
+      {tab === "bookmarks" ? bookmarks.length ? <BookmarkRows bookmarks={bookmarks} onJump={onJump} /> : empty : <ShowEpisodeList podcastId={podcastId} />}
+    </section>
+  );
+}
+
+const episodeKey = (e: EpisodeDto) => e.id;
+
+function PanelEpisodeRow({ episode, current }: { episode: EpisodeDto; current: boolean }) {
+  const { playRef, toggle } = usePlayerControls();
+  const playing = usePlayerSelect((p) => current && p.playing);
+  const router = useRouter();
+  const finished = !!episode.progress?.finished;
+  // Refreshing the page reloads this list too (paged.tsx), and the show's page beside it.
+  const toggles = useEpisodeToggles(episode.id, {
+    current,
+    played: finished && !current,
+    finished,
+    dur: episode.durationSec ?? 0,
+    onChanged: () => router.refresh(),
+  });
+  return (
+    <li className={`panel-row${finished && !current ? " done" : ""}`}>
+      <button
+        type="button"
+        className="panel-row-open"
+        aria-current={current || undefined}
+        // A played one starts over, as from its row on the show's page.
+        onClick={() => (current ? toggle() : void playRef({ itemType: "episode", itemId: episode.id }, finished ? 0 : undefined))}
+      >
+        {/* The chapter list's number column: the playing bars, or play while hovering. */}
+        <span className="chapter-num">{current ? <MixerBars playing={playing} /> : <PlayIcon size={16} className="panel-row-play" />}</span>
+        <span className="chapter-title">{episode.title}</span>
+      </button>
+      <span className="panel-row-end muted small">{episode.durationSec ? duration(episode.durationSec) : null}</span>
+      <span className="panel-row-actions">
+        <EpisodeToggleButtons finished={finished} toggles={toggles} current={current} />
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The show's episodes, newest first, in rows like the chapter list's: the one playing in accent
+ * with the playing bars, played ones dimmed. Hovering a row swaps its length for queue and played.
+ */
+function ShowEpisodeList({ podcastId }: { podcastId: string }) {
+  const currentId = usePlayerSelect((p) => (p.item?.type === "episode" ? p.item.id : null));
+  const list = usePaged<EpisodeDto>(apiPaths.podcastEpisodeList(podcastId), episodeKey, ROW_PAGE);
+  return (
+    <>
+      <ol className="panel-rows">
+        {list.items.map((e) => (
+          <PanelEpisodeRow key={e.id} episode={e} current={e.id === currentId} />
+        ))}
+      </ol>
+      <More more={list.more} failed={list.failed} loadMore={list.loadMore} loaded={list.items.length}>
+        <RowsSkeleton />
+      </More>
+    </>
+  );
+}
+
 export function FullPlayer() {
   const p = usePlayer();
   const castDevice = useCast().device;
@@ -231,21 +349,27 @@ export function FullPlayer() {
   const [editingBookmark, setEditingBookmark] = useState<{ bookmark: BookmarkDto; isNew: boolean } | null>(null);
   const bookmarks = useBookmarks(p.item?.type, p.item?.id);
   const adPrefs = useAdPrefs();
-  /** Slider value while dragging; saved once you let go. */
-  const [speedDraft, setSpeedDraft] = useState<number | null>(null);
+  const marks = useAdMarks(p);
   const [scrub, setScrub] = useState<number | null>(null);
-  /** Where a mouse hovers over a chaptered bar, for the bubble. */
-  const [hoverAt, setHoverAt] = useState<number | null>(null);
   const { item, expanded, setExpanded } = p;
   const tint = useTint(item);
   // Minimizing plays the opening animation in reverse before the player unmounts.
   const [closing, setClosing] = useState(false);
   const [wasExpanded, setWasExpanded] = useState(expanded);
   const pull = usePullToClose(() => setExpanded(false));
-  // A wide window shows the player as a panel beside the page, with Now playing and Queue as tabs.
+  // A wide window shows the player as a panel beside the page, with Now playing and Queue as tabs;
+  // its controls are in the bar along the bottom (PlayerBar).
   const docked = useDocked();
   const [view, setView] = useState<"now" | "queue">("now");
   usePanelMemory(docked, !!item, expanded, setExpanded);
+  // The panel's scrollbar shows while it scrolls (player.css), and fades a moment after it stops.
+  const scrollTimer = useRef<number | undefined>(undefined);
+  const onPanelScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    el.classList.add("scrolling");
+    window.clearTimeout(scrollTimer.current);
+    scrollTimer.current = window.setTimeout(() => el.classList.remove("scrolling"), 900);
+  };
   if (wasExpanded !== expanded) {
     setWasExpanded(expanded);
     setClosing(!expanded);
@@ -297,17 +421,8 @@ export function FullPlayer() {
   const multiChapter = item.chapters.length > 1;
   // Without chapters, an episode's outer buttons step through Up Next and then its show.
   const inList = item.type !== "book";
-  // An episode's chapters split the bar into segments over the whole episode; a book's bar spans
-  // the current chapter, like Pocket Casts. Without chapters it's the whole item.
+  // An episode's chapters are segments on its seek bar, so its subtitle stays the podcast.
   const segmented = item.type === "episode" && multiChapter;
-  const span =
-    chapter && multiChapter && !segmented ? { start: chapter.startSec, end: chapter.endSec } : { start: 0, end: item.durationSec || 0 };
-  const within = Math.max(0, pos - span.start);
-  const spanLen = Math.max(1, span.end - span.start);
-  const commitScrub = () => {
-    if (scrub !== null) p.seek(scrub);
-    setScrub(null);
-  };
   const choose = (fn: () => void) => () => {
     fn();
     setSheet(null);
@@ -333,18 +448,11 @@ export function FullPlayer() {
   };
   const noBookmarks = <EmptyState title="No bookmarks yet">Tap the bookmark beside the title to save a spot.</EmptyState>;
   const adMode = adModeFor(adPrefs, item.podcastId);
-  const marks = showAds && adMode !== "off" ? p.ads : [];
   const adIndex = marks.findIndex((a) => pos >= a.startSec && pos < a.endSec);
   const inAd = adIndex >= 0 ? adBreak(marks, adIndex) : null;
   // An ad that runs to the end leaves nothing to skip to once the time is up.
   const canSkipAd = inAd !== null && !(item.durationSec && item.durationSec - pos < 1);
   const markPlayed = showMarkPlayed(item.type, item.durationSec, pos);
-  // Hovering a mouse over the bar lights up that chapter's segment and shows its title in the
-  // times row; a drag shows the chapter it would land in the same way. Both in accent.
-  const hoverIndex = segmented && scrub === null && hoverAt !== null ? chapterAt(item.chapters, hoverAt) : -1;
-  const lineIndex = hoverIndex >= 0 ? hoverIndex : ci;
-  const previewing = hoverIndex >= 0 || (segmented && scrub !== null);
-  const pct = (sec: number) => `${(Math.min(Math.max(sec - span.start, 0), spanLen) / spanLen) * 100}%`;
   const fromLine = bookFinished(item.type, item.durationSec, pos, p.playing || p.loading)
     ? "Finished"
     : castDevice
@@ -358,6 +466,7 @@ export function FullPlayer() {
       role={docked ? "complementary" : "dialog"}
       aria-modal={docked ? undefined : "true"}
       aria-label="Player"
+      onScroll={docked ? onPanelScroll : undefined}
       style={
         {
           "--tint": tint ?? FALLBACK_TINT.artwork,
@@ -365,25 +474,7 @@ export function FullPlayer() {
         } as React.CSSProperties
       }
     >
-      {docked ? (
-        <>
-          <PanelResizer />
-          {/* A solid bar along the panel's bottom, like its top row, with close at the left (player.css). */}
-          <div className="panel-foot">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => {
-                savePanel("closed");
-                setExpanded(false);
-              }}
-              aria-label="Close player"
-            >
-              <ChevronIcon />
-            </button>
-          </div>
-        </>
-      ) : null}
+      {docked ? <PanelResizer /> : null}
       {/* A blurred copy of the cover bleeding out behind it, below the top bar. */}
       {queueView ? null : <div className="player-bleed" aria-hidden="true" />}
       <div className="player-top player-pull" {...pull.handlers}>
@@ -392,9 +483,7 @@ export function FullPlayer() {
             <DownIcon />
           </button>
         )}
-        {docked && !hasQueue ? (
-          <span />
-        ) : docked ? (
+        {docked && hasQueue ? (
           <Chips kind="tabs" label="Player view">
             <Chip selected={view === "now"} onClick={() => setView("now")}>
               Now playing
@@ -403,6 +492,8 @@ export function FullPlayer() {
               Queue
             </Chip>
           </Chips>
+        ) : docked ? (
+          <h2 className="panel-title">Now playing</h2>
         ) : (
           <div className="player-from">{fromLine}</div>
         )}
@@ -426,31 +517,14 @@ export function FullPlayer() {
       ) : null}
 
       {queueView ? (
-        <div className="panel-queue">
-          {/* The item playing stays in reach above the list. */}
-          <div className="panel-now">
-            <Cover src={item.coverPath} color={item.color} title={item.title} className="mini-cover" />
-            <span className="mini-text">
-              <span className="mini-title">{item.title}</span>
-              <span className="mini-sub">{item.subtitle}</span>
-            </span>
-            <button type="button" className="panel-play" onClick={p.toggle} aria-label={p.playing ? "Pause" : "Play"} data-loading={p.loading || undefined}>
-              {p.playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
-            </button>
-            {song ? (
-              <button type="button" className="mini-skip" onClick={() => p.trackStep(1)} aria-label="Next song">
-                <NextChapterIcon size={22} />
-              </button>
-            ) : null}
-          </div>
-          <div className="panel-queue-head">
+        <section className="panel-queue" aria-label="Queue">
+          <div className="panel-list-head">
             <span>{p.upNext.source ? `From ${p.upNext.source.title}` : null}</span>
             <ClearQueueButton />
           </div>
           <UpNextList active />
-        </div>
+        </section>
       ) : (
-      <>
       <div className="player-main">
         {docked ? <div className="player-from">{fromLine}</div> : null}
         {/* Skip ad and Mark played sit on the cover so they never move the controls. */}
@@ -506,101 +580,20 @@ export function FullPlayer() {
           )}
         </div>
 
-        <div className={`player-scrub${segmented ? " chaptered" : ""}`}>
-          <div className={`scrub-wrap${scrub !== null ? " dragging" : ""}`}>
-            {segmented ? (
-              <div className="scrub-segs" aria-hidden="true">
-                {item.chapters.map((c, i) => (
-                  <div
-                    key={c.index}
-                    className={`scrub-seg${i < ci ? " played" : i === ci ? " current" : i === hoverIndex ? " hovered" : ""}`}
-                    style={
-                      {
-                        left: pct(c.startSec),
-                        // A 3px gap before the next chapter; a very short chapter stays a dot.
-                        width: `max(2px, calc(${pct(c.endSec)} - ${pct(c.startSec)} - ${i < item.chapters.length - 1 ? 3 : 0}px))`,
-                        "--fill": `${Math.min(100, Math.max(0, ((pos - c.startSec) / (c.endSec - c.startSec || 1)) * 100))}%`,
-                      } as React.CSSProperties
-                    }
-                  />
-                ))}
-                {marks.map((a) => (
-                  <div
-                    key={a.startSec}
-                    className="scrub-ad"
-                    style={
-                      {
-                        left: pct(a.startSec),
-                        width: `calc(${pct(a.endSec)} - ${pct(a.startSec)})`,
-                        "--heard": `${Math.min(100, Math.max(0, ((pos - a.startSec) / (a.endSec - a.startSec || 1)) * 100))}%`,
-                      } as React.CSSProperties
-                    }
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="scrub-track" aria-hidden="true">
-                <div className="scrub-played" style={{ width: pct(pos) }} />
-                {marks.map((a) => (
-                  <div
-                    key={a.startSec}
-                    className="scrub-ad"
-                    style={
-                      {
-                        left: pct(a.startSec),
-                        width: `calc(${pct(a.endSec)} - ${pct(a.startSec)})`,
-                        "--heard": `${Math.min(100, Math.max(0, ((pos - a.startSec) / (a.endSec - a.startSec || 1)) * 100))}%`,
-                      } as React.CSSProperties
-                    }
-                  />
-                ))}
-              </div>
-            )}
-            {bookmarks.length ? (
-              <div className="scrub-bookmarks" aria-hidden="true">
-                {bookmarks
-                  .filter((b) => b.positionSec >= span.start && b.positionSec <= span.end)
-                  .map((b) => (
-                    <span key={b.id} style={{ left: pct(b.positionSec) }} />
-                  ))}
-              </div>
+        {docked ? (
+          <>
+            {p.error ? <p className="error player-error">{p.error}</p> : null}
+            {item.type === "book" ? (
+              <BookLists multiChapter={multiChapter} chapterIndex={ci} bookmarks={bookmarks} onJump={jumpToBookmark} empty={noBookmarks} />
+            ) : item.type === "episode" && item.podcastId ? (
+              <EpisodeLists podcastId={item.podcastId} bookmarks={bookmarks} onJump={jumpToBookmark} empty={noBookmarks} />
+            ) : song && item.album ? (
+              <SongLists albumId={item.album.id} artistId={item.artists?.[0]?.id ?? null} />
             ) : null}
-          <input
-            type="range"
-            className="scrubber hover-thumb"
-            aria-label="Position"
-            min={0}
-            max={Math.floor(spanLen)}
-            step={1}
-            value={Math.min(Math.floor(within), Math.floor(spanLen))}
-            onChange={(e) => setScrub(span.start + Number(e.target.value))}
-            onPointerUp={commitScrub}
-            onKeyUp={commitScrub}
-            onPointerMove={(e) => {
-              if (!segmented || e.pointerType !== "mouse") return;
-              const r = e.currentTarget.getBoundingClientRect();
-              setHoverAt(span.start + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * spanLen);
-            }}
-            onPointerLeave={() => setHoverAt(null)}
-          />
-          </div>
-          <div className="player-times">
-            <span>{clock(within)}</span>
-            {/* With chapters, the playing one's title takes the middle; the time left is on the right anyway. */}
-            {segmented && item.chapters[lineIndex] ? (
-              <button
-                type="button"
-                className={`player-chapter-line${previewing ? " preview" : ""}`}
-                onClick={() => setSheet("chapters")}
-              >
-                {item.chapters[lineIndex]!.title}
-              </button>
-            ) : (
-              <span>{item.durationSec && !song ? timeLeft(item.durationSec, pos) : ""}</span>
-            )}
-            <span>-{clock(spanLen - within)}</span>
-          </div>
-        </div>
+          </>
+        ) : (
+        <>
+        <PlayerScrub item={item} pos={pos} scrub={scrub} onScrub={setScrub} marks={marks} bookmarks={bookmarks} onChapterLine={() => setSheet("chapters")} />
 
         <div className="player-controls">
           {song ? (
@@ -681,8 +674,12 @@ export function FullPlayer() {
         </div>
         <VolumeRow />
         {p.error ? <p className="error player-error">{p.error}</p> : null}
+        </>
+        )}
       </div>
+      )}
 
+      {docked ? null : (
       <div className="player-tiles">
         <button type="button" className="tile" hidden={song} onClick={() => setSheet("speed")} aria-pressed={p.speed !== 1}>
           <strong>{speedText(p.speed)}</strong>
@@ -704,89 +701,20 @@ export function FullPlayer() {
             <span>Bookmarks</span>
           </button>
         ) : null}
-        {docked || !hasQueue ? null : (
+        {hasQueue ? (
           <button type="button" className="tile" onClick={() => setSheet("upnext")}>
             <QueueIcon size={22} />
             <span>Queue</span>
           </button>
-        )}
+        ) : null}
       </div>
-      </>
       )}
 
       <UpNextSheet open={sheet === "upnext"} onClose={() => setSheet(null)} />
 
-      <Sheet open={sheet === "speed"} onClose={() => setSheet(null)} title="Playback speed">
-        <div className="speed-body">
-          <div className="speed-head">
-            <span className="speed-value">{speedText(speedDraft ?? p.speed)}</span>
-            {(speedDraft ?? p.speed) !== 1 ? (
-              <button type="button" className="speed-reset" onClick={() => p.setSpeed(1)}>
-                Reset
-              </button>
-            ) : null}
-          </div>
-          <div className="speed-row">
-            <button
-              type="button"
-              className="speed-step"
-              aria-label={`Slower by ${SPEED_STEP}`}
-              disabled={p.speed <= MIN_SPEED}
-              onClick={() => p.setSpeed(clampSpeed(p.speed - SPEED_STEP))}
-            >
-              <MinusIcon size={20} />
-            </button>
-            <input
-              type="range"
-              className="speed-slider"
-              aria-label="Playback speed"
-              min={MIN_SPEED}
-              max={MAX_SPEED}
-              step={0.05}
-              value={speedDraft ?? p.speed}
-              style={{ "--pct": `${(((speedDraft ?? p.speed) - MIN_SPEED) / (MAX_SPEED - MIN_SPEED)) * 100}%` } as React.CSSProperties}
-              onChange={(e) => setSpeedDraft(clampSpeed(Number(e.target.value)))}
-              onPointerUp={() => {
-                if (speedDraft !== null) p.setSpeed(speedDraft);
-                setSpeedDraft(null);
-              }}
-              onKeyUp={() => {
-                if (speedDraft !== null) p.setSpeed(speedDraft);
-                setSpeedDraft(null);
-              }}
-            />
-            <button
-              type="button"
-              className="speed-step"
-              aria-label={`Faster by ${SPEED_STEP}`}
-              disabled={p.speed >= MAX_SPEED}
-              onClick={() => p.setSpeed(clampSpeed(p.speed + SPEED_STEP))}
-            >
-              <PlusIcon size={20} />
-            </button>
-          </div>
-        </div>
-      </Sheet>
+      <SpeedSheet open={sheet === "speed"} onClose={() => setSheet(null)} />
 
-      <Sheet open={sheet === "sleep"} onClose={() => setSheet(null)} title="Sleep timer">
-        <SheetItem active={p.sleep.mode === "off"} onClick={choose(() => p.setSleep({ mode: "off" }))}>
-          Off
-        </SheetItem>
-        {SLEEP_MINUTES.map((m) => (
-          <SheetItem key={m} onClick={choose(() => p.setSleep({ mode: "timer", endsAt: Date.now() + m * 60_000 }))}>
-            {m} minutes
-          </SheetItem>
-        ))}
-        <SheetItem
-          active={p.sleep.mode === "chapter"}
-          disabled={!(multiChapter && chapter) && !item.durationSec}
-          onClick={choose(() =>
-            p.setSleep({ mode: "chapter", endSec: multiChapter && chapter ? chapter.endSec : item.durationSec }),
-          )}
-        >
-          End of {multiChapter ? "chapter" : song ? "song" : item.type === "book" ? "book" : "episode"}
-        </SheetItem>
-      </Sheet>
+      <SleepSheet open={sheet === "sleep"} onClose={() => setSheet(null)} />
 
       <Sheet
         open={sheet === "chapters"}
@@ -859,6 +787,10 @@ export function FullPlayer() {
         </Link>
         {song ? null : (
           <>
+            {/* The panel lists an episode's queue, so its chapters and bookmarks are here instead. */}
+            {docked && item.type === "episode" && slot ? (
+              <SheetItem onClick={() => setSheet(slot)}>{slot === "chapters" ? "Chapters" : "Bookmarks"}</SheetItem>
+            ) : null}
             <SheetItem
               onClick={choose(() => {
                 void p.markCurrent(true);

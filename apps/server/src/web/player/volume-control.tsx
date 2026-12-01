@@ -4,15 +4,15 @@ import { VolumeIcon } from "../icons";
 import { effectiveVolume, useVolume, volumeStore } from "./volume";
 
 /**
- * The audio player's volume: a row under the controls with the mute button, a slider and a loud
- * speaker at the far end. Hidden on phones, which use their own buttons (see .vol-row).
+ * The audio player's volume: the mute button, its speaker following the level, then a slider.
+ * Hidden on phones, which use their own buttons (see .vol-row).
  */
 export function VolumeRow() {
   const volume = useVolume();
   const level = effectiveVolume(volume);
   return (
     <div className="vol-row">
-      <MuteButton size={18} quiet />
+      <MuteButton size={18} />
       <input
         type="range"
         className="scrubber hover-thumb"
@@ -24,13 +24,12 @@ export function VolumeRow() {
         style={{ "--pct": `${level * 100}%` } as React.CSSProperties}
         onChange={(e) => volumeStore.set({ level: Number(e.target.value), muted: false })}
       />
-      <VolumeIcon level={1} size={18} aria-hidden="true" />
     </div>
   );
 }
 
-/** `quiet`: always the soft speaker (or muted), for the low end of the volume row. */
-function MuteButton({ size, quiet = false }: { size?: number; quiet?: boolean }) {
+/** Mutes and unmutes; its speaker shows the level, from muted up to full. */
+function MuteButton({ size }: { size?: number }) {
   const volume = useVolume();
   const level = effectiveVolume(volume);
   return (
@@ -41,7 +40,7 @@ function MuteButton({ size, quiet = false }: { size?: number; quiet?: boolean })
       // Unmuting from zero would stay silent, so it comes back at half.
       onClick={() => volumeStore.set(volume.muted || volume.level === 0 ? { level: volume.level || 0.5, muted: false } : { ...volume, muted: true })}
     >
-      <VolumeIcon level={quiet && level > 0 ? 0.25 : level} size={size} />
+      <VolumeIcon level={level} size={size} />
     </button>
   );
 }

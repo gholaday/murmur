@@ -419,8 +419,8 @@ function SongSheetItems({ track, onClose, hideAlbum, onAddToPlaylist }: { track:
 const usePlayingSong = (id: string) => useNowPlaying((s) => isCurrent(s, "track", id));
 
 /**
- * A song with its album's cover, title, artists, length and heart. With `onPlay` a tap
- * plays it, otherwise it opens its album.
+ * A song with its album's cover, title, artists, length and heart. A tap on the song that's
+ * loaded pauses or resumes it; otherwise with `onPlay` a tap plays it, else it opens its album.
  */
 export const SongRow = memo(function SongRow({
   track,
@@ -441,8 +441,9 @@ export const SongRow = memo(function SongRow({
   const more = onMore ? () => onMore(track) : undefined;
   const press = {
     accessibilityRole: "button",
-    accessibilityHint: onPlay ? "Plays this song" : "Opens its album",
-    onPress: onPlay ? () => onPlay(track) : () => openAlbum(track.albumId),
+    // The song that's loaded pauses and resumes, whichever list it started from.
+    accessibilityHint: playing === "playing" ? "Pauses this song" : playing ? "Resumes this song" : onPlay ? "Plays this song" : "Opens its album",
+    onPress: playing ? toggle : onPlay ? () => onPlay(track) : () => openAlbum(track.albumId),
     onLongPress: withLongPressHaptic(more),
   } as const;
   const body = (
@@ -498,7 +499,10 @@ function SongMoreButton({ track, onPress, last }: { track: TrackDto; onPress: ()
   );
 }
 
-/** A numbered song on an album: number, title (and its own artist when it differs), length, heart. */
+/**
+ * A numbered song on an album: number, title (and its own artist when it differs), length, heart.
+ * A tap on the song that's loaded pauses or resumes it; on any other it plays the album from there.
+ */
 export function TrackRow({
   track,
   n,
@@ -520,9 +524,10 @@ export function TrackRow({
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, borderBottomWidth: 1, borderBottomColor: t.line }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityHint="Plays the album from this song. Long press for more options"
-        disabled={!onPlay}
-        onPress={onPlay}
+        accessibilityHint={`${playing === "playing" ? "Pauses this song" : playing ? "Resumes this song" : "Plays the album from this song"}. Long press for more options`}
+        disabled={!onPlay && !playing}
+        // The song that's loaded pauses and resumes, as in every song list.
+        onPress={playing ? toggle : onPlay}
         onLongPress={withLongPressHaptic(onMore)}
         style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.7 : 1 })}
       >

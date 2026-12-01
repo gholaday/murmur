@@ -15,7 +15,13 @@ export function Marquee({ text, className = "" }: { text: string; className?: st
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const check = () => setLong(el.scrollWidth > el.clientWidth + 1);
+    // While it scrolls the box holds two copies, so measure one copy (less its gap); otherwise a
+    // title that fits once its row grows would keep scrolling.
+    const check = () => {
+      const copy = track.current?.firstElementChild as HTMLElement | null;
+      const width = copy ? copy.offsetWidth - parseFloat(getComputedStyle(copy).paddingRight) : el.scrollWidth;
+      setLong(width > el.clientWidth + 1);
+    };
     check();
     const ro = new ResizeObserver(check);
     ro.observe(el);

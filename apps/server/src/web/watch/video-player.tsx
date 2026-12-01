@@ -44,6 +44,7 @@ import {
 } from "@murmur/shared/client";
 import { toast } from "../toast";
 import { api, refused } from "../api";
+import { Marquee } from "../marquee";
 import { CastMedia, MEDIA_EVENTS, type MediaEventName, stopCasting, useCast } from "../cast/cast";
 import { CastButton } from "../cast/cast-button";
 import {
@@ -1225,7 +1226,9 @@ export function VideoPlayer({ item, autoplay, mini }: { item: PlayerItem; autopl
         <div className="mini-row vp-mini-row">
           <Link className="mini-open" href={item.href} aria-label={`Open player: ${item.title}`}>
             <span className="mini-text">
-              <span className="mini-title">{heading}</span>
+              <span className="mini-title">
+                <Marquee text={heading ?? item.title} />
+              </span>
               {castDevice ? (
                 <span className="mini-sub mini-cast">
                   <CastIcon size={13} />
@@ -1243,7 +1246,12 @@ export function VideoPlayer({ item, autoplay, mini }: { item: PlayerItem; autopl
           <button type="button" className={`icon-btn mini-play${buffering ? " buffering" : ""}`} onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
             {playing ? <PauseIcon /> : <PlayIcon />}
           </button>
-          <button type="button" className="icon-btn" onClick={close} aria-label="Stop watching">
+          {/* The desktop bar only (watch.css), to match the audio one; a phone's mini player has no room. */}
+          <button type="button" className="mini-skip vp-mini-fwd" onClick={() => skip(audioSkip.forward)} aria-label={`Skip forward ${audioSkip.forward} seconds`}>
+            <SkipForwardIcon size={30} />
+            <span>{audioSkip.forward}</span>
+          </button>
+          <button type="button" className="icon-btn vp-mini-close" onClick={close} aria-label="Stop watching">
             <CloseIcon size={20} />
           </button>
           <MiniBar store={times} total={total} />

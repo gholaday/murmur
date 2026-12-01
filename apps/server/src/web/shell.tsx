@@ -13,6 +13,7 @@ import { AppIcon, DashboardIcon, LibraryIcon, PodcastIcon, ProfileIcon, SearchIc
 import { forgetLikes } from "./music/likes";
 import { FullPlayer } from "./player/full-player";
 import { MiniPlayer } from "./player/mini-player";
+import { PlayerBar } from "./player/player-bar";
 import { usePlayerSelect } from "./player/engine";
 import { useDocked } from "./css-vars";
 import { VideoPlayer } from "./watch/video-player";
@@ -117,7 +118,8 @@ export function Shell({ tabs, stamp, children }: { tabs: UserPrefs["tabs"]; /** 
           ))}
         </nav>
         <main className="page">{children}</main>
-        <MiniPlayer />
+        {/* Wide windows get a solid bar along the bottom instead of the floating mini player. */}
+        {docked ? <PlayerBar /> : <MiniPlayer />}
         <FullPlayer />
         {video.item ? <VideoPlayer key={video.item.progressId} item={video.item} autoplay={video.autoplay} mini={miniVideo} /> : null}
       </div>

@@ -57,7 +57,7 @@ Unlike books and music, Watch matches on its own, the way Plex does, since rips 
 
 **The player** (web and app, the audio player's layout)
 
-- **Upright:** tinted by the poster, the video at 16:9 where the cover goes, then the title, scrubber, the audio player's buttons with next episode, the next episodes, and tiles for audio, picture in picture and full screen. Pulling the top row down (or Escape) shrinks it to the mini player, where it keeps playing between pages.
+- **Upright:** tinted by the poster, the video at 16:9 where the cover goes, then the title, scrubber, the audio player's buttons with next episode, the next episodes, and tiles for audio, picture in picture and full screen. Pulling the top row down (or Escape) shrinks it to the mini player, where it keeps playing between pages (on a wide window, the same full-width bar along the bottom as audio).
 - **Sideways or full screen:** the video fills the screen, with the title along the top and the controls along the bottom, fading after three seconds. Double-tap either side skips back or forward.
 - **Web:** one `<video>` kept in the shell beside the audio engine, so it plays on between pages; `/watch/play/[kind]/[id]` opens it. Full screen on a phone locks to landscape where allowed. **App:** `expo-video` on a full-screen route that unlocks rotation (the rest of the app stays upright), with picture in picture.
 
