@@ -13,7 +13,7 @@ import { SongMenuButton } from "./song-menu";
 
 /**
  * A song with its album's cover, title, artists (each linking to their page) and length. With `onPlay` the row plays it,
- * otherwise it opens the album. Every row has its + (like, queue, playlists) and ⋯. In a list that's dragged into order,
+ * otherwise it opens the album. Every row has its + (like, queue, playlists) and ⋯ (a long press on a touch screen). In a list that's dragged into order,
  * `sortable` gives the row its place and a drag handle.
  */
 export function SongRow({

@@ -12,6 +12,12 @@
   .track-list li:hover .track-num-label { display: none; }
   .track-list li:hover .track-num-play { display: flex; }
 }
+/* On a touch screen a song's ⋯ is a long press on its row (SongMenuButton), so the button goes, and the
+   press doesn't select text or open the link preview. */
+@media (pointer: coarse) {
+  .list-row > .song-more, .queue-row > .song-more, .track-list li > .song-more { display: none; }
+  .list-row:has(> .song-more), .queue-row:has(> .song-more), .track-list li { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
 .track-num:focus-visible .track-num-label { display: none; }
 .track-num:focus-visible .track-num-play { display: flex; }
 .track-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

@@ -3,7 +3,7 @@ import { type NativeScrollEvent, type NativeSyntheticEvent, View } from "react-n
 import { router, useLocalSearchParams } from "expo-router";
 import { albumCover, movedKey, type PlaylistDetail, ROW_PAGE, type TrackDto } from "@murmur/shared/client";
 import { Facts, HERO_COVER, HeroBackdrop, HeroBones, ItemHero } from "@/components/hero";
-import { MoreIcon, PlusIcon } from "@/components/icons";
+import { CheckIcon, DownloadIcon, MoreIcon, PlusIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
 import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
@@ -11,16 +11,17 @@ import { ActionButton, PlayButton, ShuffleButton, SongRow, SongSheet } from "@/c
 import { BackRow, Empty, useBottomPad, useTopInset } from "@/components/page";
 import { PlaylistActions, PlaylistCover, playlistFacts } from "@/components/playlists";
 import { usePullRefresh } from "@/components/pull-refresh";
-import { SheetItem } from "@/components/sheet";
+import { RemoveDownloadSheet, SheetItem } from "@/components/sheet";
 import { Bone, FadeIn, ListRowBone, Skeleton, useJustLoaded } from "@/components/skeleton";
 import { SortableList, SortableScrollView } from "@/components/sortable-list";
 import { toast } from "@/components/toast";
 import { ACTION_HEIGHT, IconButton, Text } from "@/components/ui";
 import { keys, movePlaylistTrack, removePlaylistTrack, restorePlaylistTrack, usePlaylist } from "@/lib/data";
+import { downloadingText, downloadPlaylist, removeDownload, usePlaylistDownload } from "@/lib/downloads";
 import { jumpToSection } from "@/lib/library";
 import { queryClient } from "@/lib/query";
 import { type MusicSource, playMusic } from "@/player/engine";
-import { useTheme } from "@/theme";
+import { fonts, useTheme } from "@/theme";
 
 /** One of your playlists: play or shuffle it, drag songs to reorder, remove them, rename or delete it. */
 export default function PlaylistScreen() {
@@ -108,6 +109,7 @@ export default function PlaylistScreen() {
               <PlayButton from={source} opensPlayer onPress={() => playMusic(source, -1)} />
               <ShuffleButton from={source} onPlay={() => playMusic(source, -1, true)} />
               <ActionButton label="Add songs" round icon={<PlusIcon size={22} color={t.text} />} onPress={addSongs} />
+              <PlaylistDownloadButton playlist={p} />
             </View>
             <View style={{ marginHorizontal: -8 }}>
               <SortableList
@@ -194,5 +196,38 @@ export default function PlaylistScreen() {
         router.replace("/");
       }} /> : null}
     </View>
+  );
+}
+
+/**
+ * The round download button, as on an album: download, progress (tap to cancel), or downloaded
+ * (tap to remove). Songs added since it was downloaded make it Download again, for just those.
+ */
+function PlaylistDownloadButton({ playlist }: { playlist: PlaylistDetail }) {
+  const t = useTheme();
+  const { download: d, missing } = usePlaylistDownload(playlist);
+  const [confirm, setConfirm] = useState(false);
+  const pct = d ? Math.round(d.progress * 100) : 0;
+  return (
+    <>
+      {d?.status === "downloading" ? (
+        <ActionButton
+          label={`${downloadingText(d)}, tap to cancel`}
+          round
+          icon={<Text style={{ fontFamily: fonts.bold, fontSize: 12, color: d.waiting ? t.muted : t.accent }}>{`${pct}%`}</Text>}
+          onPress={() => removeDownload("playlist", playlist.id)}
+        />
+      ) : d?.status === "done" && !missing ? (
+        <ActionButton label="Remove download" round icon={<CheckIcon size={20} color={t.accent} />} onPress={() => setConfirm(true)} />
+      ) : (
+        <ActionButton
+          label={d?.status === "error" ? "Download failed, try again" : "Download playlist"}
+          round
+          icon={<DownloadIcon size={20} color={d?.status === "error" ? t.danger : t.text} />}
+          onPress={() => downloadPlaylist(playlist)}
+        />
+      )}
+      <RemoveDownloadSheet open={confirm} title={playlist.name} onConfirm={() => removeDownload("playlist", playlist.id)} onClose={() => setConfirm(false)} />
+    </>
   );
 }

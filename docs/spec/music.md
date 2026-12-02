@@ -55,7 +55,7 @@ Music is optional. It comes from one or more music folders, set up like the book
   - Play, Shuffle and Add to queue cover every song: the rest is fetched when pressed.
 - Songs lists stay quick with tens of thousands of songs. Liked's songs, Add songs' search and Search's Songs (past its first results, `GET /search/songs`) are paged by the database, which reads only the page asked for; none has a ceiling.
 - A playlist's + button (and Add songs on an empty one) opens Add songs: typing searches all the music, a page of matches at a time as you scroll; with nothing typed it shows Recently played (`GET /music/plays`) or Liked. Tap + to add a song to the end or its check to take it out, with Undo.
-- Every song has a + and a ⋮. The + opens Like, Add to queue (Queued, which takes it out, while it's waiting there) and your playlists, newest change first, each marked when the song is in it (`GET /api/music/playlists?track=<id>` adds `hasTrack` to each); picking a marked one takes the song out, with Undo, which puts it back where it was. A song's Add to queue shows Queued in place, with no toast. An album's + does the same for all its songs, with no marks, and so does "Add to playlist…" in an album card's menu, since a card has no +. The ⋮ has Go to album, Go to its artist and extras such as Remove from this playlist. An album's menu and a playlist's also have Add to queue, which adds all their songs in order.
+- Every song has a + and a ⋮; on a touch screen the ⋮ is a long press on the row instead. The + opens Like, Add to queue (Queued, which takes it out, while it's waiting there) and your playlists, newest change first, each marked when the song is in it (`GET /api/music/playlists?track=<id>` adds `hasTrack` to each); picking a marked one takes the song out, with Undo, which puts it back where it was. A song's Add to queue shows Queued in place, with no toast. An album's + does the same for all its songs, with no marks, and so does "Add to playlist…" in an album card's menu, since a card has no +. The ⋮ has Go to album, Go to its artist and extras such as Remove from this playlist. An album's menu and a playlist's also have Add to queue, which adds all their songs in order.
 
 ## Queue
 
@@ -69,7 +69,7 @@ One running list of songs and episodes, like YouTube Music's (`up_next`, one row
 - Clear empties what's still to come, with Undo.
 - Lists from before 0.5 (the album in `play_context` and the queue in `queue_items`) were carried into Up Next by migration 0027, which dropped those tables.
 
-**Downloads (app):** a whole album or one song. Downloads has a Music section, and downloaded music plays offline.
+**Downloads (app):** a whole album, a playlist or one song. Downloads has a Music section, and downloaded music plays offline. A playlist shows there as one entry; it fetches only the songs not already saved with an album or on their own, so nothing downloads twice. Songs added to it later show its Download button again, which fetches just those.
 
 ## Matching (admins)
 

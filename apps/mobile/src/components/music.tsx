@@ -23,13 +23,13 @@ import {
 import { setLiked, useAlbum } from "@/lib/data";
 import { useCanHideAndLike } from "@/lib/hidden";
 import { withLongPressHaptic } from "@/lib/haptics";
-import { downloadTrack, removeDownload, useDownload, useInAlbumDownload } from "@/lib/downloads";
+import { downloadTrack, removeDownload, useDownload, useSavedWith } from "@/lib/downloads";
 import { useIsAdmin } from "@/lib/session";
 import { createSavedStore } from "@/lib/store";
 import { addToUpNext, playMusic, isCurrent, isPlayingFrom, toggle, toggleShuffle, usePlayerSelect } from "@/player/engine";
 import { fonts, useTheme } from "@/theme";
 import { Cover } from "./cover";
-import { AddCircleIcon, DragIcon, MoreIcon, PauseIcon, PlayIcon, ProfileIcon, ShuffleIcon } from "./icons";
+import { AddCircleIcon, DragIcon, PauseIcon, PlayIcon, ProfileIcon, ShuffleIcon } from "./icons";
 import { AlbumMatchSheet, ArtistPhotoSheet } from "./match";
 import { Mixer, MixerBars, useNowPlaying } from "./mixer";
 import { AddSheet } from "./playlists";
@@ -351,7 +351,7 @@ export function ActionButton({
 }
 
 /**
- * A song's ⋯ menu (also a long press): go to its album or its first artist, download it on its own
+ * A song's menu, from a long press on its row: go to its album or its first artist, download it on its own
  * (or remove that copy), then any `extra` items. Like, the queue and playlists are on its +.
  */
 export function SongSheet({
@@ -377,7 +377,7 @@ export function SongSheet({
 
 function SongSheetItems({ track, onClose, hideAlbum }: { track: TrackDto; onClose: () => void; hideAlbum?: boolean }) {
   const own = useDownload("track", track.id);
-  const withAlbum = useInAlbumDownload(track);
+  const savedWith = useSavedWith(track);
   const artist = songArtists(track)[0];
   const close = (fn: () => void) => () => {
     fn();
@@ -393,8 +393,8 @@ function SongSheetItems({ track, onClose, hideAlbum }: { track: TrackDto; onClos
           danger={own.status !== "downloading"}
           onPress={close(() => removeDownload("track", track.id))}
         />
-      ) : withAlbum ? (
-        <SheetItem label="Downloaded with the album" disabled onPress={onClose} />
+      ) : savedWith ? (
+        <SheetItem label={savedWith === "album" ? "Downloaded with the album" : "Downloaded with a playlist"} disabled onPress={onClose} />
       ) : (
         <SheetItem label="Download song" onPress={close(() => downloadTrack(track))} />
       )}
@@ -406,7 +406,7 @@ function SongSheetItems({ track, onClose, hideAlbum }: { track: TrackDto; onClos
 const usePlayingSong = (id: string) => useNowPlaying((s) => isCurrent(s, "track", id));
 
 /**
- * A song with its album's cover, title, artists, length, + and ⋯. A tap on the song that's
+ * A song with its album's cover, title, artists, length and +; a long press opens its menu. A tap on the song that's
  * loaded pauses or resumes it; otherwise with `onPlay` a tap plays it, else it opens its album.
  */
 export const SongRow = memo(function SongRow({
@@ -418,7 +418,7 @@ export const SongRow = memo(function SongRow({
   track: TrackDto;
   /** Called with the row's song, so a long list can pass one function to every row and keep the memo. */
   onPlay?: (track: TrackDto) => void;
-  /** The ⋯ button and a long press: the song's menu. */
+  /** A long press: the song's menu. */
   onMore?: (track: TrackDto) => void;
   /** A row in a SortableList (a playlist): a drag handle at the end, and no line under it. */
   sortable?: boolean;
@@ -429,7 +429,7 @@ export const SongRow = memo(function SongRow({
   const press = {
     accessibilityRole: "button",
     // The song that's loaded pauses and resumes, whichever list it started from.
-    accessibilityHint: playing === "playing" ? "Pauses this song" : playing ? "Resumes this song" : onPlay ? "Plays this song" : "Opens its album",
+    accessibilityHint: `${playing === "playing" ? "Pauses this song" : playing ? "Resumes this song" : onPlay ? "Plays this song" : "Opens its album"}${more ? ". Long press for more options" : ""}`,
     onPress: playing ? toggle : onPlay ? () => onPlay(track) : () => openAlbum(track.albumId),
     onLongPress: withLongPressHaptic(more),
   } as const;
@@ -458,7 +458,6 @@ export const SongRow = memo(function SongRow({
           {body}
         </Pressable>
         <SongAdd track={track} />
-        {more ? <SongMoreButton track={track} onPress={more} /> : null}
         <DragHandle label={`Drag to reorder ${track.title}`}>
           <DragIcon size={20} color={t.muted} />
         </DragHandle>
@@ -471,23 +470,13 @@ export const SongRow = memo(function SongRow({
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, borderBottomWidth: 1, borderBottomColor: t.line, opacity: pressed ? 0.7 : 1 })}
     >
       {body}
-      <SongAdd track={track} />
-      {more ? <SongMoreButton track={track} onPress={more} last /> : null}
+      <SongAdd track={track} last />
     </Pressable>
   );
 });
 
-function SongMoreButton({ track, onPress, last }: { track: TrackDto; onPress: () => void; last?: boolean }) {
-  const t = useTheme();
-  return (
-    <IconButton label={`More for ${track.title}`} onPress={onPress} style={{ width: 36, marginLeft: -6, marginRight: last ? -8 : 0 }}>
-      <MoreIcon size={20} color={t.muted} />
-    </IconButton>
-  );
-}
-
 /**
- * A numbered song on an album: number, title (and its own artist when it differs), length, + and ⋯.
+ * A numbered song on an album: number, title (and its own artist when it differs), length and +; a long press opens its menu.
  * A tap on the song that's loaded pauses or resumes it; on any other it plays the album from there.
  */
 export function TrackRow({
@@ -501,7 +490,7 @@ export function TrackRow({
   n: number;
   albumArtistId: string;
   onPlay?: () => void;
-  /** The ⋯ button and a long press: the song's menu. */
+  /** A long press: the song's menu. */
   onMore?: () => void;
 }) {
   const t = useTheme();
@@ -551,14 +540,13 @@ export function TrackRow({
         </View>
         <Length track={track} />
       </Pressable>
-      <SongAdd track={track} />
-      {onMore ? <SongMoreButton track={track} onPress={onMore} last /> : null}
+      <SongAdd track={track} last />
     </View>
   );
 }
 
-/** A song row's circled +: Like, Add to queue and your playlists. */
-function SongAdd({ track }: { track: TrackDto }) {
+/** A song row's circled +: Like, Add to queue and your playlists. `last`: at the row's end, its icon lines up with the edge. */
+function SongAdd({ track, last }: { track: TrackDto; last?: boolean }) {
   const t = useTheme();
   return (
     <AddButton
@@ -568,7 +556,7 @@ function SongAdd({ track }: { track: TrackDto }) {
       onLike={(on) => void setLiked({ tracks: [track] }, on)}
       size={22}
       color={t.muted}
-      style={{ width: 36, marginRight: -4 }}
+      style={{ width: 36, marginRight: last ? -7 : -4 }}
     />
   );
 }

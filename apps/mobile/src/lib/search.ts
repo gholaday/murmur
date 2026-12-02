@@ -123,7 +123,14 @@ function offlineSearch(q: string, kind: SearchKind, downloads: Record<string, Do
   const songs = want("music")
     ? done
         .flatMap((d): TrackDto[] =>
-          d.type === "track" && !albumIds.has(d.track.albumId) && songMatches(d.track, k) ? [d.track] : d.type === "album" ? d.album.tracks.filter((s) => songMatches(s, k)) : [],
+          d.type === "track" && !albumIds.has(d.track.albumId) && songMatches(d.track, k)
+            ? [d.track]
+            : d.type === "album"
+              ? d.album.tracks.filter((s) => songMatches(s, k))
+              : // A playlist's own songs; the rest are saved, and found, elsewhere.
+                d.type === "playlist"
+                ? d.playlist.tracks.filter((s, at) => d.files[at] && songMatches(s, k))
+                : [],
         )
         .filter(songShown)
     : [];

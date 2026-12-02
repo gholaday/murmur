@@ -10,6 +10,7 @@ import {
   type ItemType,
   loadSubtitleCues,
   type MovieDetail,
+  type PlaylistDetail,
   type ShowDetail,
   storageKeys,
   type TrackDto,
@@ -26,12 +27,13 @@ import { createStore } from "./store";
 // Books, episodes, music, movies and TV episodes saved on the phone for offline listening and
 // watching. Each download keeps a copy of the item's details too, so it can be opened and played
 // with no connection at all. An album is one download of all its songs; a song can also be
-// downloaded on its own. A movie or TV episode is one video file, plus its pictures.
+// downloaded on its own. A playlist fetches only its songs that aren't saved already (with an
+// album, say), and borrows the rest. A movie or TV episode is one video file, plus its pictures.
 
 const INDEX_KEY = storageKeys.downloads;
 
 /** "podcast" is a podcast episode; "show" is a TV show's episode. */
-type DownloadType = "book" | "podcast" | "album" | "track" | "movie" | "show";
+type DownloadType = "book" | "podcast" | "album" | "playlist" | "track" | "movie" | "show";
 
 /** The download type of something the audio player plays. */
 export const downloadTypeOf = (itemType: ItemType): DownloadType => (itemType === "episode" ? "podcast" : itemType);
@@ -68,6 +70,8 @@ export type Download = {
   | { type: "podcast"; episode: EpisodeWithShow; ads?: EpisodeAdsDto }
   /** Files are indexed by the song's place in `album.tracks`. */
   | { type: "album"; album: AlbumDetail }
+  /** The playlist as it was downloaded. Files are indexed by the song's place in `playlist.tracks`; a song saved elsewhere has none here. */
+  | { type: "playlist"; playlist: PlaylistDetail }
   | { type: "track"; track: TrackDto }
   /** `versionId`: the version saved. `art`: saved pictures, by their server path. `subtitles`: saved VTT files, by track id. */
   | { type: "movie"; movie: MovieDetail; versionId: string; source: VideoDownloadSource; art: Record<string, string>; subtitles?: Record<string, string> }
@@ -131,16 +135,19 @@ export function getDownload(type: DownloadType, id: string): Download | undefine
   return index[keyOf(type, id)];
 }
 
-/** Where a song is saved: on its own, or as part of an album download. */
-function savedSong(trackId: string): { uri: string | undefined; track: TrackDto } | null {
-  const own = index[keyOf("track", trackId)];
-  if (own?.type === "track") return { uri: own.files[0], track: own.track };
-  for (const d of Object.values(index)) {
-    if (d.type !== "album") continue;
-    const at = d.album.tracks.findIndex((t) => t.id === trackId);
-    if (at >= 0) return { uri: d.files[at], track: d.album.tracks[at]! };
+/** Where a song is saved: on its own, or as part of an album or playlist download. One with its file comes first. */
+function savedSong(trackId: string, i: Index = index): { uri: string | undefined; track: TrackDto } | null {
+  const own = i[keyOf("track", trackId)];
+  if (own?.type === "track" && own.files[0]) return { uri: own.files[0], track: own.track };
+  let found: { uri: string | undefined; track: TrackDto } | null = own?.type === "track" ? { uri: undefined, track: own.track } : null;
+  for (const d of Object.values(i)) {
+    const tracks = d.type === "album" ? d.album.tracks : d.type === "playlist" ? d.playlist.tracks : null;
+    const at = tracks?.findIndex((t) => t.id === trackId) ?? -1;
+    if (at < 0) continue;
+    if (d.files[at]) return { uri: d.files[at], track: tracks![at]! };
+    found ??= { uri: undefined, track: tracks![at]! };
   }
-  return null;
+  return found;
 }
 
 /** The local copy of a song, once its file is fully saved (an album's songs count one by one). */
@@ -152,9 +159,37 @@ export function localTrackUri(trackId: string): string | null {
 /** A downloaded song's details, for playing it with no connection. */
 export const savedTrack = (trackId: string): TrackDto | null => savedSong(trackId)?.track ?? null;
 
-/** Whether a song is saved as part of a downloaded (or downloading) album. */
-export function useInAlbumDownload(track: TrackDto): boolean {
-  return live.useSelect((i) => i[keyOf("album", track.albumId)] !== undefined);
+/** What a song is saved with besides its own download: its album (downloaded or downloading), a playlist, or nothing. */
+export function useSavedWith(track: TrackDto): "album" | "playlist" | null {
+  return live.useSelect((i) => (i[keyOf("album", track.albumId)] ? "album" : savedIds(i).has(track.id) ? "playlist" : null));
+}
+
+/** Every song with a saved file, worked out once per change to the downloads. */
+const savedIdsOf = new WeakMap<Index, Set<string>>();
+function savedIds(i: Index): Set<string> {
+  let ids = savedIdsOf.get(i);
+  if (!ids) {
+    ids = new Set();
+    for (const d of Object.values(i)) {
+      const tracks = d.type === "album" ? d.album.tracks : d.type === "playlist" ? d.playlist.tracks : d.type === "track" ? [d.track] : [];
+      tracks.forEach((t, at) => d.files[at] && ids!.add(t.id));
+    }
+    savedIdsOf.set(i, ids);
+  }
+  return ids;
+}
+
+/**
+ * A playlist's download, and how many of its songs as they are now have no saved copy. Songs added
+ * since it was downloaded count, so the page offers Download again for just those.
+ */
+export function usePlaylistDownload(playlist: PlaylistDetail): { download: Download | undefined; missing: number } {
+  const download = useDownload("playlist", playlist.id);
+  const missing = listed.useSelect((i) => {
+    const ids = savedIds(i);
+    return playlist.tracks.reduce((n, t) => (ids.has(t.id) ? n : n + 1), 0);
+  });
+  return { download, missing };
 }
 
 /** The local copy of one file, if it's fully downloaded and still on disk. */
@@ -202,7 +237,8 @@ async function fileSize(url: string): Promise<number> {
   }
 }
 
-type AudioFile = { index: number; url: string; mime: string; durationSec: number };
+/** `name`: the file's name in the download's folder, when its index isn't fixed (a playlist's songs move). */
+type AudioFile = { index: number; name?: string; url: string; mime: string; durationSec: number };
 
 /** Files that finished before a download failed, kept when it's tried again. */
 const keptFiles = (key: string): Pick<Download, "files" | "bytes"> => {
@@ -256,7 +292,7 @@ async function run(key: string, type: DownloadType, id: string, files: AudioFile
         doneWeight += weight;
         continue;
       }
-      const dest = new File(folder, `${f.index}.${EXT[f.mime] ?? "audio"}`);
+      const dest = new File(folder, `${f.name ?? f.index}.${EXT[f.mime] ?? "audio"}`);
       if (dest.exists) dest.delete();
       const known = await fileSize(f.url);
       if (abort.signal.aborted) return;
@@ -340,6 +376,44 @@ export function downloadAlbum(album: AlbumDetail) {
     album.id,
     album.tracks.map((t, i) => ({ index: i, url: apiPaths.trackUrl(t.id), mime: t.mimeType, durationSec: t.durationSec })),
   );
+}
+
+/**
+ * Every song in a playlist. Songs already saved (with an album, on their own, or by this playlist
+ * before) aren't fetched again; songs taken out since are deleted.
+ */
+export function downloadPlaylist(playlist: PlaylistDetail) {
+  const key = keyOf("playlist", playlist.id);
+  const old = index[key];
+  if (old?.status === "downloading") return;
+  const { [key]: _old, ...others } = index;
+  // This playlist's own files from before, moved to the songs' places now.
+  const had = new Map(old?.type === "playlist" ? old.playlist.tracks.flatMap((t, at) => (old.files[at] ? [[t.id, old.files[at]] as const] : [])) : []);
+  const files: Record<number, string> = {};
+  let bytes = 0;
+  const toFetch: AudioFile[] = [];
+  playlist.tracks.forEach((t, at) => {
+    const uri = had.get(t.id);
+    had.delete(t.id);
+    const file = uri ? new File(uri) : null;
+    if (file?.exists) {
+      files[at] = file.uri;
+      bytes += file.size;
+    } else if (!savedIds(others).has(t.id)) {
+      toFetch.push({ index: at, name: t.id, url: apiPaths.trackUrl(t.id), mime: t.mimeType, durationSec: t.durationSec });
+    }
+  });
+  for (const uri of had.values()) {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  }
+  const base = { type: "playlist", id: playlist.id, playlist, files, bytes, savedAt: Date.now() } as const;
+  if (!toFetch.length) {
+    commit({ ...index, [key]: { ...base, status: "done", progress: 1 } });
+    return;
+  }
+  commit({ ...index, [key]: { ...base, status: "downloading", waiting: true, progress: 0 } });
+  startAudio(key, "playlist", playlist.id, toFetch);
 }
 
 export function downloadTrack(track: TrackDto) {

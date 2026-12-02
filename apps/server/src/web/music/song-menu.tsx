@@ -23,24 +23,63 @@ export function SongMenuButton(props: SongMenuProps) {
     setUsed(true);
     setOpen(true);
   };
-  // A right-click on the row opens the same sheet, as on a card, and so does a long press on a phone.
+  // A right-click on the row opens the same sheet, as on a card, and so does a long press on a touch
+  // screen, where the ⋯ is hidden (music.css). The long press is timed here, since iPhone Safari never
+  // sends contextmenu. Rows dragged into order drag from their handle, which it leaves alone.
   useEffect(() => {
-    const row = button.current?.closest(".list-row, .queue-row, .track-list > li");
+    const row = button.current?.closest<HTMLElement>(".list-row, .queue-row, .track-list > li");
     if (!row) return;
-    const onContext = (e: Event) => {
-      // Not a long press on a row dragged into order (it would open mid-reorder), and links keep
-      // the browser's own menu.
-      if (((e as PointerEvent).pointerType === "touch" && row.matches(".queue-row")) || (e.target as Element).closest("a, .drag-handle, dialog")) return;
-      e.preventDefault();
-      setUsed(true);
-      setOpen(true);
+    // Links keep the browser's own menu, except the row's own link on a touch screen.
+    const skip = (t: EventTarget | null, touch: boolean) =>
+      (t as Element).closest(touch ? "a:not(.list-row-link), .drag-handle, .icon-btn, dialog" : "a, .drag-handle, dialog");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let from = { x: 0, y: 0 };
+    let fired = false;
+    const cancel = () => clearTimeout(timer);
+    const onDown = (e: PointerEvent) => {
+      fired = false;
+      if (e.pointerType !== "touch" || skip(e.target, true)) return;
+      from = { x: e.clientX, y: e.clientY };
+      timer = setTimeout(() => {
+        fired = true;
+        show();
+      }, 450);
     };
+    const onMove = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) cancel();
+    };
+    // The tap that ends a long press doesn't also play the song or open its album.
+    const onClick = (e: MouseEvent) => {
+      if (!fired) return;
+      fired = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const onContext = (e: MouseEvent) => {
+      const touch = (e as PointerEvent).pointerType === "touch";
+      if (skip(e.target, touch)) return;
+      e.preventDefault();
+      if (!touch) show();
+    };
+    row.addEventListener("pointerdown", onDown);
+    row.addEventListener("pointermove", onMove);
+    row.addEventListener("pointerup", cancel);
+    row.addEventListener("pointercancel", cancel);
+    row.addEventListener("click", onClick, true);
     row.addEventListener("contextmenu", onContext);
-    return () => row.removeEventListener("contextmenu", onContext);
+    return () => {
+      cancel();
+      row.removeEventListener("pointerdown", onDown);
+      row.removeEventListener("pointermove", onMove);
+      row.removeEventListener("pointerup", cancel);
+      row.removeEventListener("pointercancel", cancel);
+      row.removeEventListener("click", onClick, true);
+      row.removeEventListener("contextmenu", onContext);
+    };
   }, []);
   return (
     <>
-      <button ref={button} type="button" className="icon-btn dim" aria-label={`More for ${props.track.title}`} onClick={show}>
+      <button ref={button} type="button" className="icon-btn dim song-more" aria-label={`More for ${props.track.title}`} onClick={show}>
         <MoreIcon size={18} />
       </button>
       {used ? <SongSheets {...props} open={open} close={() => setOpen(false)} /> : null}

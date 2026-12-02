@@ -23,7 +23,7 @@ export function DownloadsView() {
   const all = Object.values(useDownloads()).sort((a, b) => b.savedAt - a.savedAt);
   const books = all.filter((d) => d.type === "book");
   const episodes = all.filter((d) => d.type === "podcast");
-  const music = all.filter((d) => d.type === "album" || d.type === "track");
+  const music = all.filter((d) => d.type === "album" || d.type === "playlist" || d.type === "track");
   const movies = all.filter((d) => d.type === "movie");
   // TV episodes in a section per show, in watching order.
   const shows = new Map<string, { title: string; list: (Download & { type: "show" })[] }>();
@@ -130,6 +130,8 @@ function titleOf(d: Download) {
       return d.episode.title;
     case "album":
       return d.album.title;
+    case "playlist":
+      return d.playlist.name;
     case "track":
       return d.track.title;
     case "movie":
@@ -170,6 +172,19 @@ function describe(d: Download) {
         open: () => router.push(`/album/${d.album.id}`),
         play: () => playMusic({ kind: "album", refId: d.album.id, title: d.album.title, tracks: d.album.tracks }, 0),
       };
+    case "playlist": {
+      const first = d.playlist.covers[0];
+      const p = d.playlist;
+      return {
+        cover: first ? albumCover(first.albumId, first.coverHash) : null,
+        color: null,
+        sub: "Playlist",
+        // Its size counts only the songs it fetched; the others are saved with their albums or on their own.
+        kind: plural(p.tracks.length, "song"),
+        open: () => router.push(`/playlist/${p.id}`),
+        play: () => playMusic({ kind: "playlist", refId: p.id, title: p.name, tracks: p.tracks }, 0),
+      };
+    }
     case "track":
       return {
         cover: albumCover(d.track.albumId, d.track.coverHash),
@@ -216,7 +231,9 @@ function DownloadRow({ download, onRemove }: { download: Download; onRemove: () 
         ? isCurrent(s, "episode", d.episode.id)
         : d.type === "album"
           ? isPlayingFrom(s, "album", d.album.id)
-          : d.type === "track" && isCurrent(s, "track", d.track.id),
+          : d.type === "playlist"
+            ? isPlayingFrom(s, "playlist", d.playlist.id)
+            : d.type === "track" && isCurrent(s, "track", d.track.id),
   );
   // Music says what it is too: "Album, 13 songs, 118 MB".
   const size = v.kind ? `${v.kind}, ${formatBytes(d.bytes)}` : formatBytes(d.bytes);
