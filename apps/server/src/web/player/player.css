@@ -118,7 +118,8 @@
     background: var(--nav);
     border-top: 1px solid var(--line);
   }
-  .pbar-open { display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; text-align: left; }
+  .pbar-start { display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; }
+  .pbar-open { flex: 0 1 auto; display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; text-align: left; }
   .pbar-open .mini-cover { width: 52px; }
   .pbar-open .mini-text { flex: 1; }
   /* The song is a link to its album, show or book, underlined on hover like one. */

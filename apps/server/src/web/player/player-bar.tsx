@@ -7,6 +7,7 @@ import { Cover } from "../cover";
 import { Marquee } from "../marquee";
 import { useBookmarks } from "../bookmarks";
 import { useCast } from "../cast/cast";
+import { AddButton } from "../music/add-button";
 import {
   CastIcon,
   MoonIcon,
@@ -55,24 +56,28 @@ export function PlayerBar() {
 
   return (
     <div className="pbar" role="region" aria-label="Now playing">
-      <Link className="pbar-open" href={playableHref(item)} aria-label={`Go to ${song ? "album" : item.type === "book" ? "book" : "podcast"}: ${item.title}`}>
-        <Cover src={item.coverPath} color={item.color} title={item.title} className="mini-cover" />
-        <span className="mini-text">
-          <span className="mini-title">
-            <Marquee text={item.title} />
-          </span>
-          {p.error ? (
-            <span className="mini-sub error">{p.error}</span>
-          ) : castDevice ? (
-            <span className="mini-sub mini-cast">
-              <CastIcon size={13} />
-              {castDevice}
+      <div className="pbar-start">
+        <Link className="pbar-open" href={playableHref(item)} aria-label={`Go to ${song ? "album" : item.type === "book" ? "book" : "podcast"}: ${item.title}`}>
+          <Cover src={item.coverPath} color={item.color} title={item.title} className="mini-cover" />
+          <span className="mini-text">
+            <span className="mini-title">
+              <Marquee text={item.title} />
             </span>
-          ) : (
-            <MiniLine item={item} scrub={null} />
-          )}
-        </span>
-      </Link>
+            {p.error ? (
+              <span className="mini-sub error">{p.error}</span>
+            ) : castDevice ? (
+              <span className="mini-sub mini-cast">
+                <CastIcon size={13} />
+                {castDevice}
+              </span>
+            ) : (
+              <MiniLine item={item} scrub={null} />
+            )}
+          </span>
+        </Link>
+        {/* A song's + sits right after its name. */}
+        {song ? <AddButton key={item.id} target={{ kind: "track", track: item }} /> : null}
+      </div>
 
       <div className="pbar-center">
         <div className="pbar-controls">
