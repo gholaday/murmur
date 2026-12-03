@@ -2,7 +2,7 @@
 
 ## Search
 
-- One search for books, authors and series, the podcasts you follow and their episodes, music, and movies, shows and TV episodes. Search is the first tab in the bottom bar (the sidebar on wide screens), an ordinary tab like the others
+- One search for books, authors and series, the podcasts you follow and their episodes, music, and movies, shows and TV episodes. Search is the first tab in the bottom bar (an icon at the right of the top bar on wide screens), an ordinary tab like the others
 - The Search page has its title, then a pill-shaped box that stays at the top while the results scroll. It takes focus when Search opens with nothing typed, has an accent outline while focused and an X to clear it. The keyboard covers the bottom bar rather than lifting it
 - Matches any part of a word, ignoring case and accents, in names and people (not descriptions, notes or chapter titles); names count most. Hidden things aren't found
 - Once you type, All, Books, Podcasts, Music and Watch tabs narrow it to one kind, showing only the kinds that have matches (and none when only one kind does); recent searches show while the box is empty; offline, the app searches what's downloaded
@@ -117,7 +117,7 @@ Optional. More in [Watch](watch.md).
 
 - Multiple users, each with their own progress, subscriptions, queue, music and playlists
 - The first account is the admin, who manages users and library settings
-- Admins have a Dashboard on the web (the sidebar on wide screens, You > Server on a phone; not in the app): time played by everyone for Week, Month, Year or All time split by kind, how many people were active, the library's size, the episode cache, who is playing what now and on which device, how full each disk under Murmur's folders is (Murmur's own files shown apart, and "Almost full" from 90%), each person's time and when they were last seen, recent activity (finished things, follows, sign-ins, what scans added), everyone's top things, albums with songs missing (the first five, and all of them behind the section's title), and the server's state: uptime, scans, ad detection, the video add-on and the database size. It asks again every 30 seconds while open. Its totals are each person's Stats added up, so they always agree
+- Admins have a Dashboard on the web (an icon in the top bar on wide screens, You > Server on a phone; not in the app): time played by everyone for Week, Month, Year or All time split by kind, how many people were active, the library's size, the episode cache, who is playing what now and on which device, how full each disk under Murmur's folders is (Murmur's own files shown apart, and "Almost full" from 90%), each person's time and when they were last seen, recent activity (finished things, follows, sign-ins, what scans added), everyone's top things, albums with songs missing (the first five, and all of them behind the section's title), and the server's state: uptime, scans, ad detection, the video add-on and the database size. It asks again every 30 seconds while open. Its totals are each person's Stats added up, so they always agree
 - Login with username and password; the app keeps a long-lived token
 
 ---

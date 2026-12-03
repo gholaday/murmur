@@ -112,6 +112,6 @@
 .subtabs .muted { margin-left: auto; }
 /* A show's episode list heading. It stays at the top while you scroll a long list, with
    the search box when it's open, on the page's background so rows pass under it. */
-.episodes-head { position: sticky; top: var(--mini-head, 0px); z-index: 5; margin: 12px -20px 0; padding: 8px 20px 10px; background: var(--bg); }
+.episodes-head { position: sticky; top: calc(var(--top-h) + var(--mini-head, 0px)); z-index: 5; margin: 12px -20px 0; padding: 8px 20px 10px; background: var(--bg); }
 .episodes-head .section-head { align-items: center; min-height: 40px; }
 .episodes-head .search { margin: 8px 0 0; }

@@ -12,7 +12,8 @@ export function VolumeRow() {
   const level = effectiveVolume(volume);
   return (
     <div className="vol-row">
-      <MuteButton size={18} />
+      {/* The speaker fills less of its box than the moon beside it, so it's drawn larger to match. */}
+      <MuteButton size={22} />
       <input
         type="range"
         className="scrubber hover-thumb"

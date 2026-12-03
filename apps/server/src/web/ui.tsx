@@ -150,16 +150,18 @@ function MiniHead({ anchor, info, fallback, onBack, actions }: { anchor: React.R
     const resize = new ResizeObserver(place);
     resize.observe(page);
     window.addEventListener("resize", place);
+    // On wide screens it sits under the top bar, so the head has gone once it's under both.
+    const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--top-h")) || 0;
     const watch = new IntersectionObserver(
       (entries) => {
         const e = entries[entries.length - 1];
         if (!e) return;
-        const gone = !e.isIntersecting && e.boundingClientRect.top < 0;
+        const gone = !e.isIntersecting && e.boundingClientRect.top < top;
         setShown(gone);
         if (gone) page.style.setProperty("--mini-head", `${MINI_HEAD_H}px`);
         else page.style.removeProperty("--mini-head");
       },
-      { rootMargin: `-${MINI_HEAD_H}px 0px 0px 0px` },
+      { rootMargin: `-${top + MINI_HEAD_H}px 0px 0px 0px` },
     );
     watch.observe(head);
     return () => {
@@ -238,7 +240,7 @@ export function NestedHead({
   actions?: React.ReactNode;
   fallback?: string;
   onBack?: () => void;
-  /** For a page the wide sidebar opens (the Dashboard): no back arrow there, only on phones. */
+  /** For a page the wide top bar opens (the Dashboard): no back arrow there, only on phones. */
   backOnPhoneOnly?: boolean;
 }) {
   return (

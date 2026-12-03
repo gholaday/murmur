@@ -55,7 +55,7 @@
 .mini-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--accent); transform-origin: left; }
 @media (min-width: 900px) {
   .mini {
-    left: calc(var(--side-w) + 16px);
+    left: 16px;
     right: 16px;
     bottom: 16px;
     max-width: 880px;
@@ -99,7 +99,7 @@
   .panel-resizing .shell .page { transition: none; }
   @media (prefers-reduced-motion: reduce) { .shell .page { transition: none; } }
   .shell.panel-open .page {
-    margin-left: calc(var(--side-w) + max(0px, (100vw - var(--side-w) - var(--panel-w) - 1080px) / 2));
+    margin-left: max(0px, (100vw - var(--panel-w) - var(--page-w)) / 2);
     margin-right: var(--panel-w);
   }
   .pbar {
@@ -177,6 +177,7 @@
   .player.docked {
     z-index: 30;
     left: auto;
+    top: var(--top-h);
     bottom: var(--bar-h);
     width: var(--panel-w);
     border-left: 1px solid var(--line);
@@ -226,9 +227,9 @@
   .player.docked .sheet.sheet-closing { transform: translateY(100%) !important; opacity: 1; transition: transform 0.18s ease-in; }
   /* The left edge drags to resize (PanelResizer); a line shows on hover and while dragging. */
   .panel-resize { position: sticky; z-index: 2; top: 0; flex-shrink: 0; height: 0; overflow: visible; cursor: col-resize; touch-action: none; }
-  /* The panel's height, which stops at the bar; a full 100vh would make an empty panel scroll. */
-  .panel-resize::before { content: ""; position: absolute; top: 0; left: -4px; width: 8px; height: calc(100dvh - var(--bar-h)); cursor: col-resize; }
-  .panel-resize::after { content: ""; position: absolute; top: 0; left: -1px; width: 2px; height: calc(100dvh - var(--bar-h)); background: var(--accent); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
+  /* The panel's height, between the top bar and the player bar; a full 100vh would make an empty panel scroll. */
+  .panel-resize::before { content: ""; position: absolute; top: 0; left: -4px; width: 8px; height: calc(100dvh - var(--top-h) - var(--bar-h)); cursor: col-resize; }
+  .panel-resize::after { content: ""; position: absolute; top: 0; left: -1px; width: 2px; height: calc(100dvh - var(--top-h) - var(--bar-h)); background: var(--accent); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
   .panel-resize:hover::after, .panel-resize:focus-visible::after, .panel-resizing .panel-resize::after { opacity: 1; }
   .panel-resize:focus-visible { outline: none; }
   /* While dragging, the page doesn't select text. (Touching the panel's animation here would replay its slide-in.) */

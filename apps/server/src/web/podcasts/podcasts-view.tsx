@@ -168,7 +168,7 @@ export function PodcastsView({
       <>
         <StickyHead>
           <div className="page-head">
-            <h1 className="page-title">Podcasts</h1>
+            <h1 className="page-title top-title">Podcasts</h1>
           </div>
         </StickyHead>
         {browse}
@@ -180,7 +180,7 @@ export function PodcastsView({
     <>
       <StickyHead>
       <div className="page-head">
-        <h1 className="page-title">Podcasts</h1>
+        <h1 className="page-title top-title">Podcasts</h1>
         {tab !== "browse" ? (
           <div className="head-actions view-fade">
             {tab === "shows" && podcasts.length > 1 ? (

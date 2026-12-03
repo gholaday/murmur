@@ -76,10 +76,11 @@ function Rows({ count }: { count: number }) {
   );
 }
 
-function Head({ title }: { title: string }) {
+/** A page's title; `inTopBar` for a section's, which wide windows show in the top bar instead. */
+function Head({ title, inTopBar }: { title: string; inTopBar?: boolean }) {
   return (
     <div className="page-head">
-      <h1 className="page-title">{title}</h1>
+      <h1 className={inTopBar ? "page-title top-title" : "page-title"}>{title}</h1>
     </div>
   );
 }
@@ -129,7 +130,7 @@ export function PodcastsSkeleton() {
   return (
     <div className="skeleton" aria-busy="true" aria-label="Loading podcasts">
       <div className="sticky-head">
-        <Head title="Podcasts" />
+        <Head title="Podcasts" inTopBar />
         <Tabs widths={[44, 50, 52]} />
       </div>
       <section className="section">

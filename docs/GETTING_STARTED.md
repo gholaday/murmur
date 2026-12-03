@@ -73,7 +73,7 @@ docker compose up -d
 
 Open `http://<server>:3333` and create an account. The first account becomes the admin, and a library scan starts right away; a large library takes a few minutes the first time. A few first-run steps follow, once: what the server found, which tabs to show, bringing over podcasts, and the Android app. Skip any of them; it all stays in **You** later.
 
-Other users can be added in **You > Users**. Each has their own progress, podcasts, music and queue. The **Dashboard** (in the sidebar, or **You > Server** on a phone) shows admins who is using the server and what they're playing, disk space, and whether scans, ad detection and the video add-on are working.
+Other users can be added in **You > Users**. Each has their own progress, podcasts, music and queue. The **Dashboard** (an icon in the top bar, or **You > Server** on a phone) shows admins who is using the server and what they're playing, disk space, and whether scans, ad detection and the video add-on are working.
 
 ## 3. Reach it from outside your network
 

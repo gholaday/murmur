@@ -85,7 +85,7 @@ export function Welcome({
   return (
     <main className="welcome">
       <div className="welcome-top">
-        <div className="tabs-brand welcome-brand">
+        <div className="welcome-brand">
           <AppIcon />
           Murmur
         </div>

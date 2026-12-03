@@ -18,7 +18,7 @@
  * takes no clicks. The page's hero has 12px sides, so the arrow and ⋮ stay where they were.
  */
 .mini-head {
-  position: fixed; top: 0; z-index: 10; box-sizing: border-box; height: calc(56px + env(safe-area-inset-top));
+  position: fixed; top: var(--top-h); z-index: 10; box-sizing: border-box; height: calc(56px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) 12px 0; display: flex; align-items: center; gap: 10px;
   background: var(--bg); border-bottom: 1px solid var(--line);
   opacity: 0; visibility: hidden; transition: opacity 160ms ease, visibility 0s linear 160ms;
@@ -34,7 +34,12 @@
 .back-row { margin: -12px 0 4px -8px; }
 /* A nested screen's head: back arrow, title and actions on one row. A long title ends in "…". */
 .nested-head { display: flex; align-items: center; gap: 6px; min-height: 48px; margin: -12px 0 14px -8px; }
-@media (min-width: 900px) { .back-phone-only { margin-left: 0; } .back-phone-only > .nested-back { display: none; } }
+/* Wide, a page the top bar opens is a top-level page: no back arrow, and a full-size title. */
+@media (min-width: 900px) {
+  .back-phone-only { min-height: 40px; margin: 0 0 18px; }
+  .back-phone-only > .nested-back { display: none; }
+  .back-phone-only .nested-title { font-size: 30px; letter-spacing: -0.5px; }
+}
 .nested-text { flex: 1; min-width: 0; }
 .nested-title { font-size: 22px; letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nested-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0; }
@@ -130,7 +135,7 @@ img.cover.pending { opacity: 0; }
 /* Library's title row: Books, Music and Watch at title size; scrolls sideways if it doesn't fit. */
 /* A Library section's title row and tabs stay at the top while what's under them scrolls. */
 /* Podcasts and Search keep theirs up the same way (`StickyHead`). */
-.library-head, .sticky-head { position: sticky; top: 0; z-index: 5; margin: -28px -20px 0; padding: 28px 20px 0; background: var(--bg); }
+.library-head, .sticky-head { position: sticky; top: var(--top-h); z-index: 5; margin: -28px -20px 0; padding: 28px 20px 0; background: var(--bg); }
 .library-title { display: flex; align-items: baseline; gap: 14px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .library-title::-webkit-scrollbar { display: none; }
 @media (max-width: 420px) { .library-title { gap: 12px; } .library-title .page-title { font-size: 28px; } }

@@ -23,7 +23,7 @@ export function CardMenu({ label, items }: { label: string; items: (choose: (fn:
 
   /**
    * Right-aligned to the dots (or at the pointer), opening upward low on the page. It never starts
-   * left of its card, so the first card's menu doesn't slide under the sidebar.
+   * left of its card, so the first card's menu stays inside the page.
    */
   const openAt = (x: number, top: number, bottom: number) => {
     const cardLeft = wrap.current?.closest(".card")?.getBoundingClientRect().left ?? 8;
