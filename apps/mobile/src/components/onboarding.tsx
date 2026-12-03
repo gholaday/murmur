@@ -56,7 +56,7 @@ export function Onboarding() {
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: PAD, minHeight: 44 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <AppIcon size={29} />
+          <AppIcon size={28} />
           <Text style={{ fontFamily: fonts.extrabold, fontSize: 17, color: t.text }}>Murmur</Text>
         </View>
         {last ? null : (

@@ -1,4 +1,4 @@
-import type { SVGProps } from "react";
+import { type SVGProps, useId } from "react";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
@@ -324,21 +324,32 @@ export const RefreshIcon = (p: IconProps) => (
 );
 
 /**
- * The app icon: audio bars whose tops trace an M, on deep navy, same as the Android launcher icon.
- * Drawn on a 29 px grid so every bar edge lands on a whole pixel at its usual size; the 24-unit
- * icon.svg proportions blur at small sizes.
+ * The Murmur mark in the app: five blocky audio bars, like the playing mixer's, whose tops trace an M, no tile, in an indigo
+ * gradient (`--mark-top` to `--mark-bottom`). The browser and launcher icons put the same bars on
+ * a graphite tile (app/icon.svg). Drawn on a 28 px grid so every bar edge lands on a whole pixel
+ * at its usual size.
  */
-export const AppIcon = ({ size = 29 }: { size?: number }) => (
-  <svg viewBox="0 0 29 29" width={size} height={size} aria-hidden="true" style={{ flexShrink: 0 }}>
-    <rect width="29" height="29" rx="7" fill="#141833" />
-    <rect x="3" y="7" width="3" height="15" rx="1.5" fill="#8E9BFF" />
-    <rect x="8" y="11" width="3" height="11" rx="1.5" fill="#8E9BFF" />
-    <rect x="13" y="14" width="3" height="8" rx="1.5" fill="#8E9BFF" />
-    <rect x="18" y="11" width="3" height="11" rx="1.5" fill="#8E9BFF" />
-    <rect x="23" y="7" width="3" height="15" rx="1.5" fill="#8E9BFF" />
-  </svg>
-);
-/** The admin dashboard, in the sidebar. */
+export function AppIcon({ size = 28 }: { size?: number }) {
+  const id = useId();
+  return (
+    <svg viewBox="0 0 28 28" width={size} height={size} aria-hidden="true" style={{ flexShrink: 0 }}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="4" x2="0" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0" style={{ stopColor: "var(--mark-top)" }} />
+          <stop offset="1" style={{ stopColor: "var(--mark-bottom)" }} />
+        </linearGradient>
+      </defs>
+      <g fill={`url(#${id})`}>
+        <rect x="0" y="4" width="4" height="20" rx="1" />
+        <rect x="6" y="10" width="4" height="14" rx="1" />
+        <rect x="12" y="15" width="4" height="9" rx="1" />
+        <rect x="18" y="10" width="4" height="14" rx="1" />
+        <rect x="24" y="4" width="4" height="20" rx="1" />
+      </g>
+    </svg>
+  );
+}
+/** The admin dashboard, in the wide top bar. */
 export const DashboardIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x="3" y="3" width="7" height="9" rx="1.5" />

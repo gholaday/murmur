@@ -11,7 +11,7 @@
     "android": {
       "package": "com.gholaday.murmur",
       "adaptiveIcon": {
-        "backgroundColor": "#141833",
+        "backgroundColor": "#1d1e25",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },

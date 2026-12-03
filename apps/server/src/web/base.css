@@ -14,6 +14,9 @@
   --faint: #7e7c78;
   --accent: #8e9bff;
   --on-accent: #141833;
+  /* The Murmur mark's bars (AppIcon), top to bottom. */
+  --mark-top: #b9c1ff;
+  --mark-bottom: #7f8cf6;
   --danger: #ff8a8a;
   /* Each kind in the listening stats, named as StatsKind is. */
   --stat-book: var(--accent);
@@ -48,6 +51,8 @@
   --faint: #8a8984;
   --accent: #4f5bd5;
   --on-accent: #ffffff;
+  --mark-top: #7d87e6;
+  --mark-bottom: #4f5bd5;
   --danger: #c43c3c;
   --stat-episode: #b8620f;
   --stat-music: #1e7a63;

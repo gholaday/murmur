@@ -1,11 +1,27 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import Animated, { FadeOut, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from "react-native-reanimated";
 
-/** The app icon's box, 29 units across, and its bars on their baseline. */
-const MARK = { box: 29, boxRadius: 7, boxColor: "#141833", barColor: "#8E9BFF", barWidth: 3, barLefts: [3, 8, 13, 18, 23], baseline: 22, heights: [15, 11, 8, 11, 15] };
+/**
+ * The launcher icon's graphite tile, 24 units across, and its bars on their baseline (the M nudged
+ * to the tile's middle, as in splash-icon.png). Both run top to bottom in a gradient; the bars'
+ * spans the tallest bar, so a bar that dances taller keeps the top colour.
+ */
+const MARK = {
+  box: 24,
+  boxRadius: 6.5,
+  boxColors: ["#24263A", "#17181C"],
+  barColors: ["#B9C1FF", "#7F8CF6"],
+  barWidth: 2.6,
+  barRadius: 0.6,
+  barLefts: [3.7, 7.2, 10.7, 14.2, 17.7],
+  baseline: 18.25,
+  heights: [12.5, 9.2, 6.4, 9.2, 12.5],
+} as const;
+const BAR_TOP = MARK.baseline - MARK.heights[0];
 
 // The system splash's background and the size its mark shows at, so this follows it without a jump.
 const BACKGROUND = "#111214";
@@ -29,7 +45,7 @@ SplashScreen.setOptions({ duration: 0 });
 /** A bar's height while dancing, at its own pace. */
 function dance(i: number, t: number) {
   "worklet";
-  return 11.5 + 7 * Math.sin(t * SPEED[i]! + i * 1.3) * (0.7 + 0.3 * Math.sin(t * 0.0031 + i));
+  return 9.6 + 5.8 * Math.sin(t * SPEED[i]! + i * 1.3) * (0.7 + 0.3 * Math.sin(t * 0.0031 + i));
 }
 
 /** A little past the target, then back, like a bar landing. */
@@ -85,6 +101,7 @@ export function LoadScreen({ ready }: { ready: boolean }) {
     >
       <StatusBar style="light" />
       <View style={styles.box}>
+        <LinearGradient colors={MARK.boxColors} style={StyleSheet.absoluteFill} />
         {MARK.heights.map((h, i) => (
           <Bar key={i} index={i} target={h} time={time} landAt={landAt} still={reduced} />
         ))}
@@ -109,17 +126,24 @@ function Bar({ index, target, time, landAt, still }: { index: number; target: nu
     }
     return { height: height * UNIT };
   });
-  return <Animated.View style={[styles.bar, { left: MARK.barLefts[index]! * UNIT }, style]} />;
+  // The gradient stays put against the tile while the bar grows and shrinks over it.
+  return (
+    <Animated.View style={[styles.bar, { left: MARK.barLefts[index]! * UNIT }, style]}>
+      <LinearGradient colors={[MARK.barColors[0], MARK.barColors[0], MARK.barColors[1]]} locations={[0, BAR_TOP / MARK.baseline, 1]} style={styles.barFill} />
+    </Animated.View>
+  );
 }
 
 const styles = StyleSheet.create({
   screen: { ...StyleSheet.absoluteFill, backgroundColor: BACKGROUND, alignItems: "center", justifyContent: "center" },
-  box: { width: SIZE, height: SIZE, borderRadius: MARK.boxRadius * UNIT, backgroundColor: MARK.boxColor },
+  box: { width: SIZE, height: SIZE, borderRadius: MARK.boxRadius * UNIT, overflow: "hidden" },
   bar: {
     position: "absolute",
     bottom: (MARK.box - MARK.baseline) * UNIT,
     width: MARK.barWidth * UNIT,
-    borderRadius: (MARK.barWidth / 2) * UNIT,
-    backgroundColor: MARK.barColor,
+    borderRadius: MARK.barRadius * UNIT,
+    overflow: "hidden",
   },
+  // From the tile's top down to the baseline, pinned to the bar's foot.
+  barFill: { position: "absolute", left: 0, right: 0, bottom: 0, height: MARK.baseline * UNIT },
 });

@@ -1,4 +1,6 @@
-import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { useId } from "react";
+import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import { useTheme } from "@/theme";
 
 // Same drawings as the web player's icons (apps/server/src/web/icons.tsx).
 
@@ -264,19 +266,31 @@ export const DragIcon = (p: IconProps) => (
   </Icon>
 );
 /**
- * The app icon: audio bars whose tops trace an M, on deep navy, as on the web and the launcher.
- * Fixed colours, not the theme's. Drawn on a 29 unit grid so the bar edges stay sharp.
+ * The mark: five audio bars whose tops trace an M, with no tile, in a top-to-bottom gradient for
+ * the theme. The launcher and launch screen put the same bars on a graphite tile. Same grid as the
+ * web's AppIcon.
  */
-export const AppIcon = ({ size = 29 }: { size?: number }) => (
-  <Svg width={size} height={size} viewBox="0 0 29 29">
-    <Rect width={29} height={29} rx={7} fill="#141833" />
-    <Rect x={3} y={7} width={3} height={15} rx={1.5} fill="#8E9BFF" />
-    <Rect x={8} y={11} width={3} height={11} rx={1.5} fill="#8E9BFF" />
-    <Rect x={13} y={14} width={3} height={8} rx={1.5} fill="#8E9BFF" />
-    <Rect x={18} y={11} width={3} height={11} rx={1.5} fill="#8E9BFF" />
-    <Rect x={23} y={7} width={3} height={15} rx={1.5} fill="#8E9BFF" />
-  </Svg>
-);
+export function AppIcon({ size = 28 }: { size?: number }) {
+  const id = useId();
+  const { isDark } = useTheme();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 28 28">
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="4" x2="0" y2="24" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={isDark ? "#b9c1ff" : "#7d87e6"} />
+          <Stop offset="1" stopColor={isDark ? "#7f8cf6" : "#4f5bd5"} />
+        </LinearGradient>
+      </Defs>
+      <G fill={`url(#${id})`}>
+        <Rect x={0} y={4} width={4} height={20} rx={1} />
+        <Rect x={6} y={10} width={4} height={14} rx={1} />
+        <Rect x={12} y={15} width={4} height={9} rx={1} />
+        <Rect x={18} y={10} width={4} height={14} rx={1} />
+        <Rect x={24} y={4} width={4} height={20} rx={1} />
+      </G>
+    </Svg>
+  );
+}
 export const UploadIcon = (p: IconProps) => (
   <Icon {...p}>
     <Path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
