@@ -2,7 +2,7 @@
 
 ## Search
 
-- One search for books, authors and series, the podcasts you follow and their episodes, music, and movies, shows and TV episodes. Search is the first tab in the bottom bar (an icon at the right of the top bar on wide screens), an ordinary tab like the others
+- One search for books, authors and series, the podcasts you follow and their episodes, music, and movies, shows and TV episodes. Search is the first tab in the bottom bar (on wide screens a box always in the top bar, with a dropdown of the best results as you type and a link to all of them), an ordinary tab like the others
 - The Search page has its title, then a pill-shaped box that stays at the top while the results scroll. It takes focus when Search opens with nothing typed, has an accent outline while focused and an X to clear it. The keyboard covers the bottom bar rather than lifting it
 - Matches any part of a word, ignoring case and accents, in names and people (not descriptions, notes or chapter titles); names count most. Hidden things aren't found
 - Once you type, All, Books, Podcasts, Music and Watch tabs narrow it to one kind, showing only the kinds that have matches (and none when only one kind does); recent searches show while the box is empty; offline, the app searches what's downloaded

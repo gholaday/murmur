@@ -16,6 +16,7 @@ import { MiniPlayer } from "./player/mini-player";
 import { PlayerBar } from "./player/player-bar";
 import { usePlayerSelect } from "./player/engine";
 import { useDocked } from "./css-vars";
+import { TopSearch } from "./search/top-search";
 import { VideoPlayer } from "./watch/video-player";
 import { useVideo } from "./watch/video-session";
 
@@ -52,7 +53,7 @@ function readSection(): LibrarySection | null {
 
 /**
  * A bottom bar of Search, Library, Podcasts and You on phones; on wide screens a bar across the top
- * with the logo, the sections (Books, Music, Watch, Podcasts) and Search, Dashboard and You. The
+ * with the logo, the sections (Books, Music, Watch, Podcasts), Search's box, and Dashboard and You. The
  * player sits on top of both.
  */
 export function Shell({ tabs, stamp, children }: { tabs: UserPrefs["tabs"]; /** New each time the server draws the page. */ stamp: number; children: React.ReactNode }) {
@@ -98,12 +99,12 @@ export function Shell({ tabs, stamp, children }: { tabs: UserPrefs["tabs"]; /** 
     { href: "/dashboard", label: "Dashboard", Icon: DashboardIcon, current: pathname.startsWith("/dashboard"), shown: isAdmin, wide: true },
   ].filter((t) => t.shown);
 
-  // Wide windows: the sections across a bar at the top, then Search, Dashboard and You as icons.
+  // Wide windows: the sections across a bar at the top, then Search's box, then Dashboard and You as icons.
   const top = [
     ...sections.map((s) => ({ href: SECTION_HREF[s], label: LIBRARY_SECTION_LABELS[s], current: here === s })),
     ...(tabs.podcasts ? [{ href: "/podcasts", label: "Podcasts", current: pathname.startsWith("/podcasts") }] : []),
   ];
-  const topIcons = ["Search", "Dashboard", "You"].flatMap((l) => items.filter((t) => t.label === l));
+  const topIcons = ["Dashboard", "You"].flatMap((l) => items.filter((t) => t.label === l));
 
   // On a wide window the open player is a panel beside the page, which makes room for it.
   const docked = useDocked();
@@ -128,6 +129,7 @@ export function Shell({ tabs, stamp, children }: { tabs: UserPrefs["tabs"]; /** 
               </Link>
             ))}
           </nav>
+          <TopSearch />
           <nav className="topbar-end" aria-label="More">
             {topIcons.map(({ href, label, Icon, current }) => (
               <Link key={label} href={href} className="icon-btn topbar-icon" aria-label={label} aria-current={current ? "page" : undefined}>

@@ -2,15 +2,12 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   apiPaths,
   hasKind,
-  parseRecent,
   plural,
   ROW_PAGE,
-  storageKeys,
-  withRecent,
   type SearchKind,
   type SearchName,
   type SearchResultsDto,
@@ -18,6 +15,8 @@ import {
   type UserPrefs,
 } from "@murmur/shared/client";
 import { api } from "../api";
+import { isNarrow } from "../css-vars";
+import { readRecent, RECENT_CHANGED, rememberSearch, searchQuery, useSearchQuery, writeRecent } from "./query";
 import { More, usePaged } from "../paged";
 import { RowsSkeleton } from "../skeletons";
 import { BookActions } from "../book/book-actions";
@@ -42,25 +41,10 @@ const KINDS: Array<{ id: SearchKind; label: string }> = [
   { id: "watch", label: "Watch" },
 ];
 
-// ---------- Recent searches, kept in this browser ----------
-
-function readRecent(): string[] {
-  try {
-    return parseRecent(JSON.parse(localStorage.getItem(storageKeys.recentSearches) ?? "[]"));
-  } catch {
-    return [];
-  }
-}
-
-function writeRecent(list: string[]) {
-  try {
-    localStorage.setItem(storageKeys.recentSearches, JSON.stringify(list));
-  } catch {
-    // Private windows and blocked storage: recent searches just aren't kept.
-  }
-}
-
-/** Search everywhere: one box for books, podcasts, music and Watch, with a tab per kind. */
+/**
+ * Search everywhere: one box for books, podcasts, music and Watch, with a tab per kind. On wide
+ * screens the box is the top bar's (TopSearch), which types the same query.
+ */
 export function SearchView({ tabs }: { tabs: UserPrefs["tabs"] }) {
   const params = useSearchParams();
   const kinds = KINDS.filter(
@@ -73,7 +57,11 @@ export function SearchView({ tabs }: { tabs: UserPrefs["tabs"] }) {
   );
   const startKind = params.get("kind") as SearchKind | null;
   // Back from a result comes back with the search in the address.
-  const [query, setQuery] = useState(() => params.get("q") ?? "");
+  const query = useSearchQuery();
+  const setQuery = searchQuery.set;
+  // Opened (or come back to) with the search in the address. Only on opening: the address follows
+  // what's typed after that, trimmed, and reading it back would eat a space mid-word.
+  useLayoutEffect(() => searchQuery.set(params.get("q") ?? ""), []);
   const [kind, setKind] = useState<SearchKind>(kinds.some((k) => k.id === startKind) ? startKind! : "all");
   const [results, setResults] = useState<SearchResultsDto | null>(null);
   const [allResults, setAllResults] = useState<SearchResultsDto | null>(null);
@@ -90,9 +78,12 @@ export function SearchView({ tabs }: { tabs: UserPrefs["tabs"] }) {
   }, []);
 
   useEffect(() => {
-    setRecent(readRecent());
-    // Opened with nothing typed: ready to type.
-    if (!input.current?.value) input.current?.focus({ preventScroll: true });
+    const read = () => setRecent(readRecent());
+    read();
+    window.addEventListener(RECENT_CHANGED, read);
+    // Opened with nothing typed: ready to type, in the top bar's box on wide screens.
+    if (!searchQuery.get()) (isNarrow() ? input.current : document.querySelector<HTMLInputElement>(".topbar-search input"))?.focus({ preventScroll: true });
+    return () => window.removeEventListener(RECENT_CHANGED, read);
   }, []);
 
   // The address keeps the search, so Back from a result comes back to it.
@@ -152,26 +143,18 @@ export function SearchView({ tabs }: { tabs: UserPrefs["tabs"] }) {
   const shown = kindEmpty ? allResults : results;
   const shownKind = kindEmpty ? "all" : kind;
 
-  const remember = (term: string) => {
-    if (!term.trim()) return;
-    const next = withRecent(recent, term);
-    setRecent(next);
-    writeRecent(next);
-  };
-  const forget = (term: string) => {
-    const next = recent.filter((r) => r !== term);
-    setRecent(next);
-    writeRecent(next);
-  };
+  const remember = rememberSearch;
+  const forget = (term: string) => writeRecent(recent.filter((r) => r !== term));
 
   return (
     <>
       <StickyHead>
+      {/* Wide screens type in the top bar's box instead, so this title and box hide (shell.css). */}
       <div className="page-head">
-        <h1 className="page-title">Search</h1>
+        <h1 className="page-title top-title">Search</h1>
       </div>
       <form
-        className="search-bar"
+        className="search-bar search-page-bar"
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
