@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { playbackPlan, QUALITY_LABEL, qualityMatters, type VideoFileInfo, type VideoQuality } from "@murmur/shared/client";
+import { QualityIcon } from "../icons";
 import { Sheet, SheetItem } from "../sheet";
 import { useQualityPref } from "./quality-pref";
 import { browserSupport } from "./support";
 
-// The quality a converted picture is made at, picked per viewing like Plex: a button before Play
+// The quality a converted picture is made at, picked per viewing like Plex: a button beside Play
 // on the movie and show pages, and Quality in the player's More sheet. Your setting under You >
 // Playback is the starting point; a pick here is for this video only.
 
@@ -44,7 +45,8 @@ export function QualityPick({ file, value, onChange }: { file: VideoFileInfo | n
   const current = value ?? fallback;
   return (
     <>
-      <button type="button" className="btn btn-big" aria-label={`Quality ${QUALITY_LABEL[current]}`} onClick={() => setOpen(true)}>
+      <button type="button" className="quality-btn" aria-label={`Quality ${QUALITY_LABEL[current]}`} onClick={() => setOpen(true)}>
+        <QualityIcon size={20} />
         {QUALITY_LABEL[current]}
       </button>
       <QualitySheet

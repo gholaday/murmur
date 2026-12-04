@@ -71,8 +71,17 @@ export function ItemHero({
 /**
  * A book's, album's or playlist's actions, in ItemHero under the facts: a round Play (RoundPlay) dead
  * centre, with plain icons (HeroIcon) to its left (`start`) and right (`end`). More stays in the top row.
+ * Without Play (nothing to play, e.g. a show offline with nothing downloaded) the icons centre, and the row keeps its height so nothing below moves.
  */
 export function HeroActions({ play, start, end }: { play: React.ReactNode; start?: React.ReactNode; end?: React.ReactNode }) {
+  if (!play) {
+    return (
+      <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8, marginTop: 12, height: ROUND_PLAY.large.ring }}>
+        {start}
+        {end}
+      </View>
+    );
+  }
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, alignSelf: "stretch" }}>
       <View style={{ flex: 1, flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>{start}</View>
@@ -202,6 +211,12 @@ export function HeroDownload({
     </HeroIcon>
   );
 }
+
+/**
+ * A facts line's text height, set when a bold accent lead (time left) can come and go, as bold
+ * stands a little taller and would nudge everything below.
+ */
+export const FACT_LINE = 18;
 
 /** A page header's line of facts (length, year, episodes), spaced apart rather than dotted. */
 export function MetaLine({ children }: { children: React.ReactNode }) {

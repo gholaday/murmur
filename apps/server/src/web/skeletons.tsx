@@ -232,8 +232,8 @@ export function DetailSkeleton({ kind }: { kind: "book" | "album" | "video" | "a
           />
           <div className="skel-hero-text">
             {lines}
-            {/* A book or album's round Play, in the hero (HeroActions). */}
-            {kind === "book" || kind === "album" ? <div className="skel round-play-skel" /> : null}
+            {/* The round Play, in the hero (HeroActions). */}
+            {kind === "book" || kind === "album" || kind === "video" ? <div className="skel round-play-skel" /> : null}
           </div>
         </div>
       )}
@@ -247,11 +247,7 @@ export function DetailSkeleton({ kind }: { kind: "book" | "album" | "video" | "a
             <Tabs widths={[66, 64, 62]} />
           </div>
         </>
-      ) : kind !== "video" ? null : (
-        <div className="actions">
-          <div className="skel btn-big" />
-        </div>
-      )}
+      ) : null}
       <section className="section">
         <Rows count={5} />
       </section>

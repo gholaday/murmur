@@ -10,6 +10,9 @@
 @media (min-width: 600px) { .watch-card { width: 280px; } }
 .watch-card .cover { border-radius: 10px; }
 .watch-card-sub { display: flex; justify-content: space-between; gap: 8px; margin-top: -4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* Quality beside Play: the icon and its label, plain like the hero's icons, with no pill. */
+.quality-btn { height: 48px; display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; font-size: 13px; font-weight: 700; color: var(--text-2); transition: color 0.15s; }
+@media (hover: hover) { .quality-btn:hover { color: var(--text); } }
 .file-details { display: flex; flex-direction: column; gap: 10px; }
 .file-details .pills { justify-content: flex-start; }
 /* Long rip names scroll sideways instead of wrapping. */

@@ -19,9 +19,9 @@ import {
   type VideoQuality,
   FALLBACK_TINT,
 } from "@murmur/shared/client";
-import { CheckIcon, PlayedIcon, PlayIcon } from "../icons";
+import { PlayedIcon } from "../icons";
 import { setManyFinished } from "../progress";
-import { Chip, Chips, Description, HeroBar, IconButton, SettingsCard } from "../ui";
+import { Chip, Chips, Description, HeroActions, HeroBar, IconButton, RoundPlay, SettingsCard } from "../ui";
 import { playHref, Poster, Still } from "./cards";
 import { useAdmin } from "../admin";
 import { MenuSheet } from "../card-menu";
@@ -90,6 +90,8 @@ export function TvShowView({ show }: { show: ShowDetail }) {
   const heroArt = backdropSrc ?? posterSrc ?? (firstStill ? apiPaths.videoStillUrl(firstStill.id, firstStill.stillHash!, "small") : null);
   const facts = [show.year, plural(show.seasons, "season"), plural(show.episodes, "episode")].filter(Boolean) as string[];
   const upNextPosition = upNext?.progress && !upNext.progress.finished ? upNext.progress.positionSec : 0;
+  // Play is always there: with everything watched it starts the show again from its first episode.
+  const toPlay = upNext ?? all[0] ?? null;
 
   const mark = async (list: VideoEpisode[], done: boolean, what: string) => {
     try {
@@ -115,55 +117,57 @@ export function TvShowView({ show }: { show: ShowDetail }) {
           } as React.CSSProperties
         }
       >
-        <HeroBar fallback="/watch" onMore={() => setMenu(true)} mini={{ title: show.title, art: posterSrc, artShape: "poster" }} />
+        <HeroBar fallback="/watch" onMore={() => setMenu(true)} moreInRow mini={{ title: show.title, art: posterSrc, artShape: "poster" }} />
         {/* Laid out like a book's page. */}
         <div className="book-hero">
           <Poster kind="show" id={show.id} hash={show.posterHash} color={show.color} title={show.title} sub={show.year} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <div className="book-hero-text">
             <h1 className="book-title">{show.title}</h1>
             <div className="book-meta">
+              {/* What Play starts, once you're into the show. */}
+              {upNext && (upNextPosition > 0 || upNext.id !== all[0]?.id) ? (
+                <span className="book-meta-left">
+                  {episodeLabel(upNext.season, upNext.episode)}
+                  {upNextPosition > 0 ? `, ${timeLeft(upNext.durationSec, upNextPosition)}` : ""}
+                </span>
+              ) : null}
               {facts.map((f) => (
                 <span key={f}>{f}</span>
               ))}
             </div>
+            <HeroActions
+              play={
+                toPlay ? (
+                  <RoundPlay
+                    playing={false}
+                    label={`${upNextPosition > 0 ? "Resume" : "Play"} ${episodeLabel(toPlay.season, toPlay.episode)}`}
+                    onClick={() => router.push(playHref("episode", toPlay.id, undefined, quality))}
+                    progress={upNextPosition > 0 ? percentDone(upNextPosition, toPlay.durationSec) : null}
+                  />
+                ) : null
+              }
+              start={toPlay ? <QualityPick file={toPlay.file} value={quality} onChange={setQuality} /> : null}
+              end={
+                <IconButton
+                  label={seasonDone ? `Mark ${seasonName(season)} as not watched` : `Mark ${seasonName(season)} as watched`}
+                  on={seasonDone}
+                  onClick={() => void mark(episodes, !seasonDone, seasonName(season))}
+                >
+                  <PlayedIcon played={seasonDone} />
+                </IconButton>
+              }
+              onMore={() => setMenu(true)}
+            />
           </div>
         </div>
       </div>
 
-      <div className="actions">
-        {upNext ? (
-          <>
-            <Link className="btn btn-primary btn-big" href={playHref("episode", upNext.id, undefined, quality)}>
-              <PlayIcon size={22} />
-              <span>
-                {upNextPosition > 0 ? "Resume" : "Play"} {episodeLabel(upNext.season, upNext.episode)}
-              </span>
-            </Link>
-            <QualityPick file={upNext.file} value={quality} onChange={setQuality} />
-          </>
-        ) : (
-          <button type="button" className="btn btn-big" disabled>
-            <CheckIcon size={20} />
-            <span>All watched</span>
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn-round btn-done"
-          aria-label={seasonDone ? `Mark ${seasonName(season)} as not watched` : `Mark ${seasonName(season)} as watched`}
-          aria-pressed={seasonDone}
-          onClick={() => mark(episodes, !seasonDone, seasonName(season))}
-        >
-          <PlayedIcon played={seasonDone} />
-        </button>
-      </div>
-
       {show.description ? <Description text={show.description} /> : null}
 
-      {upNext?.file.subtitleTracks.length ? (
+      {toPlay?.file.subtitleTracks.length ? (
         <div style={{ marginTop: 18 }}>
           <SettingsCard>
-            <SubtitleRow file={upNext.file} memoryKey={show.id} />
+            <SubtitleRow file={toPlay.file} memoryKey={show.id} />
           </SettingsCard>
         </div>
       ) : null}

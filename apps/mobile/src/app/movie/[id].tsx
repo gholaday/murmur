@@ -1,19 +1,20 @@
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, type ScrollViewInstance, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { apiPaths, duration, type MovieDetail, pastStart, resolutionLabel, timeLeft, versionLabel, type VideoQuality, type WatchPoster } from "@murmur/shared/client";
+import { apiPaths, duration, type MovieDetail, pastStart, percentDone, resolutionLabel, timeLeft, versionLabel, type VideoQuality, type WatchPoster } from "@murmur/shared/client";
 import { MoreIcon, PlayedIcon } from "@/components/icons";
 import { PAD, Shelf, useShelfWidth } from "@/components/library";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { MiniHeadBar, MiniHeadSource, useMiniHead, useMiniHeadHeight } from "@/components/mini-head";
 import { Empty, NestedFallback, SectionTitle, useBackIfFocused, useBottomPad } from "@/components/page";
 import { Card } from "@/components/settings";
-import { Sheet, SheetItem } from "@/components/sheet";
-import { HeroBones } from "@/components/hero";
+import { RemoveDownloadSheet, Sheet, SheetItem } from "@/components/sheet";
+import { HeroActions, HeroBones, HeroDownload, HeroIcon, RoundPlay } from "@/components/hero";
 import { FadeIn, Skeleton } from "@/components/skeleton";
-import { Description, IconButton, RoundButton, Text } from "@/components/ui";
-import { FileDetails, PickRow, PosterCard, QualityButton, startMovieDownload, SubtitleRow, VideoDownloadButton, WatchHero, WidePlayButton } from "@/components/watch";
+import { Description, IconButton, Text } from "@/components/ui";
+import { FileDetails, PickRow, PosterCard, QualityButton, startMovieDownload, SubtitleRow, WatchHero } from "@/components/watch";
 import { WatchActions } from "@/components/watch-edit";
+import { removeDownload, useDownload } from "@/lib/downloads";
 import { markWatched, openMovie, openVideoPlayer, readVideoVersion, saveVideoVersion, subtitleTracks, useMovie } from "@/lib/watch";
 import { fonts, useTheme } from "@/theme";
 
@@ -28,7 +29,7 @@ export default function MovieScreen() {
           <Empty title="Couldn't load this movie">{query.error.message}</Empty>
         ) : (
           <Skeleton>
-            <HeroBones poster />
+            <HeroBones poster play />
           </Skeleton>
         )}
       </NestedFallback>
@@ -79,13 +80,16 @@ function MovieView({ movie }: { movie: MovieDetail }) {
   const version = movie.versionList.find((v) => v.id === versionId) ?? movie.versionList[0]!;
   const finished = !!movie.progress?.finished;
   const position = movie.progress && !finished ? movie.progress.positionSec : 0;
-  const started = pastStart(position);
+  // Partway through: the ring around Play shows how far, and the facts lead with how long is left.
+  const inProgress = pastStart(position);
+  const left = timeLeft(version.durationSec, position);
+  const dl = useDownload("movie", movie.id);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const posterPath = movie.posterHash ? apiPaths.movieArtUrl(movie.id, "poster", movie.posterHash) : null;
   const backdropPath = movie.backdropHash ? apiPaths.movieArtUrl(movie.id, "backdrop", movie.backdropHash) : null;
   // The blurred colour behind the header: the backdrop, else the poster, else a frame from the film.
   const art = backdropPath ?? posterPath ?? (version.stillHash ? apiPaths.videoStillUrl(version.id, version.stillHash, "small") : null);
   const facts = [movie.year, duration(version.durationSec), resolutionLabel(version.file.width, version.file.height)].filter((p): p is string => !!p);
-  const playSub = started ? timeLeft(version.durationSec, position) : duration(version.durationSec);
   const hasSubtitles = subtitleTracks(version.file).length > 0;
 
   const mark = (done: boolean) =>
@@ -115,6 +119,7 @@ function MovieView({ movie }: { movie: MovieDetail }) {
             color={movie.color}
             art={art}
             facts={facts}
+            lead={inProgress ? left : null}
             above={
               movie.collection?.items.length ? (
                 <Pressable
@@ -129,28 +134,41 @@ function MovieView({ movie }: { movie: MovieDetail }) {
               ) : undefined
             }
             right={moreButton}
-          />
+          >
+            <HeroActions
+              play={
+                <RoundPlay
+                  playing={false}
+                  label={inProgress ? `Resume, ${left}` : `Play, ${duration(version.durationSec)}`}
+                  onPress={() =>
+                    openVideoPlayer({
+                      kind: "movie",
+                      id: movie.id,
+                      version: versionId === movie.versionList[0]!.id ? undefined : versionId,
+                      quality: quality ?? undefined,
+                    })
+                  }
+                  progress={inProgress ? percentDone(position, version.durationSec) : null}
+                />
+              }
+              start={<QualityButton file={version.file} value={quality} onChange={setQuality} />}
+              end={
+                <>
+                  <HeroDownload
+                    download={dl}
+                    label="Download"
+                    onDownload={() => void startMovieDownload(movie, versionId, quality)}
+                    onCancel={() => removeDownload("movie", movie.id)}
+                    onRemove={() => setConfirmRemove(true)}
+                  />
+                  <HeroIcon label={finished ? "Mark as not watched" : "Mark as watched"} on={finished} onPress={() => mark(!finished)}>
+                    {(c) => <PlayedIcon size={24} played={finished} color={c} checkColor={t.onAccent} />}
+                  </HeroIcon>
+                </>
+              }
+            />
+          </WatchHero>
         </MiniHeadSource>
-
-        <View style={{ flexDirection: "row", gap: 10, marginTop: 22 }}>
-          <WidePlayButton
-            label={`${started ? "Resume" : "Play"}, ${playSub}`}
-            text={playSub}
-            onPress={() =>
-              openVideoPlayer({
-                kind: "movie",
-                id: movie.id,
-                version: versionId === movie.versionList[0]!.id ? undefined : versionId,
-                quality: quality ?? undefined,
-              })
-            }
-          />
-          <QualityButton file={version.file} value={quality} onChange={setQuality} />
-          <VideoDownloadButton type="movie" id={movie.id} title={movie.title} round onDownload={() => void startMovieDownload(movie, versionId, quality)} />
-          <RoundButton label={finished ? "Mark as not watched" : "Mark as watched"} active={finished} onPress={() => mark(!finished)}>
-            <PlayedIcon size={22} played={finished} color={finished ? t.accent : t.text} checkColor={t.onAccent} />
-          </RoundButton>
-        </View>
 
         {movie.description ? (
           <Description text={movie.description} lines={4} longerThan={220} />
@@ -192,6 +210,7 @@ function MovieView({ movie }: { movie: MovieDetail }) {
           />
         ))}
       </Sheet>
+      <RemoveDownloadSheet open={confirmRemove} title={movie.title} onConfirm={() => removeDownload("movie", movie.id)} onClose={() => setConfirmRemove(false)} />
       <WatchActions kind="movie" id={movie.id} title={movie.title} open={sheet === "menu"} onClose={() => setSheet(null)} onHidden={backIfHere} />
     </View>
   );

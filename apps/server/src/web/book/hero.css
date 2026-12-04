@@ -83,6 +83,7 @@
   .hero-actions { display: flex; gap: 4px; }
   .hero-actions-start, .hero-actions-end { display: contents; }
   .hero-actions .icon-btn { width: 44px; height: 44px; border-radius: 22px; }
+  .hero-actions .quality-btn { height: 44px; }
   .hero-actions .hero-actions-more { display: inline-flex; color: var(--muted); }
   /* The dot, not the ring's room around it, lines up with the text. */
   .hero-actions > .round-play { margin: 0 2px 0 -6px; }

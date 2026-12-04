@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLeave } from "../hidden";
 import { useEffect, useState } from "react";
@@ -12,6 +11,7 @@ import {
   fileDetailParts,
   type MovieDetail,
   pastStart,
+  percentDone,
   resolutionLabel,
   timeLeft,
   type VideoFileInfo,
@@ -20,10 +20,10 @@ import {
   type WatchPoster,
   FALLBACK_TINT,
 } from "@murmur/shared/client";
-import { ChevronIcon, PlayedIcon, PlayIcon } from "../icons";
+import { ChevronIcon, PlayedIcon } from "../icons";
 import { setFinished } from "../progress";
 import { Sheet, SheetItem } from "../sheet";
-import { Description, HeroBar, ScrollRow, SectionTitle, SettingsCard } from "../ui";
+import { Description, HeroActions, HeroBar, IconButton, RoundPlay, ScrollRow, SectionTitle, SettingsCard } from "../ui";
 import { playHref, Poster, PosterCard } from "./cards";
 import { useAdmin } from "../admin";
 import { MenuSheet } from "../card-menu";
@@ -95,7 +95,7 @@ export function MovieView({ movie }: { movie: MovieDetail }) {
   const heroArt = backdropSrc ?? posterSrc ?? (version.stillHash ? apiPaths.videoStillUrl(version.id, version.stillHash, "small") : null);
   const res = resolutionLabel(version.file.width, version.file.height);
   const facts = [movie.year, duration(version.durationSec), res].filter(Boolean) as string[];
-  const playSub = started ? timeLeft(version.durationSec, position) : duration(version.durationSec);
+  const playLabel = started ? `Resume, ${timeLeft(version.durationSec, position)}` : `Play, ${duration(version.durationSec)}`;
 
   const mark = async (done: boolean) => {
     try {
@@ -118,11 +118,11 @@ export function MovieView({ movie }: { movie: MovieDetail }) {
           } as React.CSSProperties
         }
       >
-        <HeroBar fallback="/watch" onMore={() => setMenu(true)} mini={{ title: movie.title, art: posterSrc, artShape: "poster" }} />
+        <HeroBar fallback="/watch" onMore={() => setMenu(true)} moreInRow mini={{ title: movie.title, art: posterSrc, artShape: "poster" }} />
         {/* Laid out like a book's page: the collection where a book has its series. */}
         <div className="book-hero">
           <Poster kind="movie" id={movie.id} hash={movie.posterHash} color={movie.color} title={movie.title} sub={movie.year} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <div className="book-hero-text">
             {movie.collection ? (
               <div className="book-series">
                 <a href="#collection">{movie.collection.name}</a>
@@ -130,33 +130,30 @@ export function MovieView({ movie }: { movie: MovieDetail }) {
             ) : null}
             <h1 className="book-title">{movie.title}</h1>
             <div className="book-meta">
+              {started ? <span className="book-meta-left">{timeLeft(version.durationSec, position)}</span> : null}
               {facts.map((f) => (
                 <span key={f}>{f}</span>
               ))}
             </div>
+            <HeroActions
+              play={
+                <RoundPlay
+                  playing={false}
+                  label={playLabel}
+                  onClick={() => router.push(playHref("movie", movie.id, versionId === movie.versionList[0]!.id ? undefined : versionId, quality))}
+                  progress={started ? percentDone(position, version.durationSec) : null}
+                />
+              }
+              start={<QualityPick file={version.file} value={quality} onChange={setQuality} />}
+              end={
+                <IconButton label={finished ? "Mark as not watched" : "Mark as watched"} on={finished} onClick={() => void mark(!finished)}>
+                  <PlayedIcon played={finished} />
+                </IconButton>
+              }
+              onMore={() => setMenu(true)}
+            />
           </div>
         </div>
-      </div>
-
-      <div className="actions">
-        <Link
-          className="btn btn-primary btn-big"
-          aria-label={`${started ? "Resume" : "Play"}, ${playSub}`}
-          href={playHref("movie", movie.id, versionId === movie.versionList[0]!.id ? undefined : versionId, quality)}
-        >
-          <PlayIcon size={22} />
-          <span>{playSub}</span>
-        </Link>
-        <QualityPick file={version.file} value={quality} onChange={setQuality} />
-        <button
-          type="button"
-          className="btn-round btn-done"
-          aria-label={finished ? "Mark as not watched" : "Mark as watched"}
-          aria-pressed={finished}
-          onClick={() => mark(!finished)}
-        >
-          <PlayedIcon played={finished} />
-        </button>
       </div>
 
       {movie.description ? <Description text={movie.description} /> : null}

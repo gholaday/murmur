@@ -1,25 +1,25 @@
 import { memo, useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { apiPaths, episodeLabel, percentDone, plural, seasonName, showEpisodes, type ShowDetail, type VideoEpisode, type VideoQuality } from "@murmur/shared/client";
-import { MoreIcon, PlayedIcon } from "@/components/icons";
+import { apiPaths, episodeLabel, percentDone, plural, seasonName, showEpisodes, type ShowDetail, timeLeft, type VideoEpisode, type VideoQuality } from "@murmur/shared/client";
+import { DownloadIcon, MoreIcon, PlayedIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
 import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { Empty, NestedFallback, SectionTitle, useBackIfFocused, useBottomPad } from "@/components/page";
 import { Card } from "@/components/settings";
-import { SheetItem } from "@/components/sheet";
-import { HeroBones } from "@/components/hero";
+import { RemoveDownloadSheet } from "@/components/sheet";
+import { HeroActions, HeroBones, HeroIcon, RoundPlay } from "@/components/hero";
 import { FadeIn, Skeleton } from "@/components/skeleton";
 import { toast } from "@/components/toast";
 import { TextTabs } from "@/components/text-tabs";
-import { Description, IconButton, RoundButton, Text } from "@/components/ui";
-import { ArtBar, QualityButton, startEpisodeDownload, Still, SubtitleRow, VideoDownloadButton, WatchHero, WidePlayButton } from "@/components/watch";
+import { Description, IconButton, Text } from "@/components/ui";
+import { ArtBar, QualityButton, startEpisodeDownload, startEpisodesDownload, Still, SubtitleRow, VideoDownloadButton, WatchHero } from "@/components/watch";
 import { WatchActions } from "@/components/watch-edit";
-import { useDownloads } from "@/lib/downloads";
+import { removeDownload, useDownloads } from "@/lib/downloads";
 import { useOnline } from "@/lib/query";
 import { episodeSub, markWatched, openVideoPlayer, subtitleTracks, useShow } from "@/lib/watch";
-import { useTheme } from "@/theme";
+import { fonts, useTheme } from "@/theme";
 
 export default function TvShowScreen() {
   const { id, season } = useLocalSearchParams<{ id: string; season?: string }>();
@@ -32,7 +32,7 @@ export default function TvShowScreen() {
           <Empty title="Couldn't load this show">{query.error.message}</Empty>
         ) : (
           <Skeleton>
-            <HeroBones poster />
+            <HeroBones poster play />
           </Skeleton>
         )}
       </NestedFallback>
@@ -71,6 +71,8 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
   // Offline, Resume goes to the next downloaded episode from there.
   const upNextAt = all.findIndex((e) => e.id === show.upNextId);
   const upNext = (upNextAt < 0 ? null : online ? all[upNextAt] : all.slice(upNextAt).find(isSaved)) ?? null;
+  // What Play starts: the next episode, or with everything watched the show again from the top.
+  const toPlay = upNext ?? (online ? all[0] : all.find(isSaved)) ?? null;
   // Opens on the season you're in, or the one asked for.
   const [season, setSeason] = useState(
     show.seasonList.some((s) => s.season === askedSeason) ? askedSeason! : (upNext?.season ?? show.seasonList[0]?.season ?? 1),
@@ -80,16 +82,13 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
 
   /** Every episode of the season not downloaded yet, one after another. */
   const downloadSeason = () => {
-    setSheet(null);
     const todo = episodes.filter((e) => !downloads[`show:${e.id}`] || downloads[`show:${e.id}`]!.status === "error");
     if (!todo.length) {
       toast.show(`${seasonName(season)} is already downloaded`);
       return;
     }
     toast.show(`Downloading ${plural(todo.length, "episode")}`);
-    void (async () => {
-      for (const e of todo) await startEpisodeDownload(show, e, quality);
-    })();
+    void startEpisodesDownload(show, todo, quality);
   };
   const seasonDone = episodes.length > 0 && episodes.every((e) => e.progress?.finished);
   const posterPath = show.posterHash ? apiPaths.showArtUrl(show.id, "poster", show.posterHash) : null;
@@ -98,7 +97,8 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
   // The blurred colour behind the header: the backdrop, else the poster, else a frame from an episode.
   const art = backdropPath ?? posterPath ?? (firstStill ? apiPaths.videoStillUrl(firstStill.id, firstStill.stillHash!, "small") : null);
   const facts = [show.year, plural(show.seasons, "season"), plural(show.episodes, "episode")].filter((p): p is string => !!p);
-  const upNextPosition = upNext?.progress && !upNext.progress.finished ? upNext.progress.positionSec : 0;
+  const playPosition = toPlay?.progress && !toPlay.progress.finished ? toPlay.progress.positionSec : 0;
+  const playLabel = toPlay ? episodeLabel(toPlay.season, toPlay.episode) : "";
 
   // The same function between renders, so the memoised rows don't all redraw.
   const downloadEpisode = useCallback((ep: VideoEpisode) => void startEpisodeDownload(show, ep, quality), [show, quality]);
@@ -118,37 +118,60 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
         scrollEventThrottle={16}
       >
         <MiniHeadSource head={mini}>
-          <WatchHero kind="show" id={show.id} title={show.title} posterHash={show.posterHash} color={show.color} art={art} facts={facts} right={moreButton} />
-        </MiniHeadSource>
-
-        <View style={{ flexDirection: "row", gap: 10, marginTop: 22 }}>
-          {upNext ? (
-            <WidePlayButton
-              label={`${upNextPosition > 0 ? "Resume" : "Play"} ${episodeLabel(upNext.season, upNext.episode)}`}
-              text={`${upNextPosition > 0 ? "Resume" : "Play"} ${episodeLabel(upNext.season, upNext.episode)}`}
-              onPress={() => openVideoPlayer({ kind: "episode", id: upNext.id, showId: show.id, quality: quality ?? undefined })}
-            />
-          ) : (
-            <WidePlayButton label="All watched" text="All watched" done onPress={() => undefined} />
-          )}
-          <QualityButton file={upNext?.file ?? null} value={quality} onChange={setQuality} />
-          <RoundButton
-            label={seasonDone ? `Mark ${seasonName(season)} as not watched` : `Mark ${seasonName(season)} as watched`}
-            active={seasonDone}
-            onPress={() => mark(episodes, !seasonDone, seasonName(season))}
+          <WatchHero
+            kind="show"
+            id={show.id}
+            title={show.title}
+            posterHash={show.posterHash}
+            color={show.color}
+            art={art}
+            facts={facts}
+            // What Play starts, once you're into the show.
+            lead={upNext && (playPosition > 0 || upNext.id !== all[0]?.id) ? `${playLabel}${playPosition > 0 ? `, ${timeLeft(upNext.durationSec, playPosition)}` : ""}` : null}
+            right={moreButton}
           >
-            <PlayedIcon size={22} played={seasonDone} color={seasonDone ? t.accent : t.text} checkColor={t.onAccent} />
-          </RoundButton>
-        </View>
+            <HeroActions
+              play={
+                toPlay ? (
+                  <RoundPlay
+                    playing={false}
+                    label={`${playPosition > 0 ? "Resume" : "Play"} ${playLabel}`}
+                    onPress={() => openVideoPlayer({ kind: "episode", id: toPlay.id, showId: show.id, quality: quality ?? undefined })}
+                    progress={playPosition > 0 ? percentDone(playPosition, toPlay.durationSec) : null}
+                  />
+                ) : null
+              }
+              start={<QualityButton file={toPlay?.file ?? null} value={quality} onChange={setQuality} />}
+              end={
+                <>
+                  <SeasonDownload
+                    episodes={episodes}
+                    title={`${seasonName(season)} of ${show.title}`}
+                    onDownload={downloadSeason}
+                    onCancel={() => episodes.forEach((e) => downloads[`show:${e.id}`]?.status === "downloading" && removeDownload("show", e.id))}
+                    onRemove={() => episodes.forEach((e) => downloads[`show:${e.id}`] && removeDownload("show", e.id))}
+                  />
+                  <HeroIcon
+                    label={seasonDone ? `Mark ${seasonName(season)} as not watched` : `Mark ${seasonName(season)} as watched`}
+                    on={seasonDone}
+                    onPress={() => mark(episodes, !seasonDone, seasonName(season))}
+                  >
+                    {(c) => <PlayedIcon size={24} played={seasonDone} color={c} checkColor={t.onAccent} />}
+                  </HeroIcon>
+                </>
+              }
+            />
+          </WatchHero>
+        </MiniHeadSource>
 
         {show.description ? (
           <Description text={show.description} lines={3} longerThan={220} />
         ) : null}
 
-        {upNext && subtitleTracks(upNext.file).length ? (
+        {toPlay && subtitleTracks(toPlay.file).length ? (
           <View style={{ marginTop: 18 }}>
             <Card>
-              <SubtitleRow file={upNext.file} memoryKey={show.id} />
+              <SubtitleRow file={toPlay.file} memoryKey={show.id} />
             </Card>
           </View>
         ) : null}
@@ -178,9 +201,55 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
         open={sheet === "menu"}
         onClose={() => setSheet(null)}
         onHidden={backIfHere}
-        extra={<SheetItem label="Download season" onPress={downloadSeason} />}
       />
     </View>
+  );
+}
+
+/**
+ * The season's download, beside Play like a movie's: download the rest of the season, its
+ * progress across the season (tap to cancel), or all downloaded in accent (tap to remove, asking first).
+ */
+function SeasonDownload({
+  episodes,
+  title,
+  onDownload,
+  onCancel,
+  onRemove,
+}: {
+  episodes: VideoEpisode[];
+  title: string;
+  onDownload: () => void;
+  onCancel: () => void;
+  onRemove: () => void;
+}) {
+  const t = useTheme();
+  const downloads = useDownloads();
+  const [confirm, setConfirm] = useState(false);
+  const list = episodes.map((e) => downloads[`show:${e.id}`]);
+  const done = list.length > 0 && list.every((d) => d?.status === "done");
+  const going = list.filter((d) => d?.status === "downloading");
+  const failed = list.some((d) => d?.status === "error");
+  if (going.length) {
+    const pct = Math.round((list.reduce((sum, d) => sum + (d?.status === "done" ? 1 : d?.status === "downloading" ? d.progress : 0), 0) / list.length) * 100);
+    const waiting = going.every((d) => d?.status === "downloading" && d.waiting);
+    return (
+      <HeroIcon label={`Downloading, ${pct}%, tap to cancel`} onPress={onCancel}>
+        {() => <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: waiting ? t.muted : t.accent }}>{`${pct}%`}</Text>}
+      </HeroIcon>
+    );
+  }
+  return (
+    <>
+      <HeroIcon
+        label={done ? "Remove season download" : failed ? "Download failed, try again" : "Download season"}
+        on={done}
+        onPress={done ? () => setConfirm(true) : onDownload}
+      >
+        {(c) => <DownloadIcon size={24} color={failed && !done ? t.danger : c} />}
+      </HeroIcon>
+      <RemoveDownloadSheet open={confirm} title={title} onConfirm={onRemove} onClose={() => setConfirm(false)} />
+    </>
   );
 }
 
@@ -220,7 +289,7 @@ const EpisodeRow = memo(function EpisodeRow({
           <Text variant="small">{episodeSub(e)}</Text>
         </View>
       </Pressable>
-      <VideoDownloadButton type="show" id={e.id} title={e.title} onDownload={() => onDownload(e)} />
+      <VideoDownloadButton id={e.id} title={e.title} onDownload={() => onDownload(e)} />
       <IconButton label={finished ? "Mark as not watched" : "Mark as watched"} on={finished} onPress={() => onMark(e, !finished)} style={{ marginRight: -10 }}>
         <PlayedIcon played={finished} color={finished ? t.accent : t.muted} checkColor={t.onAccent} />
       </IconButton>

@@ -38,7 +38,7 @@ const useCanMatch = () => !!useHealth().data?.watch?.tmdb;
 
 /**
  * A movie or show's menu, the same from a poster's long press and the page's ⋯ (like the web's):
- * Play or Resume and watched, the page's own `extra` items, then for admins Edit and Match.
+ * Play or Resume and watched, then for admins Edit and Match.
  */
 export function WatchActions({
   kind,
@@ -48,7 +48,6 @@ export function WatchActions({
   onClose,
   onIdle,
   onHidden,
-  extra,
 }: {
   kind: "movie" | "show";
   id: string;
@@ -58,7 +57,6 @@ export function WatchActions({
   onIdle?: () => void;
   /** On the movie's or show's own page: goes back once it's hidden. */
   onHidden?: () => void;
-  extra?: React.ReactNode;
 }) {
   const admin = useIsAdmin();
   const canMatch = useCanMatch();
@@ -102,7 +100,6 @@ export function WatchActions({
             markWatched(items, !watched, watched ? "Marked as not watched" : "Marked as watched");
           })}
         />
-        {extra}
         {admin ? (
           <>
             <SheetDivider />

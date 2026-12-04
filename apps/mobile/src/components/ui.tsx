@@ -493,51 +493,8 @@ export function CardLink({
   );
 }
 
-/** A round 56pt button beside a page's Play button: Mark finished, Download, Play next. */
-/**
- * How tall a page's main actions are: Play and the round buttons beside it, on book, album,
- * playlist, movie and show pages alike (the web's 50).
- */
+/** How tall a page's wide action buttons are, e.g. a podcast's Subscribe (the web's 50). */
 export const ACTION_HEIGHT = 50;
-
-export function RoundButton({
-  label,
-  active,
-  filled,
-  disabled,
-  onPress,
-  children,
-}: {
-  label: string;
-  active?: boolean;
-  /** Solid accent background, for an "on" state. */
-  filled?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-  children: React.ReactNode;
-}) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: active, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        width: ACTION_HEIGHT,
-        height: ACTION_HEIGHT,
-        borderRadius: ACTION_HEIGHT / 2,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: filled ? t.accent : pressed ? t.surface2 : t.chip,
-        opacity: disabled ? 0.4 : pressed && filled ? 0.85 : 1,
-      })}
-    >
-      {children}
-    </Pressable>
-  );
-}
 
 /** A wrapping row of Pills, under a title. */
 export function Pills({ labels }: { labels: string[] }) {

@@ -34,13 +34,13 @@ import { openVideoPlayer, subtitleTracks } from "@/lib/watch";
 import { convertsPicture, rememberVideoSubtitle, subtitleFor, useVideo, videoDownloadSource, videoPlace } from "@/player/video";
 import { fonts, useTheme } from "@/theme";
 import { Cover } from "./cover";
-import { Facts, HERO_BLEED, HERO_POSTER, HeroBackdrop, ItemHero } from "./hero";
-import { CheckIcon, ChevronIcon, DownloadIcon, PlayIcon } from "./icons";
+import { FACT_LINE, HERO_BLEED, HERO_POSTER, HeroBackdrop, ItemHero, MetaLine } from "./hero";
+import { CheckIcon, ChevronIcon, DownloadIcon, QualityIcon } from "./icons";
 import { PAD } from "./library";
 import { BackRow, SectionTitle, useTopInset } from "./page";
 import { Row } from "./settings";
 import { RemoveDownloadSheet, Sheet, SHEET_ROW, SheetItem, useCardMenu } from "./sheet";
-import { ACTION_HEIGHT, IconButton, Pills, RoundButton, Text } from "./ui";
+import { IconButton, Pills, Text } from "./ui";
 import { WatchActions } from "./watch-edit";
 
 /** A 2:3 poster, or a tinted tile with the title when there's none. */
@@ -218,37 +218,6 @@ export function StillCard({ card }: { card: WatchCard }) {
   );
 }
 
-/** The wide accent button on a movie or show page: Play, Resume, or All watched (disabled). */
-export function WidePlayButton({ label, text, done, onPress }: { label: string; text: string; done?: boolean; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: done }}
-      disabled={done}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        height: ACTION_HEIGHT,
-        borderRadius: ACTION_HEIGHT / 2,
-        backgroundColor: done ? t.chip : t.accent,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        paddingHorizontal: 16,
-        opacity: pressed ? 0.85 : 1,
-      })}
-    >
-      {done ? <CheckIcon size={20} color={t.muted} /> : <PlayIcon size={22} color={t.onAccent} />}
-      <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.bold, fontSize: 15, color: done ? t.muted : t.onAccent }}>
-        {text}
-      </Text>
-    </Pressable>
-  );
-}
-
 /** The sheet with the two qualities a converted picture is made at. */
 export function QualitySheet({ open, value, onClose, onPick }: { open: boolean; value: VideoQuality; onClose: () => void; onPick: (q: VideoQuality) => void }) {
   return (
@@ -261,7 +230,7 @@ export function QualitySheet({ open, value, onClose, onPick }: { open: boolean; 
 }
 
 /**
- * The quality button beside Play, shown only when the picture will be converted and is big enough
+ * The quality button on Play's left, shown only when the picture will be converted and is big enough
  * for the two to differ, since otherwise it changes nothing. It starts at your setting and applies
  * to this viewing only; `value` null means your setting.
  */
@@ -277,17 +246,11 @@ export function QualityButton({ file, value, onChange }: { file: VideoFileInfo |
         accessibilityRole="button"
         accessibilityLabel={`Quality ${QUALITY_LABEL[current]}`}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => ({
-          height: ACTION_HEIGHT,
-          paddingHorizontal: 18,
-          borderRadius: ACTION_HEIGHT / 2,
-          backgroundColor: t.chip,
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: pressed ? 0.7 : 1,
-        })}
+        // Plain, like the hero's icon buttons: no chip behind it, and pressing dims it.
+        style={({ pressed }) => ({ height: 44, paddingHorizontal: 6, flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.6 : 1 })}
       >
-        <Text style={{ fontFamily: fonts.bold, fontSize: 15 }}>{QUALITY_LABEL[current]}</Text>
+        <QualityIcon size={20} color={t.text2} />
+        <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: t.text2 }}>{QUALITY_LABEL[current]}</Text>
       </Pressable>
       <QualitySheet
         open={open}
@@ -414,24 +377,19 @@ export async function startEpisodeDownload(show: ShowDetail, e: VideoEpisode, qu
   downloadTvEpisode(show, e, await videoDownloadSource(e.file, e.id, show.id, quality));
 }
 
+/** Downloads several episodes, all queued at once so cancelling the season catches every one. */
+export async function startEpisodesDownload(show: ShowDetail, list: VideoEpisode[], quality: VideoQuality | null) {
+  const sources = await Promise.all(list.map((e) => videoDownloadSource(e.file, e.id, show.id, quality)));
+  list.forEach((e, i) => downloadTvEpisode(show, e, sources[i]!));
+}
+
 /**
- * A download control, round beside Play on the movie page or a plain icon on an episode row:
- * download, progress (tap to cancel), or downloaded (tap to remove, asking first).
+ * An episode row's download icon: download, progress (tap to cancel), or downloaded in accent
+ * (tap to remove, asking first), as the hero's download.
  */
-export function VideoDownloadButton({
-  type,
-  id,
-  title,
-  round,
-  onDownload,
-}: {
-  type: "movie" | "show";
-  id: string;
-  title: string;
-  round?: boolean;
-  onDownload: () => void;
-}) {
+export function VideoDownloadButton({ id, title, onDownload }: { id: string; title: string; onDownload: () => void }) {
   const t = useTheme();
+  const type = "show";
   const d = useDownload(type, id);
   const [confirm, setConfirm] = useState(false);
   const pct = d ? Math.round(d.progress * 100) : 0;
@@ -445,11 +403,11 @@ export function VideoDownloadButton({
           : "Download";
   const icon =
     d?.status === "done" ? (
-      <CheckIcon size={20} color={t.accent} />
+      <DownloadIcon size={20} color={t.accent} />
     ) : d?.status === "downloading" ? (
       <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: d.waiting ? t.muted : t.accent }}>{`${pct}%`}</Text>
     ) : (
-      <DownloadIcon size={20} color={d?.status === "error" ? t.danger : round ? t.text : t.muted} />
+      <DownloadIcon size={20} color={d?.status === "error" ? t.danger : t.muted} />
     );
   const onPress = () => {
     if (d?.status === "done") setConfirm(true);
@@ -458,15 +416,9 @@ export function VideoDownloadButton({
   };
   return (
     <>
-      {round ? (
-        <RoundButton label={label} active={d?.status === "done"} onPress={onPress}>
-          {icon}
-        </RoundButton>
-      ) : (
-        <IconButton label={label} onPress={onPress}>
-          {icon}
-        </IconButton>
-      )}
+      <IconButton label={label} onPress={onPress}>
+        {icon}
+      </IconButton>
       <RemoveDownloadSheet open={confirm} title={title} onConfirm={() => removeDownload(type, id)} onClose={() => setConfirm(false)} />
     </>
   );
@@ -474,7 +426,8 @@ export function VideoDownloadButton({
 
 /**
  * The top of a movie or show page, laid out like a book's: the poster centred, `above` (a movie's
- * collection), the title and the facts line, over the blurred art.
+ * collection), the title, the facts line led by `lead` in accent (time left, or the next episode),
+ * and `children` (HeroActions), over the blurred art.
  */
 export function WatchHero({
   kind,
@@ -484,8 +437,10 @@ export function WatchHero({
   color,
   art,
   facts,
+  lead,
   above,
   right,
+  children,
 }: {
   kind: "movie" | "show";
   id: string;
@@ -495,9 +450,12 @@ export function WatchHero({
   /** What tints the header: the backdrop, else the poster, else a frame. */
   art: string | null;
   facts: string[];
+  lead?: string | null;
   above?: React.ReactNode;
   right?: React.ReactNode;
+  children?: React.ReactNode;
 }) {
+  const t = useTheme();
   const top = useTopInset();
   return (
     // Out to the screen's edges, so the tint behind it does too.
@@ -512,7 +470,16 @@ export function WatchHero({
         art={<Poster kind={kind} id={id} hash={posterHash} color={color} title={title} width={HERO_POSTER} radius={12} large />}
         above={above}
       >
-        <Facts items={facts} />
+        {/* A set line height, as the bold lead stands a little taller, so it doesn't nudge the hero. */}
+        <MetaLine>
+          {lead ? <Text variant="small" style={{ color: t.accent, fontFamily: fonts.bold, lineHeight: FACT_LINE }}>{lead}</Text> : null}
+          {facts.map((s) => (
+            <Text key={s} variant="small" style={{ lineHeight: FACT_LINE }}>
+              {s}
+            </Text>
+          ))}
+        </MetaLine>
+        {children}
       </ItemHero>
     </View>
   );
