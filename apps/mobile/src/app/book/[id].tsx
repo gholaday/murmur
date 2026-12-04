@@ -27,6 +27,8 @@ import {
 } from "@/player/engine";
 import { fonts, useTheme } from "@/theme";
 
+const FACT_LINE = 18;
+
 export default function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useBook(id);
@@ -136,12 +138,13 @@ function BookView({ book, download }: { book: BookDetail; download: Download | u
               )}
               {book.narrator ? <Text variant="small" style={{ color: t.text2 }}>Narrated by {book.narrator}</Text> : null}
               <MetaLine>
-                {/* Partway through: how long is left leads, in place of the chapter count. */}
-                {inProgress ? <Text variant="small" style={{ color: t.accent, fontFamily: fonts.bold }}>{left}</Text> : null}
-                <Text variant="small">{duration(book.durationSec)}</Text>
-                {book.year ? <Text variant="small">{book.year}</Text> : null}
-                {book.chapters.length > 1 && !inProgress ? <Text variant="small">{plural(book.chapters.length, "chapter")}</Text> : null}
-                {book.missingSince ? <Text variant="small" style={{ color: t.danger }}>Files missing</Text> : null}
+                {/* Partway through: how long is left leads, in place of the chapter count. A set line
+                    height, as bold stands a little taller, so starting the book doesn't nudge the hero. */}
+                {inProgress ? <Text variant="small" style={{ color: t.accent, fontFamily: fonts.bold, lineHeight: FACT_LINE }}>{left}</Text> : null}
+                <Text variant="small" style={{ lineHeight: FACT_LINE }}>{duration(book.durationSec)}</Text>
+                {book.year ? <Text variant="small" style={{ lineHeight: FACT_LINE }}>{book.year}</Text> : null}
+                {book.chapters.length > 1 && !inProgress ? <Text variant="small" style={{ lineHeight: FACT_LINE }}>{plural(book.chapters.length, "chapter")}</Text> : null}
+                {book.missingSince ? <Text variant="small" style={{ color: t.danger, lineHeight: FACT_LINE }}>Files missing</Text> : null}
               </MetaLine>
               <HeroActions
                 play={
