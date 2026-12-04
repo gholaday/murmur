@@ -4,7 +4,7 @@ import { toast } from "./toast";
 import { useEffect, useRef } from "react";
 import { queueEntryView, type UpNextEntry } from "@murmur/shared/client";
 import { Cover } from "./cover";
-import { CloseIcon } from "./icons";
+import { CloseIcon, PauseIcon, PlayIcon } from "./icons";
 import { Marquee } from "./marquee";
 import { Mixer } from "./mixer";
 import { usePlayerControls, usePlayerSelect } from "./player/engine";
@@ -119,6 +119,8 @@ function UpNextRow({
         <span className="thumb-wrap">
           <Cover className="thumb" src={v.cover} color={v.color} title={v.title} />
           {playingNow ? <Mixer playing={playing} thumb resume /> : null}
+          {/* Under a mouse (library.css): play over the cover, or pause on the item playing. */}
+          <span className="thumb-play" aria-hidden="true">{playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}</span>
         </span>
         <span className="list-row-main">
           <Marquee className="list-row-title" text={v.title} />
