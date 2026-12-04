@@ -30,8 +30,7 @@
   pointer-events: none;
 }
 .mini-row { display: flex; align-items: center; gap: 2px; height: var(--mini-h); flex-shrink: 0; }
-.mini-skip { width: 44px; height: 44px; position: relative; display: flex; align-items: center; justify-content: center; color: var(--text-2); border-radius: 22px; flex-shrink: 0; }
-.mini-skip:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.mini-skip { position: relative; }
 .mini-skip svg { stroke-width: 1.7; }
 .mini-skip span { position: absolute; font-size: 9px; font-weight: 800; padding-top: 2px; }
 /* The seek bar only appears when the desktop player grows on hover. */
@@ -128,8 +127,8 @@
   .pbar-open:hover .mini-title :is(.marquee, .marquee-track > span) { text-decoration: underline; }
   .pbar-center { display: flex; flex-direction: column; align-items: center; min-width: 0; }
   .pbar-controls { display: flex; align-items: center; gap: 6px; }
-  .pbar-controls .icon-btn.dim { color: var(--muted); }
-  .pbar-controls .icon-btn.on { color: var(--accent); }
+  /* Quieter than the skips beside them; :where keeps it under the hover brightening in controls.css. */
+  :where(.pbar-controls) .icon-btn.dim:where(:not(.mini-skip)) { color: var(--muted); }
   .pbar-play { width: 40px; height: 40px; margin: 0 4px; border-radius: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--accent); color: var(--on-accent); }
   /* The bar's seek bar has its times at either end, and no chapter line. */
   .pbar .player-scrub { width: 100%; padding: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
@@ -142,7 +141,7 @@
   .pbar .player-times > :last-child { grid-row: 1; grid-column: 3; min-width: 36px; }
   .pbar-end { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
   .pbar-speed { height: 32px; padding: 0 10px; border-radius: 16px; font-size: 13px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
-  .pbar-speed:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+  @media (hover: hover) { .pbar-speed:not([aria-pressed="true"]):hover { color: var(--text); } }
   .pbar-speed[aria-pressed="true"] { color: var(--accent); }
   /* One width for 1× through 2.25×, so changing it doesn't shift the bar or its popover. */
   .pbar-speed:not(.pbar-sleep) { min-width: 58px; justify-content: center; }
@@ -171,7 +170,6 @@
   /* Sleep and Speed sit together; volume keeps a little room from them. */
   .pbar .vol-row { width: 150px; padding: 0; margin-left: 10px; }
   .pbar-panel { color: var(--text-2); }
-  .pbar-panel.on { color: var(--accent); }
   .pbar :is(.icon-btn, .mini-skip, .pbar-play) { transition: transform 120ms ease, color 200ms ease; }
   .pbar :is(.icon-btn, .mini-skip, .pbar-play):active { transform: scale(0.88); }
   .player.docked {
@@ -315,8 +313,7 @@
 .player-top > :first-child { justify-self: start; }
 .player-top-end { justify-self: end; display: flex; gap: 4px; }
 .player-from { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.6px; text-transform: uppercase; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The cast button while casting, and the mini player's line naming the device. */
-.icon-btn.cast-on { color: var(--accent); }
+/* The mini player's line naming the cast device. */
 .mini-cast { display: flex; align-items: center; gap: 5px; color: var(--accent); }
 .player-main { width: 100%; max-width: 440px; margin: 0 auto; padding: 0 32px; display: flex; flex-direction: column; }
 .player-cover-wrap { position: relative; width: 100%; max-width: 340px; margin: 20px auto 0; }
@@ -326,15 +323,13 @@
 /* The title block with the volume control at its right, the same on the audio and video players. */
 .player-info-row { display: flex; align-items: flex-end; gap: 8px; padding-top: 26px; }
 .player-info-row .player-info { flex: 1; min-width: 0; padding-top: 0; }
-.player-info-row .icon-btn.on { color: var(--accent); }
 .player-info { padding-top: 26px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .player-title { font-size: 22px; font-weight: 800; line-height: 1.2; width: 100%; min-width: 0; }
 .player-sub { font-size: 14px; color: var(--muted); }
 .player-scrub { padding-top: 20px; }
 .player-times { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 4px; }
 .player-controls { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; }
-.player-controls .icon-btn.dim { color: var(--muted); }
-.player-controls .icon-btn.on { color: var(--accent); }
+:where(.player-controls) .icon-btn.dim { color: var(--muted); }
 .skip-btn { width: 56px; height: 56px; position: relative; display: flex; align-items: center; justify-content: center; }
 .skip-btn svg { stroke-width: 1.6; }
 .skip-btn span { position: absolute; font-size: 11px; font-weight: 800; padding-top: 3px; }
@@ -379,8 +374,8 @@
 .player :is(.icon-btn, .skip-btn, .play-btn, .tile), .mini :is(.icon-btn, .mini-skip) { transition: transform 120ms ease, color 200ms ease; }
 .player :is(.icon-btn, .skip-btn, .play-btn, .tile):active, .mini :is(.icon-btn, .mini-skip):active { transform: scale(0.88); }
 /* Shuffle and repeat show a small accent dot under them while on. */
-:is(.player-controls, .pbar-controls) .icon-btn.on { position: relative; }
-:is(.player-controls, .pbar-controls) .icon-btn.on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--accent); }
+:is(.player-controls, .pbar-controls) .icon-btn[aria-pressed="true"] { position: relative; }
+:is(.player-controls, .pbar-controls) .icon-btn[aria-pressed="true"]::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .player :is(.icon-btn, .skip-btn, .play-btn, .tile), .mini :is(.icon-btn, .mini-skip) { transition: none; } }
 
 /*

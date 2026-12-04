@@ -33,7 +33,6 @@
  * your playlists. A popover under the button with a mouse, a sheet on phones.
  */
 .add-btn { flex-shrink: 0; }
-.btn-round.add-btn { color: var(--text); }
 .add-pop {
   position: fixed; z-index: 40; display: flex; flex-direction: column; padding: 8px; border-radius: 14px;
   background: var(--surface-2); box-shadow: var(--shadow); animation: add-pop-in 140ms ease-out both;

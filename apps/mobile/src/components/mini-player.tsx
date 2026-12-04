@@ -16,7 +16,7 @@ import { Cover, ServerImage, useRetryOnFail } from "./cover";
 import { CastIcon, CloseIcon, NextChapterIcon, PauseIcon, PlayIcon, PrevChapterIcon, SkipBackIcon, SkipForwardIcon } from "./icons";
 import { Marquee } from "./marquee";
 import { BarFill, BufferingRing } from "./player-controls";
-import { PressScale, Text } from "./ui";
+import { IconButton, Text } from "./ui";
 
 /** Floating player above the tabs; tap to open the full player. */
 export function MiniPlayer() {
@@ -196,17 +196,12 @@ function MiniBar({ fraction, dur }: { fraction: (dur: number) => number; dur: nu
 function SkipButton({ label, seconds, onPress, children }: { label: string; seconds: number; onPress: () => void; children: React.ReactNode }) {
   const t = useTheme();
   return (
-    <PressScale
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-    >
+    <IconButton scale label={label} onPress={onPress}>
       {children}
       <View pointerEvents="none" style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontFamily: fonts.bold, fontSize: 9, lineHeight: 10, includeFontPadding: false, color: t.text }}>{seconds}</Text>
       </View>
-    </PressScale>
+    </IconButton>
   );
 }
 
@@ -226,14 +221,9 @@ function CastLine({ device }: { device: string }) {
 /** A mini player button; each presses in like the full player's. */
 function StepButton({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
   return (
-    <PressScale
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-    >
+    <IconButton scale label={label} onPress={onPress}>
       {children}
-    </PressScale>
+    </IconButton>
   );
 }
 

@@ -1,10 +1,16 @@
-import { StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useTheme } from "@/theme";
+import Svg, { Circle } from "react-native-svg";
+import { type Download, downloadingText } from "@/lib/downloads";
+import { fonts, useTheme } from "@/theme";
 import { Cover, imageSource, useRetryOnFail } from "./cover";
+import { DownloadIcon, PauseIcon, PlayIcon } from "./icons";
 import { Bone } from "./skeleton";
-import { Text } from "./ui";
+import { IconButton, Text } from "./ui";
+
+/** How far below the status bar a book's, album's or playlist's HeroBackdrop runs. */
+export const HERO_BLEED = 460;
 
 /** How wide the cover is at the top of a book's, album's or show's page. */
 export const HERO_COVER = 210;
@@ -62,6 +68,141 @@ export function ItemHero({
   );
 }
 
+/**
+ * A book's, album's or playlist's actions, in ItemHero under the facts: a round Play (RoundPlay) dead
+ * centre, with plain icons (HeroIcon) to its left (`start`) and right (`end`). More stays in the top row.
+ */
+export function HeroActions({ play, start, end }: { play: React.ReactNode; start?: React.ReactNode; end?: React.ReactNode }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, alignSelf: "stretch" }}>
+      <View style={{ flex: 1, flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>{start}</View>
+      {play}
+      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>{end}</View>
+    </View>
+  );
+}
+
+const PLAY = 60;
+
+/** RoundPlay's sizes: the dot, its box (room for the ring, so nothing moves when it appears), the ring's stroke, the icon. */
+const ROUND_PLAY = {
+  large: { dot: PLAY, ring: 74, stroke: 3, icon: 24 },
+  small: { dot: 34, ring: 42, stroke: 2.5, icon: 16 },
+} as const;
+
+/**
+ * The round accent Play, play or pause: HeroActions', or `small` on an episode. With `progress`
+ * (0 to 100), a thin ring around it fills as you listen, for something you're partway through.
+ */
+export function RoundPlay({
+  playing,
+  loading,
+  label,
+  onPress,
+  progress,
+  small,
+}: {
+  playing: boolean;
+  loading?: boolean;
+  label: string;
+  onPress: () => void;
+  progress?: number | null;
+  small?: boolean;
+}) {
+  const t = useTheme();
+  const s = ROUND_PLAY[small ? "small" : "large"];
+  const ringed = progress != null;
+  const r = (s.ring - s.stroke) / 2;
+  const around = 2 * Math.PI * r;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({ width: s.ring, height: s.ring, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1 })}
+    >
+      {ringed ? (
+        <Svg width={s.ring} height={s.ring} style={StyleSheet.absoluteFill}>
+          <Circle cx={s.ring / 2} cy={s.ring / 2} r={r} stroke={`${t.text}29`} strokeWidth={s.stroke} fill="none" />
+          <Circle
+            cx={s.ring / 2}
+            cy={s.ring / 2}
+            r={r}
+            stroke={t.accent}
+            strokeWidth={s.stroke}
+            fill="none"
+            strokeLinecap="round"
+            strokeDasharray={`${(around * Math.min(100, Math.max(0, progress))) / 100} ${around}`}
+            transform={`rotate(-90 ${s.ring / 2} ${s.ring / 2})`}
+          />
+        </Svg>
+      ) : null}
+      <View
+        style={{
+          width: s.dot,
+          height: s.dot,
+          borderRadius: s.dot / 2,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: t.accent,
+          boxShadow: small ? undefined : `0 6px 18px ${t.accent}4d`,
+        }}
+      >
+        {loading ? (
+          <ActivityIndicator size={small ? "small" : undefined} color={t.onAccent} style={small ? { width: s.icon, height: s.icon } : undefined} />
+        ) : playing ? (
+          <PauseIcon size={s.icon} color={t.onAccent} />
+        ) : (
+          <PlayIcon size={s.icon} color={t.onAccent} />
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+/** An IconButton beside RoundPlay, as the web's hero has them: 48 across, text-2, accent while `on`. */
+export function HeroIcon({ label, on, onPress, children }: { label: string; on?: boolean; onPress: () => void; children: (color: string) => React.ReactNode }) {
+  return (
+    <IconButton label={label} tone="dim" on={on} onPress={onPress} style={{ width: 48, height: 48 }}>
+      {children}
+    </IconButton>
+  );
+}
+
+/**
+ * Download as a HeroIcon: download, its progress (tap to cancel), or downloaded in accent (tap to
+ * remove). `done` overrides when a download counts as whole, e.g. a playlist that gained songs.
+ */
+export function HeroDownload({
+  download: d,
+  done = d?.status === "done",
+  label,
+  onDownload,
+  onCancel,
+  onRemove,
+}: {
+  download: Download | undefined;
+  done?: boolean;
+  label: string;
+  onDownload: () => void;
+  onCancel: () => void;
+  onRemove: () => void;
+}) {
+  const t = useTheme();
+  if (d?.status === "downloading") {
+    return (
+      <HeroIcon label={`${downloadingText(d)}, tap to cancel`} onPress={onCancel}>
+        {() => <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: d.waiting ? t.muted : t.accent }}>{`${Math.round(d.progress * 100)}%`}</Text>}
+      </HeroIcon>
+    );
+  }
+  return (
+    <HeroIcon label={done ? "Remove download" : d?.status === "error" ? "Download failed, try again" : label} on={done} onPress={done ? onRemove : onDownload}>
+      {(c) => <DownloadIcon size={24} color={d?.status === "error" && !done ? t.danger : c} />}
+    </HeroIcon>
+  );
+}
+
 /** A page header's line of facts (length, year, episodes), spaced apart rather than dotted. */
 export function MetaLine({ children }: { children: React.ReactNode }) {
   return <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", columnGap: 14 }}>{children}</View>;
@@ -80,14 +221,19 @@ export function Facts({ items }: { items: string[] }) {
   );
 }
 
-/** ItemHero's shape while the page loads: cover (or poster), title and two lines. */
-export function HeroBones({ poster }: { poster?: boolean }) {
+/** ItemHero's shape while the page loads: cover (or poster), title and two lines, and with `play` a round Play (HeroActions). */
+export function HeroBones({ poster, play }: { poster?: boolean; play?: boolean }) {
   return (
     <View style={{ alignItems: "center", gap: 6, marginTop: 4 }}>
       <Bone width={poster ? HERO_POSTER : HERO_COVER} height={poster ? HERO_POSTER * 1.5 : HERO_COVER} radius={12} />
       <Bone width="60%" height={26} style={{ marginTop: 14 }} />
       <Bone width="40%" height={14} />
       <Bone width="50%" height={14} />
+      {play ? (
+        <View style={{ height: ROUND_PLAY.large.ring, justifyContent: "center", marginTop: 12 }}>
+          <Bone width={PLAY} height={PLAY} radius={PLAY / 2} />
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -2,7 +2,7 @@ import { memo, useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { apiPaths, episodeLabel, percentDone, plural, seasonName, showEpisodes, type ShowDetail, type VideoEpisode, type VideoQuality } from "@murmur/shared/client";
-import { CheckIcon, MoreIcon, PlayedIcon } from "@/components/icons";
+import { MoreIcon, PlayedIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
 import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
@@ -13,13 +13,13 @@ import { HeroBones } from "@/components/hero";
 import { FadeIn, Skeleton } from "@/components/skeleton";
 import { toast } from "@/components/toast";
 import { TextTabs } from "@/components/text-tabs";
-import { IconButton, RoundButton, Text } from "@/components/ui";
+import { Description, IconButton, RoundButton, Text } from "@/components/ui";
 import { ArtBar, QualityButton, startEpisodeDownload, Still, SubtitleRow, VideoDownloadButton, WatchHero, WidePlayButton } from "@/components/watch";
 import { WatchActions } from "@/components/watch-edit";
 import { useDownloads } from "@/lib/downloads";
 import { useOnline } from "@/lib/query";
 import { episodeSub, markWatched, openVideoPlayer, subtitleTracks, useShow } from "@/lib/watch";
-import { fonts, useTheme } from "@/theme";
+import { useTheme } from "@/theme";
 
 export default function TvShowScreen() {
   const { id, season } = useLocalSearchParams<{ id: string; season?: string }>();
@@ -60,7 +60,6 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
   const t = useTheme();
   const bottomPad = useBottomPad();
   const [sheet, setSheet] = useState<null | "menu">(null);
-  const [expanded, setExpanded] = useState(false);
   const backIfHere = useBackIfFocused();
   const mini = useMiniHead();
   /** A converted-video quality picked for this viewing; null means your setting. */
@@ -138,19 +137,12 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
             active={seasonDone}
             onPress={() => mark(episodes, !seasonDone, seasonName(season))}
           >
-            <CheckIcon size={22} color={seasonDone ? t.accent : t.text} />
+            <PlayedIcon size={22} played={seasonDone} color={seasonDone ? t.accent : t.text} checkColor={t.onAccent} />
           </RoundButton>
         </View>
 
         {show.description ? (
-          <Pressable onPress={() => setExpanded((e) => !e)} style={{ marginTop: 18, gap: 4 }}>
-            <Text numberOfLines={expanded ? undefined : 3}>{show.description}</Text>
-            {show.description.length > 220 ? (
-              <Text variant="small" style={{ color: t.accent, fontFamily: fonts.bold }}>
-                {expanded ? "Less" : "More"}
-              </Text>
-            ) : null}
-          </Pressable>
+          <Description text={show.description} lines={3} longerThan={220} />
         ) : null}
 
         {upNext && subtitleTracks(upNext.file).length ? (
@@ -229,7 +221,7 @@ const EpisodeRow = memo(function EpisodeRow({
         </View>
       </Pressable>
       <VideoDownloadButton type="show" id={e.id} title={e.title} onDownload={() => onDownload(e)} />
-      <IconButton label={finished ? "Mark as not watched" : "Mark as watched"} accessibilityState={{ selected: finished }} onPress={() => onMark(e, !finished)} style={{ marginRight: -10 }}>
+      <IconButton label={finished ? "Mark as not watched" : "Mark as watched"} on={finished} onPress={() => onMark(e, !finished)} style={{ marginRight: -10 }}>
         <PlayedIcon played={finished} color={finished ? t.accent : t.muted} checkColor={t.onAccent} />
       </IconButton>
     </View>

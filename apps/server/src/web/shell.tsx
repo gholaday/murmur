@@ -17,6 +17,7 @@ import { PlayerBar } from "./player/player-bar";
 import { usePlayerSelect } from "./player/engine";
 import { useDocked } from "./css-vars";
 import { TopSearch } from "./search/top-search";
+import { IconButton } from "./ui";
 import { VideoPlayer } from "./watch/video-player";
 import { useVideo } from "./watch/video-session";
 
@@ -132,9 +133,9 @@ export function Shell({ tabs, stamp, children }: { tabs: UserPrefs["tabs"]; /** 
           <TopSearch />
           <nav className="topbar-end" aria-label="More">
             {topIcons.map(({ href, label, Icon, current }) => (
-              <Link key={label} href={href} className="icon-btn topbar-icon" aria-label={label} aria-current={current ? "page" : undefined}>
+              <IconButton key={label} href={href} current={current} label={label} className="topbar-icon">
                 <Icon />
-              </Link>
+              </IconButton>
             ))}
           </nav>
         </header>

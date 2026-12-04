@@ -19,7 +19,7 @@ import { CardsSkeleton } from "../skeletons";
 import { useAdmin } from "../admin";
 import { FilterIcon } from "../icons";
 import { ChoiceSheet } from "../sheet";
-import { Chip, Chips, EmptyState, ScrollRow, SectionTitle, useSavedChoice } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, ScrollRow, SectionTitle, useSavedChoice } from "../ui";
 import { LibraryTitle } from "../library/library-title";
 import { PosterCard, StillCard } from "./cards";
 
@@ -117,9 +117,9 @@ export function WatchView({
         <LibraryTitle current="watch" />
         <div className="head-actions">
           {tab !== "home" ? (
-            <button type="button" className="icon-btn" aria-label={`Sort, ${WATCH_SORTS.find((s) => s.id === sort)?.label}`} onClick={() => setSortOpen(true)}>
+            <IconButton label={`Sort, ${WATCH_SORTS.find((s) => s.id === sort)?.label}`} onClick={() => setSortOpen(true)}>
               <FilterIcon />
-            </button>
+            </IconButton>
           ) : null}
         </div>
       </div>

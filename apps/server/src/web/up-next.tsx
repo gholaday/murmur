@@ -11,7 +11,7 @@ import { usePlayerControls, usePlayerSelect } from "./player/engine";
 import { Sheet } from "./sheet";
 import { QueueRowsSkeleton } from "./skeletons";
 import { DragHandle, useSortable } from "./sortable";
-import { EmptyState } from "./ui";
+import { EmptyState, IconButton } from "./ui";
 
 /** Clear, with Undo: shown while anything waits in the queue. */
 export function ClearQueueButton() {
@@ -130,9 +130,9 @@ function UpNextRow({
           </span>
         </span>
       </button>
-      <button type="button" className="icon-btn dim" aria-label={`Remove ${v.title}`} onClick={() => player.removeAt(index)}>
+      <IconButton label={`Remove ${v.title}`} tone="dim" onClick={() => player.removeAt(index)}>
         <CloseIcon size={18} />
-      </button>
+      </IconButton>
       <DragHandle label={v.title} {...sortable.handleProps(index)} />
     </div>
   );

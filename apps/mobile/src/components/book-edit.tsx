@@ -452,7 +452,7 @@ function ChaptersTab({ info, rows, setRows, busy, act }: { info: BookEditInfo; r
               onChangeText={(start) => set(i, { start })}
               style={{ width: 92, minHeight: 44, paddingHorizontal: 10, fontVariant: ["tabular-nums"], color: i === 0 ? t.faint : bad ? t.danger : t.text }}
             />
-            <IconButton label={`Remove chapter ${i + 1}`} disabled={rows.length === 1} onPress={() => setRows(rows.filter((_, j) => j !== i))} style={{ width: 36, opacity: rows.length === 1 ? 0.4 : 1 }}>
+            <IconButton label={`Remove chapter ${i + 1}`} disabled={rows.length === 1} onPress={() => setRows(rows.filter((_, j) => j !== i))} small>
               <MinusIcon size={18} color={t.muted} />
             </IconButton>
           </View>

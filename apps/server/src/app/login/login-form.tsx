@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { apiPaths, MIN_PASSWORD, SHORT_PASSWORD } from "@murmur/shared/client";
 import { AppIcon, EyeIcon, EyeOffIcon } from "@/web/icons";
+import { IconButton } from "@/web/ui";
 
 export function LoginForm({ setup }: { setup: boolean }) {
   const [error, setError] = useState<string | null>(null);
@@ -49,9 +50,9 @@ export function LoginForm({ setup }: { setup: boolean }) {
             autoComplete={setup ? "new-password" : "current-password"}
             required
           />
-          <button type="button" className="icon-btn" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown((s) => !s)}>
+          <IconButton label={shown ? "Hide password" : "Show password"} onClick={() => setShown((s) => !s)}>
             {shown ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
-          </button>
+          </IconButton>
         </span>
       </label>
       {error ? <p className="error" role="alert">{error}</p> : null}

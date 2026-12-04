@@ -26,7 +26,7 @@ import { Cover } from "../cover";
 import { Mixer } from "../mixer";
 import { useNowPlaying } from "../player/engine";
 import { FilterIcon, PlusIcon } from "../icons";
-import { Chip, Chips, EmptyState, NestedHead, ScrollRow, SectionTitle, StickyHead } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, SectionTitle, StickyHead } from "../ui";
 import { ChoiceSheet } from "../sheet";
 import { BrowseView } from "./browse";
 import { PodcastCardMenu } from "./podcast-menu";
@@ -184,13 +184,13 @@ export function PodcastsView({
         {tab !== "browse" ? (
           <div className="head-actions view-fade">
             {tab === "shows" && podcasts.length > 1 ? (
-              <button type="button" className="icon-btn" aria-label="Sort podcasts" onClick={() => setSortOpen(true)}>
+              <IconButton label="Sort podcasts" onClick={() => setSortOpen(true)}>
                 <FilterIcon />
-              </button>
+              </IconButton>
             ) : null}
-            <button type="button" className="icon-btn accent-icon" aria-label="Add podcast" onClick={addPodcast}>
+            <IconButton label="Add podcast" tone="accent" onClick={addPodcast}>
               <PlusIcon />
-            </button>
+            </IconButton>
           </div>
         ) : null}
       </div>

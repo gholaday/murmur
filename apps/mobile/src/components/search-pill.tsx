@@ -1,8 +1,8 @@
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Keyboard, Pressable, TextInput, View } from "react-native";
+import { Keyboard, TextInput, View } from "react-native";
 import { fonts, useTheme } from "@/theme";
 import { CloseIcon, SearchIcon } from "./icons";
-import type { TextInputRef } from "./ui";
+import { IconButton, type TextInputRef } from "./ui";
 
 /** A search box: a pill with an accent outline while typing, and an X once there's text. Search's and Browse's. */
 export function SearchPill({
@@ -79,18 +79,16 @@ export function SearchPill({
         }}
       />
       {value ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Clear search"
-          hitSlop={4}
+        <IconButton
+          small
+          label="Clear search"
           onPress={() => {
             onChangeText("");
             input.current?.focus();
           }}
-          style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
         >
           <CloseIcon size={18} color={t.muted} />
-        </Pressable>
+        </IconButton>
       ) : null}
     </View>
   );

@@ -46,11 +46,58 @@
   .book-title { font-size: 32px; }
 }
 
+/* A book, album or playlist's actions, in the hero (HeroActions): Play centred on a phone with the
+   icons either side, More in the hero's corner; on a wide screen a row under the facts, More last. */
+.book-hero-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-self: stretch; }
+.hero-actions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 14px; }
+.hero-actions > .round-play { grid-column: 2; grid-row: 1; }
+.hero-actions-start, .hero-actions-end { grid-row: 1; display: flex; align-items: center; gap: 8px; }
+.hero-actions-start { grid-column: 1; justify-content: flex-end; }
+.hero-actions-end { grid-column: 3; }
+/* Plain IconButtons, a little bigger on a phone. */
+.hero-actions .icon-btn { width: 48px; height: 48px; border-radius: 24px; color: var(--text-2); }
+.hero-actions .hero-actions-more { display: none; }
+/* Sized for the ring even before it shows, so starting a book moves nothing; the placeholder is the dot. */
+.round-play-skel { width: 60px; height: 60px; border-radius: 50%; margin-top: 17px; margin-bottom: 7px; }
+.round-play { position: relative; width: 74px; height: 74px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; }
+.round-play-dot {
+  width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent);
+  transition: filter 0.15s;
+}
+.round-play:hover .round-play-dot { filter: brightness(1.08); }
+.round-play-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.round-play-ring circle { fill: none; stroke-width: 4; }
+.round-play-ring circle:first-child { stroke: color-mix(in srgb, var(--text) 16%, transparent); }
+.round-play-ring circle:last-child { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray 0.4s; }
+/* An episode row's: a 34px dot in a 42px box with room for its ring. */
+.round-play.small { width: 42px; height: 42px; }
+.round-play.small .round-play-dot { width: 34px; height: 34px; box-shadow: none; }
+.round-play.small .round-play-ring circle { stroke-width: 6; }
+/* The time left leads the facts, in accent; on a phone it takes the chapter count's place. */
+.book-meta-left { color: var(--accent); font-weight: 700; }
+@media (max-width: 899px) { .book-meta-left ~ .book-meta-chapters { display: none; } }
+@media (min-width: 900px) {
+  /* Sits on the cover's bottom edge like every other hero; only a phone's grid needs the full width. */
+  .book-hero-text { align-self: auto; }
+  .hero-actions { display: flex; gap: 4px; }
+  .hero-actions-start, .hero-actions-end { display: contents; }
+  .hero-actions .icon-btn { width: 44px; height: 44px; border-radius: 22px; }
+  .hero-actions .hero-actions-more { display: inline-flex; color: var(--muted); }
+  /* The dot, not the ring's room around it, lines up with the text. */
+  .hero-actions > .round-play { margin: 0 2px 0 -6px; }
+  .round-play { width: 64px; height: 64px; }
+  .round-play-dot { width: 52px; height: 52px; }
+  .round-play-skel { width: 52px; height: 52px; margin-top: 12px; margin-bottom: 6px; }
+  .hero-bar .hero-bar-more { display: none; }
+}
+
 .actions { display: flex; gap: 10px; align-items: center; margin-top: 18px; }
 .actions .btn-big { flex: 1; }
 @media (min-width: 900px) { .actions .btn-big { flex: 0 1 320px; } }
 
 .description { font-size: 14px; line-height: 1.55; color: var(--text-2); white-space: pre-line; margin: 14px 0 0; }
+.description.expandable { cursor: pointer; }
 .description.clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .more-link { color: var(--accent); font-weight: 700; font-size: 13px; margin-top: 4px; }
 

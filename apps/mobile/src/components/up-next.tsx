@@ -146,7 +146,7 @@ function UpNextRow({ entry, index, state }: { entry: UpNextEntry; index: number;
           </View>
         </View>
       </Pressable>
-      <IconButton label={`Remove ${v.title}`} onPress={() => removeAt(index)} style={{ width: 36 }}>
+      <IconButton label={`Remove ${v.title}`} onPress={() => removeAt(index)} small>
         <CloseIcon size={20} color={t.muted} />
       </IconButton>
       <View style={{ marginRight: -8 }}>

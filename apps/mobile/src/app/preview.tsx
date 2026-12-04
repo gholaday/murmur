@@ -24,7 +24,7 @@ import { FadeIn } from "@/components/skeleton";
 import { StickyHeading, useStickyHeading } from "@/components/sticky-heading";
 import { TextTabs, useTabFade } from "@/components/text-tabs";
 import { toast } from "@/components/toast";
-import { Text } from "@/components/ui";
+import { Description, Text } from "@/components/ui";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/data";
 import { refreshAfterSubscribe, useHasDirectory } from "@/lib/directory";
@@ -41,7 +41,6 @@ export default function PreviewScreen() {
   const bottomPad = useBottomPad();
   // `art` is the search result's 600px artwork; feeds often link a 3000px original instead.
   const { feedUrl, art } = useLocalSearchParams<{ feedUrl: string; art?: string }>();
-  const [aboutOpen, setAboutOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const mini = useMiniHead();
   // The tabs stop under the slim bar, which shows by the time they reach it.
@@ -110,14 +109,7 @@ export default function PreviewScreen() {
         <SubscribeButton busy={busy} onPress={() => void subscribe()} />
 
         {preview.description ? (
-          <Pressable onPress={() => setAboutOpen((o) => !o)} style={{ marginTop: 18, gap: 4 }}>
-            <Text numberOfLines={aboutOpen ? undefined : 2}>{preview.description}</Text>
-            {preview.description.length > 120 ? (
-              <Text variant="small" style={{ color: t.accent, fontFamily: fonts.bold }}>
-                {aboutOpen ? "Less" : "More"}
-              </Text>
-            ) : null}
-          </Pressable>
+          <Description text={preview.description} lines={2} longerThan={120} />
         ) : null}
       </View>
     </View>

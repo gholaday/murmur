@@ -5,6 +5,7 @@ import { type BookmarkDto, BOOKMARK_NOTE_MAX, BOOKMARK_NUDGE_SEC, clock } from "
 import { addBookmark, deleteBookmark, updateBookmark } from "./bookmarks";
 import { PencilIcon, PlayIcon } from "./icons";
 import { ConfirmSheet, Sheet } from "./sheet";
+import { IconButton } from "./ui";
 
 /** The bookmark rows, the same on books and podcasts: the time, then a chapter and a note if there are any. */
 export function BookmarkRows({ bookmarks, onJump }: { bookmarks: BookmarkDto[]; onJump: (b: BookmarkDto) => void }) {
@@ -24,9 +25,9 @@ export function BookmarkRows({ bookmarks, onJump }: { bookmarks: BookmarkDto[]; 
                 {b.note ? <span className="bookmark-note">{b.note}</span> : null}
               </span>
             </button>
-            <button type="button" className="icon-btn dim" aria-label={`Edit bookmark at ${clock(b.positionSec)}`} onClick={() => setEditing(b)}>
+            <IconButton label={`Edit bookmark at ${clock(b.positionSec)}`} tone="dim" onClick={() => setEditing(b)}>
               <PencilIcon size={20} />
-            </button>
+            </IconButton>
           </div>
         ))}
       </div>

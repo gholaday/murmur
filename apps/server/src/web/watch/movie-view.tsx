@@ -20,7 +20,7 @@ import {
   type WatchPoster,
   FALLBACK_TINT,
 } from "@murmur/shared/client";
-import { CheckIcon, ChevronIcon, PlayIcon } from "../icons";
+import { ChevronIcon, PlayedIcon, PlayIcon } from "../icons";
 import { setFinished } from "../progress";
 import { Sheet, SheetItem } from "../sheet";
 import { Description, HeroBar, ScrollRow, SectionTitle, SettingsCard } from "../ui";
@@ -150,12 +150,12 @@ export function MovieView({ movie }: { movie: MovieDetail }) {
         <QualityPick file={version.file} value={quality} onChange={setQuality} />
         <button
           type="button"
-          className="btn-round"
+          className="btn-round btn-done"
           aria-label={finished ? "Mark as not watched" : "Mark as watched"}
           aria-pressed={finished}
           onClick={() => mark(!finished)}
         >
-          <CheckIcon />
+          <PlayedIcon played={finished} />
         </button>
       </div>
 

@@ -34,6 +34,7 @@ import { MinusIcon, PlusIcon, RefreshIcon } from "../icons";
 import { RemoveBooksSheet } from "../library/selection";
 import { PicturePicker } from "../picture-picker";
 import { useSheetDialog } from "../sheet";
+import { IconButton } from "../ui";
 import { MatchPanel } from "./match-dialog";
 
 export type EditTab = "details" | "cover" | "chapters" | "match" | "files";
@@ -480,9 +481,9 @@ function ChaptersTab({
               aria-invalid={parseClock(r.start) === null || undefined}
               onChange={(e) => set(i, { start: e.target.value })}
             />
-            <button type="button" className="icon-btn" aria-label={`Remove chapter ${i + 1}`} disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+            <IconButton label={`Remove chapter ${i + 1}`} disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))}>
               <MinusIcon size={18} />
-            </button>
+            </IconButton>
           </li>
         ))}
       </ol>

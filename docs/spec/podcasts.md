@@ -81,7 +81,7 @@ Each episode has a scan status: queued, scanning, done or failed, with the attem
 The same on the web and the app; the rules they share are in `packages/shared/src/podcasts.ts`.
 
 - **Podcasts tab:** Home, Shows and Browse text tabs (`PODCAST_TABS`). Add (+) is at the top right on Home and Shows; it opens Browse with the box focused. Sort is there on Shows. With nothing followed yet, the tab is just Browse. Home shows the following, hiding any that's empty:
-  - Continue listening: a sideways shelf of wide cards. Each card sits on `surface` mixed with 15% of the show's colour and has the cover, the show, the episode title (two lines at most), and the play pill and progress bar. The pill plays and the rest of the card opens the show.
+  - Continue listening: a sideways shelf of wide cards. Each card sits on `surface` mixed with 15% of the show's colour and has the cover, the show, the episode title (two lines at most), and under them the small round Play (ringed with how far you are), the time left, queue and the circled ✓. The buttons work in place and the rest of the card opens the show.
   - New episodes, with a grey count: the 6 latest, one row per show with how many are new (`newByShow`, `PODCAST_SECTION_SIZE`).
 
   Both headings open their full lists. With neither, Home says "Nothing new" and "New episodes from your shows will show here." Shows is every show in a grid, in the chosen sort.

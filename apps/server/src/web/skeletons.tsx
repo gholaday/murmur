@@ -199,8 +199,8 @@ export function MusicSkeleton() {
 
 /**
  * A detail page while it loads: back row, then the cover beside its title (album, playlist, podcast)
- * or above it on phones, or a round photo (artist), then the Play button, or a podcast's
- * description and tabs, and rows.
+ * or above it on phones, or a round photo (artist), with a book or album's round Play under its
+ * title, a video's Play button, or a podcast's description and tabs, and rows.
  */
 export function DetailSkeleton({ kind }: { kind: "book" | "album" | "video" | "artist" | "podcast" }) {
   const back = (
@@ -230,7 +230,11 @@ export function DetailSkeleton({ kind }: { kind: "book" | "album" | "video" | "a
             className={kind === "video" ? "skel cover poster" : "skel cover"}
             style={{ aspectRatio: kind === "video" ? "2 / 3" : "1 / 1" }}
           />
-          <div className="skel-hero-text">{lines}</div>
+          <div className="skel-hero-text">
+            {lines}
+            {/* A book or album's round Play, in the hero (HeroActions). */}
+            {kind === "book" || kind === "album" ? <div className="skel round-play-skel" /> : null}
+          </div>
         </div>
       )}
       {kind === "podcast" ? (
@@ -243,7 +247,7 @@ export function DetailSkeleton({ kind }: { kind: "book" | "album" | "video" | "a
             <Tabs widths={[66, 64, 62]} />
           </div>
         </>
-      ) : kind === "artist" ? null : (
+      ) : kind !== "video" ? null : (
         <div className="actions">
           <div className="skel btn-big" />
         </div>

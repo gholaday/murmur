@@ -25,7 +25,7 @@ import { usePodcastBookmarks } from "../bookmarks";
 import { Cover } from "../cover";
 import { CheckIcon, FilterIcon, LockIcon, SearchIcon } from "../icons";
 import { usePlayerControls } from "../player/engine";
-import { Chip, Chips, Description, EmptyState, HeroBar, SearchBox } from "../ui";
+import { Chip, Chips, Description, EmptyState, HeroBar, IconButton, SearchBox } from "../ui";
 import { Sheet, SheetItem } from "../sheet";
 import { EpisodeRow } from "./episode-row";
 import { MenuSheet } from "../card-menu";
@@ -155,21 +155,19 @@ export function ShowView({
           </Chips>
           {tab === "bookmarks" || tab === "morelike" ? null : (
             <div className="show-tabs-actions">
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Search episodes"
-                aria-pressed={searching}
+              <IconButton
+                label="Search episodes"
+                on={searching}
                 onClick={() => {
                   setSearching((s) => !s);
                   setQuery("");
                 }}
               >
                 <SearchIcon />
-              </button>
-              <button type="button" className="icon-btn" aria-label="Sort episodes" onClick={() => setSheet("sort")}>
+              </IconButton>
+              <IconButton label="Sort episodes" onClick={() => setSheet("sort")}>
                 <FilterIcon />
-              </button>
+              </IconButton>
             </div>
           )}
         </div>

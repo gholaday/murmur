@@ -21,7 +21,7 @@ import {
 } from "@murmur/shared/client";
 import { CheckIcon, PlayedIcon, PlayIcon } from "../icons";
 import { setManyFinished } from "../progress";
-import { Chip, Chips, Description, HeroBar, SettingsCard } from "../ui";
+import { Chip, Chips, Description, HeroBar, IconButton, SettingsCard } from "../ui";
 import { playHref, Poster, Still } from "./cards";
 import { useAdmin } from "../admin";
 import { MenuSheet } from "../card-menu";
@@ -52,15 +52,13 @@ function EpisodeRow({ e, onMark }: { e: VideoEpisode; onMark: (e: VideoEpisode, 
           </span>
         </div>
       </Link>
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label={finished ? "Mark as not watched" : "Mark as watched"}
-        aria-pressed={finished}
+      <IconButton
+        label={finished ? "Mark as not watched" : "Mark as watched"}
+        on={finished}
         onClick={() => onMark(e, !finished)}
       >
         <PlayedIcon played={finished} />
-      </button>
+      </IconButton>
     </div>
   );
 }
@@ -151,12 +149,12 @@ export function TvShowView({ show }: { show: ShowDetail }) {
         )}
         <button
           type="button"
-          className="btn-round"
+          className="btn-round btn-done"
           aria-label={seasonDone ? `Mark ${seasonName(season)} as not watched` : `Mark ${seasonName(season)} as watched`}
           aria-pressed={seasonDone}
           onClick={() => mark(episodes, !seasonDone, seasonName(season))}
         >
-          <CheckIcon />
+          <PlayedIcon played={seasonDone} />
         </button>
       </div>
 

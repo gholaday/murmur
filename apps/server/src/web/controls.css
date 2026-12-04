@@ -41,6 +41,8 @@ select.input { appearance: none; }
 .btn-round { width: 50px; height: 50px; border-radius: 25px; padding: 0; background: var(--surface-2); display: inline-flex; align-items: center; justify-content: center; }
 .btn-round[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .btn-round:disabled { opacity: 0.4; cursor: default; }
+/* Mark as watched: the circled ✓ fills in accent when it's done, so the button itself stays grey. */
+.btn-round.btn-done[aria-pressed="true"] { background: var(--surface-2); color: var(--accent); }
 
 .icon-btn {
   width: 44px;
@@ -50,13 +52,21 @@ select.input { appearance: none; }
   justify-content: center;
   border-radius: 22px;
   flex-shrink: 0;
+  transition: color 0.15s, filter 0.15s;
 }
+.icon-btn.small { width: 36px; height: 36px; border-radius: 18px; }
 .icon-btn.dim { color: var(--text-2); }
 .icon-btn.accent { background: var(--accent); color: var(--on-accent); }
-.icon-btn:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
-.icon-btn.accent:hover { background: var(--accent); filter: brightness(1.08); }
 /* A page's add action (Add podcast): the icon in accent, no fill, as in the app. */
 .icon-btn.accent-icon { color: var(--accent); }
+.icon-btn[aria-pressed="true"]:not(.accent) { color: var(--accent); }
+.icon-btn:disabled { opacity: 0.4; cursor: default; }
+/* No circle under the pointer, anywhere: the icon brightens to `text` instead, and one that's on or
+   in accent keeps its colour. Mouse only, since a tap on a touch screen leaves :hover stuck. */
+@media (hover: hover) {
+  .icon-btn:not(.accent, .accent-icon, [aria-pressed="true"], :disabled):hover { color: var(--text); }
+  .icon-btn.accent:hover { filter: brightness(1.08); }
+}
 
 .chip {
   height: 34px;

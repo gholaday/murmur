@@ -40,7 +40,7 @@ import { type MusicSource, usePlayerControls, usePlayerSelect } from "../player/
 import { GroupGrid } from "../library/library";
 import { LibraryTitle } from "../library/library-title";
 import { Sheet, SheetItem } from "../sheet";
-import { Chip, Chips, EmptyState, ScrollRow, SectionTitle, useSavedChoice } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, ScrollRow, SectionTitle, useSavedChoice } from "../ui";
 import { AlbumCardMenu } from "./album-menu";
 import { NewPlaylistButton, PlaylistCard } from "./playlist-view";
 import { SongRow } from "./song-row";
@@ -250,14 +250,13 @@ export function MusicView({
         <LibraryTitle current="music" />
         <div className="head-actions">
           {tab === "albums" ? (
-            <button
-              type="button"
-              className={`icon-btn${show === "liked" ? " accent-icon" : ""}`}
-              aria-label={`Filter albums: ${show === "liked" ? "liked, " : ""}${sortLabel}`}
+            <IconButton
+              label={`Filter albums: ${show === "liked" ? "liked, " : ""}${sortLabel}`}
+              tone={show === "liked" ? "accent" : undefined}
               onClick={() => setFilterOpen(true)}
             >
               <FilterIcon />
-            </button>
+            </IconButton>
           ) : null}
         </div>
       </div>

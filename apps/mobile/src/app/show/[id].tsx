@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Animated, Pressable, TextInput, View } from "react-native";
+import { Animated, TextInput, View } from "react-native";
 import Reanimated from "react-native-reanimated";
 import { router, useLocalSearchParams } from "expo-router";
 import { apiPaths, type BookmarkDto, type EpisodeWithShow, SHOW_TABS, type ShowTab } from "@murmur/shared/client";
@@ -9,7 +9,7 @@ import { MiniHeadBar, MiniHeadSource, useMiniHead, useMiniHeadHeight } from "@/c
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { EpisodeRow } from "@/components/episode-row";
 import { HeroBackdrop } from "@/components/hero";
-import { CloseIcon, FilterIcon, MoreIcon, SearchIcon } from "@/components/icons";
+import { FilterIcon, MoreIcon, SearchIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
 import { BackRow, Empty, NestedFallback, useBottomPad, useTopInset } from "@/components/page";
 import { Sheet, SheetItem } from "@/components/sheet";
@@ -18,7 +18,7 @@ import { usePullRefresh } from "@/components/pull-refresh";
 import { EpisodeRowBones, ShowActions, ShowHero, ShowHeroBones, UnsubscribeSheet } from "@/components/podcasts";
 import { StickyHeading, useStickyHeading } from "@/components/sticky-heading";
 import { TextTabs, useTabFade } from "@/components/text-tabs";
-import { IconButton, Text } from "@/components/ui";
+import { Description, IconButton, Text } from "@/components/ui";
 import { usePodcastBookmarks } from "@/lib/bookmarks";
 import { type EpisodeListOptions, localEpisodeList, useEpisodeList, usePodcast } from "@/lib/data";
 import { useHasDirectory } from "@/lib/directory";
@@ -55,7 +55,6 @@ export default function ShowScreen() {
   const bookmarkGroups = useMemo(() => byEpisode(bookmarks), [bookmarks]);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
-  const [aboutOpen, setAboutOpen] = useState(false);
   // Only what had to wait fades in; anything already cached shows at once.
   const [showWaited] = useState(!podcast.data);
 
@@ -150,14 +149,7 @@ export default function ShowScreen() {
         ) : null}
 
         {show.description ? (
-          <Pressable onPress={() => setAboutOpen((o) => !o)} style={{ marginTop: 18, gap: 4 }}>
-            <Text numberOfLines={aboutOpen ? undefined : 2}>{show.description}</Text>
-            {show.description.length > 120 ? (
-              <Text variant="small" style={{ color: t.accent, fontFamily: fonts.bold }}>
-                {aboutOpen ? "Less" : "More"}
-              </Text>
-            ) : null}
-          </Pressable>
+          <Description text={show.description} lines={2} longerThan={120} />
         ) : null}
       </View>
     </View>
@@ -174,13 +166,14 @@ export default function ShowScreen() {
           !episodeTab ? null : (
             <>
               <IconButton
-                label={searching ? "Close search" : "Search episodes"}
+                label="Search episodes"
+                on={searching}
                 onPress={() => {
                   setSearching((s) => !s);
                   setQuery("");
                 }}
               >
-                {searching ? <CloseIcon color={t.text} /> : <SearchIcon color={t.text} />}
+                {(c) => <SearchIcon color={c} />}
               </IconButton>
               <IconButton label="Sort episodes" onPress={() => setSheet("sort")}>
                 <FilterIcon color={t.text} />

@@ -86,12 +86,12 @@ export function SkipButton({
 }) {
   const t = useTheme();
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 56, height: 56, alignItems: "center", justifyContent: "center" }}>
+    <IconButton scale label={label} onPress={onPress} style={{ width: 56, height: 56 }}>
       {children}
       <View pointerEvents="none" style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontFamily: fonts.bold, fontSize: 12, lineHeight: 13, includeFontPadding: false, color: color ?? t.text }}>{seconds}</Text>
       </View>
-    </PressScale>
+    </IconButton>
   );
 }
 

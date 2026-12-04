@@ -662,7 +662,7 @@ function Player({ item, next, show }: { item: VideoItem; next: VideoEpisode[]; s
                   </IconButton>
                 ) : null}
                 {subtitles.length ? (
-                  <IconButton label="Subtitles" accessibilityState={{ selected: subtitleOn }} onPress={() => setSheet("subtitles")}>
+                  <IconButton label="Subtitles" on={subtitleOn} onPress={() => setSheet("subtitles")}>
                     <SubtitlesIcon color={subtitleOn ? t.accent : "#fff"} />
                   </IconButton>
                 ) : null}

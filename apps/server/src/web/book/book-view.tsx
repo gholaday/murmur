@@ -11,9 +11,9 @@ import { useBookmarks } from "../bookmarks";
 import { MenuSheet } from "../card-menu";
 import { ChapterList } from "../chapter-list";
 import { Cover } from "../cover";
-import { CheckIcon, PauseIcon, PlayIcon, QueueAddIcon } from "../icons";
+import { PlayedIcon, QueueAddIcon } from "../icons";
 import { bookToPlayable, usePlayerControls, usePlayerSelect, usePosition } from "../player/engine";
-import { Description, HeroBar, SectionTitle } from "../ui";
+import { Description, HeroActions, HeroBar, IconButton, RoundPlay, SectionTitle } from "../ui";
 import { RemoveBooksSheet } from "../library/selection";
 import { BookMenuItems, useBookActions, useRemoveBook } from "./book-actions";
 import { EditBookDialog, type EditTab } from "./edit-dialog";
@@ -47,6 +47,8 @@ export function BookView({ book, bookmarks: firstBookmarks }: { book: BookDetail
   };
 
   const left = timeLeft(book.durationSec, position);
+  // Partway through: the ring around Play shows how far, and the facts say how long is left.
+  const inProgress = (started || current) && !finished;
   const [playLabel, playSub] = current
     ? [playing ? "Pause" : "Resume", left]
     : finished
@@ -68,7 +70,7 @@ export function BookView({ book, bookmarks: firstBookmarks }: { book: BookDetail
           } as React.CSSProperties
         }
       >
-        <HeroBar onMore={() => setMenu(true)} mini={{ title: book.title, art: coverSrc }} />
+        <HeroBar onMore={() => setMenu(true)} moreInRow mini={{ title: book.title, art: coverSrc }} />
         <div className="book-hero">
           <Cover
             src={coverSrc}
@@ -77,7 +79,7 @@ export function BookView({ book, bookmarks: firstBookmarks }: { book: BookDetail
             subtitle={book.author}
             large
           />
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <div className="book-hero-text">
             {book.series ? (
               <div className="book-series">
                 <Link href={`/?series=${encodeURIComponent(book.series)}`}>{book.series}</Link>
@@ -96,52 +98,39 @@ export function BookView({ book, bookmarks: firstBookmarks }: { book: BookDetail
             </div>
             {book.narrator ? <div className="book-narrator">Narrated by {book.narrator}</div> : null}
             <div className="book-meta">
+              {inProgress ? <span className="book-meta-left">{left}</span> : null}
               <span>{duration(book.durationSec)}</span>
               {book.year ? <span>{book.year}</span> : null}
-              {book.chapters.length > 1 ? <span>{plural(book.chapters.length, "chapter")}</span> : null}
+              {book.chapters.length > 1 ? <span className="book-meta-chapters">{plural(book.chapters.length, "chapter")}</span> : null}
               {book.missingSince ? <span className="error">Files missing</span> : null}
             </div>
+            <HeroActions
+              play={<RoundPlay playing={current && playing} label={`${playLabel}, ${playSub}`} onClick={onPlay} loading={loading} progress={inProgress ? pct : null} />}
+              start={
+                canPlayNext ? (
+                  <IconButton
+                    label={onPlayNext ? "Remove from Play next" : "Add to Play next"}
+                    on={onPlayNext}
+                    onClick={togglePlayNext}
+                  >
+                    <QueueAddIcon queued={onPlayNext} />
+                  </IconButton>
+                ) : null
+              }
+              end={
+                <IconButton
+                  label={finished ? "Mark as not finished" : "Mark as finished"}
+                  on={finished}
+                  onClick={() => void markFinished(!finished)}
+                >
+                  <PlayedIcon played={finished} />
+                </IconButton>
+              }
+              onMore={() => setMenu(true)}
+            />
           </div>
         </div>
       </div>
-
-      <div className="actions">
-        <button
-          type="button"
-          className="btn btn-primary btn-big"
-          aria-label={`${playLabel}, ${playSub}`}
-          onClick={onPlay}
-          data-loading={loading || undefined}
-        >
-          {current && playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
-          <span>{playSub}</span>
-        </button>
-        {canPlayNext ? (
-          <button
-            type="button"
-            className="btn-round"
-            aria-label={onPlayNext ? "Remove from Play next" : "Add to Play next"}
-            aria-pressed={onPlayNext}
-            onClick={togglePlayNext}
-          >
-            <QueueAddIcon queued={onPlayNext} />
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="btn-round"
-          aria-label={finished ? "Mark as not finished" : "Mark as finished"}
-          aria-pressed={finished}
-          onClick={() => void markFinished(!finished)}
-        >
-          <CheckIcon />
-        </button>
-      </div>
-      {started || current ? (
-        <div className="bar thick" style={{ marginTop: 12 }}>
-          <div style={{ width: `${pct}%` }} />
-        </div>
-      ) : null}
 
       {book.description ? (
         <Description text={book.description} longerThan={280} />

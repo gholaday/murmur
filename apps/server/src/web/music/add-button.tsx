@@ -15,6 +15,7 @@ import {
 import { api } from "../api";
 import { isNarrow } from "../css-vars";
 import { AddCircleIcon, CheckIcon, HeartIcon, PlusIcon, QueueAddIcon } from "../icons";
+import { IconButton } from "../ui";
 import { usePlayerControls, usePlayerSelect } from "../player/engine";
 import { Sheet } from "../sheet";
 import { toast } from "../toast";
@@ -31,7 +32,7 @@ const POP_WIDTH = 300;
  * The circled + on every song and album: Like and Add to queue, then your playlists, with a check
  * on the ones the song is already in. A popover under it with a mouse, a sheet on phones.
  */
-export function AddButton({ target, size = 20, round }: { target: AddTarget; size?: number; round?: boolean }) {
+export function AddButton({ target, size = 20 }: { target: AddTarget; size?: number }) {
   const [pos, setPos] = useState<React.CSSProperties | null>(null);
   const [sheet, setSheet] = useState(false);
   // Mounted the first time it's pressed, since a long list has one per song.
@@ -92,18 +93,18 @@ export function AddButton({ target, size = 20, round }: { target: AddTarget; siz
 
   return (
     <>
-      <button
+      <IconButton
         ref={button}
-        type="button"
-        className={`${round ? "btn-round" : "icon-btn dim"} add-btn`}
-        aria-label={`Like, queue or add ${title} to a playlist`}
+        label={`Like, queue or add ${title} to a playlist`}
+        tone="dim"
+        className="add-btn"
         data-tip="Like, queue or add to a playlist"
         aria-haspopup="dialog"
         aria-expanded={!!pos || sheet}
         onClick={open}
       >
         <AddCircleIcon size={size} />
-      </button>
+      </IconButton>
       {pos && ready && lists
         ? createPortal(
             <div ref={pop} className="add-pop" role="dialog" aria-label={title} style={{ ...pos, width: POP_WIDTH }}>
@@ -265,9 +266,9 @@ function AddChoices({ target, lists, onDone }: { target: AddTarget; lists: Playl
           }}
         >
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Playlist name" aria-label="Playlist name" autoFocus />
-          <button type="submit" className="icon-btn add-name-save" aria-label="Make playlist" disabled={busy || !name.trim()}>
+          <IconButton type="submit" label="Make playlist" className="add-name-save" disabled={busy || !name.trim()}>
             <CheckIcon size={20} />
-          </button>
+          </IconButton>
         </form>
       ) : (
         <button type="button" className="sheet-item add-new" onClick={() => setNaming(true)}>

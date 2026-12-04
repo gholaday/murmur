@@ -430,7 +430,7 @@ function PlayerScreen({ item }: { item: Playable }) {
                 <IconButton scale label="Next song" style={{ width: 56, height: 56 }} onPress={() => trackStep(1)}>
                   <NextChapterIcon size={36} color={t.text} />
                 </IconButton>
-                <IconButton scale label="Shuffle" accessibilityState={{ selected: p.shuffle }} onPress={toggleShuffle}>
+                <IconButton scale label="Shuffle" on={p.shuffle} onPress={toggleShuffle}>
                   <ShuffleIcon color={p.shuffle ? t.accent : t.muted} />
                   <OnDot on={p.shuffle} />
                 </IconButton>

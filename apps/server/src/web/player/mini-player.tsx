@@ -6,6 +6,7 @@ import { chapterAt, clock, timeLeft } from "@murmur/shared/client";
 import { useCast } from "../cast/cast";
 import { CastIcon, NextChapterIcon, PauseIcon, PlayIcon, PrevChapterIcon, SkipBackIcon, SkipForwardIcon } from "../icons";
 import { type Playable, usePlayerControls, usePlayerSelect, usePosition, useTint } from "./engine";
+import { IconButton } from "../ui";
 
 /**
  * Floating player above the tabs. On desktop it grows on hover to reveal a seek bar,
@@ -55,27 +56,27 @@ export function MiniPlayer() {
           </span>
         </button>
         {song ? (
-          <button type="button" className="mini-skip" onClick={() => trackStep(-1)} aria-label="Previous song">
+          <IconButton label="Previous song" tone="dim" className="mini-skip" onClick={() => trackStep(-1)}>
             <PrevChapterIcon size={24} />
-          </button>
+          </IconButton>
         ) : (
-          <button type="button" className="mini-skip" onClick={() => skipBy(-skip.back)} aria-label={`Skip back ${skip.back} seconds`}>
+          <IconButton label={`Skip back ${skip.back} seconds`} tone="dim" className="mini-skip" onClick={() => skipBy(-skip.back)}>
             <SkipBackIcon size={30} />
             <span>{skip.back}</span>
-          </button>
+          </IconButton>
         )}
-        <button type="button" className="icon-btn" onClick={toggle} aria-label={playing ? "Pause" : "Play"} data-loading={loading || undefined}>
+        <IconButton label={playing ? "Pause" : "Play"} onClick={toggle} data-loading={loading || undefined}>
           {playing ? <PauseIcon /> : <PlayIcon />}
-        </button>
+        </IconButton>
         {song ? (
-          <button type="button" className="mini-skip" onClick={() => trackStep(1)} aria-label="Next song">
+          <IconButton label="Next song" tone="dim" className="mini-skip" onClick={() => trackStep(1)}>
             <NextChapterIcon size={24} />
-          </button>
+          </IconButton>
         ) : (
-          <button type="button" className="mini-skip" onClick={() => skipBy(skip.forward)} aria-label={`Skip forward ${skip.forward} seconds`}>
+          <IconButton label={`Skip forward ${skip.forward} seconds`} tone="dim" className="mini-skip" onClick={() => skipBy(skip.forward)}>
             <SkipForwardIcon size={30} />
             <span>{skip.forward}</span>
-          </button>
+          </IconButton>
         )}
       </div>
       <MiniProgress item={item} scrub={scrub} onScrub={setScrub} />

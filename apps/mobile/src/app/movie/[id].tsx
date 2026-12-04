@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Pressable, ScrollView, type ScrollViewInstance, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { apiPaths, duration, type MovieDetail, pastStart, resolutionLabel, timeLeft, versionLabel, type VideoQuality, type WatchPoster } from "@murmur/shared/client";
-import { CheckIcon, MoreIcon } from "@/components/icons";
+import { MoreIcon, PlayedIcon } from "@/components/icons";
 import { PAD, Shelf, useShelfWidth } from "@/components/library";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { MiniHeadBar, MiniHeadSource, useMiniHead, useMiniHeadHeight } from "@/components/mini-head";
@@ -11,7 +11,7 @@ import { Card } from "@/components/settings";
 import { Sheet, SheetItem } from "@/components/sheet";
 import { HeroBones } from "@/components/hero";
 import { FadeIn, Skeleton } from "@/components/skeleton";
-import { IconButton, RoundButton, Text } from "@/components/ui";
+import { Description, IconButton, RoundButton, Text } from "@/components/ui";
 import { FileDetails, PickRow, PosterCard, QualityButton, startMovieDownload, SubtitleRow, VideoDownloadButton, WatchHero, WidePlayButton } from "@/components/watch";
 import { WatchActions } from "@/components/watch-edit";
 import { markWatched, openMovie, openVideoPlayer, readVideoVersion, saveVideoVersion, subtitleTracks, useMovie } from "@/lib/watch";
@@ -62,7 +62,6 @@ function MovieView({ movie }: { movie: MovieDetail }) {
   const t = useTheme();
   const bottomPad = useBottomPad();
   const [sheet, setSheet] = useState<null | "menu" | "version">(null);
-  const [expanded, setExpanded] = useState(false);
   const backIfHere = useBackIfFocused();
   const mini = useMiniHead();
   // The collection's shelf lands just under the slim bar, which shows by then.
@@ -149,19 +148,12 @@ function MovieView({ movie }: { movie: MovieDetail }) {
           <QualityButton file={version.file} value={quality} onChange={setQuality} />
           <VideoDownloadButton type="movie" id={movie.id} title={movie.title} round onDownload={() => void startMovieDownload(movie, versionId, quality)} />
           <RoundButton label={finished ? "Mark as not watched" : "Mark as watched"} active={finished} onPress={() => mark(!finished)}>
-            <CheckIcon size={22} color={finished ? t.accent : t.text} />
+            <PlayedIcon size={22} played={finished} color={finished ? t.accent : t.text} checkColor={t.onAccent} />
           </RoundButton>
         </View>
 
         {movie.description ? (
-          <Pressable onPress={() => setExpanded((e) => !e)} style={{ marginTop: 18, gap: 4 }}>
-            <Text numberOfLines={expanded ? undefined : 4}>{movie.description}</Text>
-            {movie.description.length > 220 ? (
-              <Text variant="small" style={{ color: t.accent, fontFamily: fonts.bold }}>
-                {expanded ? "Less" : "More"}
-              </Text>
-            ) : null}
-          </Pressable>
+          <Description text={movie.description} lines={4} longerThan={220} />
         ) : null}
 
         {movie.versionList.length > 1 || hasSubtitles ? (

@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { ActivityIndicator, Pressable, type StyleProp, View, type ViewStyle } from "react-native";
+import { Pressable, type StyleProp, type TextStyle, View, type ViewStyle } from "react-native";
 import { router } from "expo-router";
 import { apiPaths, duration, type EpisodeWithShow, pastStart, shortDate, timeLeft } from "@murmur/shared/client";
 import { useBookmarks } from "@/lib/bookmarks";
@@ -9,14 +9,15 @@ import { addToUpNext, currentMarkTarget, episodeToPlayable, isCurrent, isWaiting
 import { fonts, useTheme } from "@/theme";
 import { BookmarkRows, openBookmark } from "./bookmarks";
 import { Cover } from "./cover";
-import { BookmarkIcon, DownloadIcon, EnhancedIcon, PauseIcon, PlayedIcon, PlayIcon, QueueAddIcon } from "./icons";
+import { RoundPlay } from "./hero";
+import { BookmarkIcon, DownloadIcon, EnhancedIcon, PlayedIcon, QueueAddIcon } from "./icons";
 import { RemoveDownloadSheet } from "./sheet";
 import { toast } from "./toast";
 import { Caption, IconButton, NumberBadge, Text } from "./ui";
 
 /**
- * One episode: artwork, date and title, a line of description (tap the text for all of it),
- * and its actions always on show underneath. Matches the web's episode row.
+ * One episode: artwork (in lists across podcasts), date and title, a line of description (tap the
+ * text for all of it), and Play, the time and its actions always on show underneath. Matches the web's episode row.
  */
 export const EpisodeRow = memo(function EpisodeRow({
   episode,
@@ -39,7 +40,17 @@ export const EpisodeRow = memo(function EpisodeRow({
   const openShow = () => router.push(`/show/${episode.podcastId}`);
 
   return (
-    <View style={{ flexDirection: "row", gap: 14, alignItems: "flex-start", paddingTop: 14, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: t.line }}>
+    <View
+      style={{
+        flexDirection: "row",
+        gap: 14,
+        alignItems: "flex-start",
+        paddingTop: 14,
+        paddingBottom: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: t.line,
+      }}
+    >
       {showThumb ? (
         <Pressable accessibilityRole="link" accessibilityLabel={episode.podcastTitle} onPress={openShow}>
           <Cover
@@ -115,8 +126,19 @@ export const EpisodeRow = memo(function EpisodeRow({
   );
 });
 
-/** An episode's buttons: the play pill, then queue, played and download. Rows and Continue listening cards share them. */
-export function EpisodeActions({ episode, play, style }: { episode: EpisodeWithShow; play: ReturnType<typeof useEpisodePlay>; style?: StyleProp<ViewStyle> }) {
+/**
+ * An episode's buttons: the small round Play with the time beside it, then queue, played and
+ * download. Every episode row and Continue listening card shares them.
+ */
+export function EpisodeActions({
+  episode,
+  play,
+  style,
+}: {
+  episode: EpisodeWithShow;
+  play: ReturnType<typeof useEpisodePlay>;
+  style?: StyleProp<ViewStyle>;
+}) {
   const t = useTheme();
   const { current, finished, dur } = play;
   const queued = usePlayerSelect((s) => isWaiting(s.upNext, { itemType: "episode", itemId: episode.id }));
@@ -172,24 +194,32 @@ export function EpisodeActions({ episode, play, style }: { episode: EpisodeWithS
 
   return (
     <View style={[{ flexDirection: "row", alignItems: "center", gap: 4 }, style]}>
-      <EpisodePlay play={play} />
-      <ActionIcon label={queued ? "Remove from queue" : "Add to queue"} selected={queued} disabled={busy || current} onPress={() => void toggleQueue()}>
-        <QueueAddIcon size={20} queued={queued} color={queued ? t.accent : t.text2} />
-      </ActionIcon>
-      <ActionIcon label={finished ? "Mark unplayed" : "Mark played"} selected={finished} disabled={busy} onPress={() => void togglePlayed()}>
-        <PlayedIcon size={20} played={finished} color={finished ? t.accent : t.text2} checkColor={t.onAccent} />
-      </ActionIcon>
-      <ActionIcon
+      {/* The dot, not the ring's room around it, lines up with the text above. */}
+      <View style={{ marginLeft: -4 }}>
+        <EpisodePlay play={play} />
+      </View>
+      <EpisodeTime play={play} style={{ marginLeft: 6, marginRight: 10 }} />
+      <IconButton small tone="dim" label={queued ? "Remove from queue" : "Add to queue"} on={queued} disabled={busy || current} onPress={() => void toggleQueue()}>
+        {(c) => <QueueAddIcon size={20} queued={queued} color={c} />}
+      </IconButton>
+      <IconButton small tone="dim" label={finished ? "Mark unplayed" : "Mark played"} on={finished} disabled={busy} onPress={() => void togglePlayed()}>
+        {(c) => <PlayedIcon size={20} played={finished} color={c} checkColor={t.onAccent} />}
+      </IconButton>
+      <IconButton
+        small
+        tone="dim"
         label={dl?.status === "error" ? "Download failed, try again" : dl ? (dl.status === "downloading" ? `${downloadingText(dl)}, tap to cancel` : "Remove download") : "Download"}
-        selected={dl?.status === "done"}
+        on={dl?.status === "done"}
         onPress={onDownload}
       >
-        {dl?.status === "downloading" ? (
-          <Text style={{ fontFamily: fonts.bold, fontSize: 11, color: dl.waiting ? t.muted : t.accent }}>{Math.round(dl.progress * 100)}%</Text>
-        ) : (
-          <DownloadIcon size={20} color={dl?.status === "done" ? t.accent : dl?.status === "error" ? t.danger : t.text2} />
-        )}
-      </ActionIcon>
+        {(c) =>
+          dl?.status === "downloading" ? (
+            <Text style={{ fontFamily: fonts.bold, fontSize: 11, color: dl.waiting ? t.muted : t.accent }}>{Math.round(dl.progress * 100)}%</Text>
+          ) : (
+            <DownloadIcon size={20} color={dl?.status === "error" ? t.danger : c} />
+          )
+        }
+      </IconButton>
       {confirmRemove ? (
         <RemoveDownloadSheet open title={episode.title} onConfirm={() => removeDownload("podcast", episode.id)} onClose={() => setConfirmRemove(false)} />
       ) : null}
@@ -198,7 +228,7 @@ export function EpisodeActions({ episode, play, style }: { episode: EpisodeWithS
 }
 
 /**
- * What an episode's play pill shows, following the player: only what it needs, so play and pause
+ * What an episode's Play and time show, following the player: only what it needs, so play and pause
  * elsewhere don't re-render every row.
  */
 export function useEpisodePlay(episode: EpisodeWithShow) {
@@ -210,6 +240,7 @@ export function useEpisodePlay(episode: EpisodeWithShow) {
   const played = !!episode.progress?.finished && !current;
   const dur = liveDur || episode.durationSec || 0;
   const position = current ? live : episode.progress && !episode.progress.finished ? episode.progress.positionSec : 0;
+  const started = pastStart(position) && !played && dur > 0;
   return {
     current,
     playing,
@@ -217,8 +248,10 @@ export function useEpisodePlay(episode: EpisodeWithShow) {
     played,
     finished: !!episode.progress?.finished,
     dur,
-    pct: dur ? Math.min(100, (position / dur) * 100) : 0,
-    time: played ? "Played" : pastStart(position) && dur ? timeLeft(dur, position) : duration(dur),
+    /** Partway through: how far (0 to 100) for Play's ring, and the time is what's left. */
+    pct: started ? Math.min(100, (position / dur) * 100) : null,
+    time: dur ? (started ? timeLeft(dur, position) : duration(dur)) : null,
+    started,
     // Starting the episode opens the full player; pausing and resuming stay here.
     onPlay: () => {
       if (current) return toggle();
@@ -228,64 +261,18 @@ export function useEpisodePlay(episode: EpisodeWithShow) {
   };
 }
 
-/** The accent play pill with the time, then the progress bar once started. */
+/** An episode's small round Play, ringed with how far you are once it's started, like a book's. */
 function EpisodePlay({ play: p }: { play: ReturnType<typeof useEpisodePlay> }) {
-  const t = useTheme();
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${p.playing ? "Pause" : p.played ? "Play again" : "Play"}, ${p.time}`}
-        onPress={p.onPlay}
-        style={({ pressed }) => ({
-          height: 32,
-          borderRadius: 16,
-          paddingLeft: 8,
-          paddingRight: 12,
-          marginRight: 6,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 6,
-          backgroundColor: t.accent,
-          opacity: pressed ? 0.85 : 1,
-        })}
-      >
-        {p.loading ? (
-          <ActivityIndicator size="small" color={t.onAccent} style={{ width: 16, height: 16 }} />
-        ) : p.playing ? (
-          <PauseIcon size={16} color={t.onAccent} />
-        ) : (
-          <PlayIcon size={16} color={t.onAccent} />
-        )}
-        <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: t.onAccent }}>{p.time}</Text>
-      </Pressable>
-      {p.pct > 0 && !p.played ? (
-        // Shrinks on narrow phones so the action bar never overflows.
-        <View style={{ flexBasis: 56, flexShrink: 1, minWidth: 14, height: 4, borderRadius: 2, backgroundColor: t.line, overflow: "hidden", marginRight: 6 }}>
-          <View style={{ width: `${p.pct}%`, height: "100%", backgroundColor: t.accent }} />
-        </View>
-      ) : null}
-    </>
-  );
+  return <RoundPlay small playing={p.playing} loading={p.loading} label={p.playing ? "Pause" : p.played ? "Play again" : "Play"} onPress={p.onPlay} progress={p.pct} />;
 }
 
-function ActionIcon({
-  label,
-  selected,
-  disabled,
-  onPress,
-  children,
-}: {
-  label: string;
-  selected?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-  children: React.ReactNode;
-}) {
+/** How long an episode is, or how long is left (in accent) once it's started, beside Play. */
+function EpisodeTime({ play: p, style }: { play: ReturnType<typeof useEpisodePlay>; style?: StyleProp<TextStyle> }) {
+  const t = useTheme();
+  if (!p.time) return null;
   return (
-    // 38 wide so four fit beside the play pill on a phone; IconButton's hit slop keeps the target over 44.
-    <IconButton label={label} accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress} style={{ width: 38, opacity: disabled ? 0.4 : 1 }}>
-      {children}
-    </IconButton>
+    <Text numberOfLines={1} style={[{ fontFamily: fonts.bold, fontSize: 12, color: p.started ? t.accent : t.muted }, style]}>
+      {p.time}
+    </Text>
   );
 }

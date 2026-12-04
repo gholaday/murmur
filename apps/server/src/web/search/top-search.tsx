@@ -8,6 +8,7 @@ import { Cover } from "../cover";
 import { CloseIcon, LibraryIcon, ProfileIcon, SearchIcon } from "../icons";
 import { usePlayerControls } from "../player/engine";
 import { useTabPrefs } from "../shell";
+import { IconButton } from "../ui";
 import { readRecent, RECENT_CHANGED, rememberSearch, searchQuery, useSearchQuery, writeRecent } from "./query";
 
 /** One line in the dropdown: a result, with where it goes. */
@@ -214,17 +215,15 @@ export function TopSearch() {
           onKeyDown={onKey}
         />
         {query ? (
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Clear"
+          <IconButton
+            label="Clear"
             onClick={() => {
               searchQuery.set("");
               input.current?.focus();
             }}
           >
             <CloseIcon size={20} />
-          </button>
+          </IconButton>
         ) : null}
       </label>
       {showDrop ? (
@@ -238,9 +237,9 @@ export function TopSearch() {
                     <SearchIcon size={18} />
                     <span className="topbar-search-title">{r}</span>
                   </button>
-                  <button type="button" className="icon-btn" aria-label={`Remove ${r}`} onClick={() => writeRecent(recent.filter((x) => x !== r))}>
+                  <IconButton label={`Remove ${r}`} onClick={() => writeRecent(recent.filter((x) => x !== r))}>
                     <CloseIcon size={18} />
-                  </button>
+                  </IconButton>
                 </div>
               ))}
             </>

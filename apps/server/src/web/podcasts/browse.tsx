@@ -22,7 +22,7 @@ import { api } from "../api";
 import { CardMenu, MenuItem } from "../card-menu";
 import { Cover } from "../cover";
 import { CheckIcon, CloseIcon, HeartIcon, SearchIcon } from "../icons";
-import { Chip, Chips, EmptyState, NestedHead, ScrollRow, SectionTitle } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, SectionTitle } from "../ui";
 
 /**
  * Browse: finding shows to follow. Every show here (a search result, a chart entry, a suggestion)
@@ -585,9 +585,9 @@ export function BrowseView({ initialQuery, focus }: { initialQuery: string; focu
             onChange={(e) => setQuery(e.target.value)}
           />
           {query ? (
-            <button type="button" className="icon-btn" aria-label="Clear" onClick={() => (setQuery(""), input.current?.focus())}>
+            <IconButton label="Clear" onClick={() => (setQuery(""), input.current?.focus())}>
               <CloseIcon size={18} />
-            </button>
+            </IconButton>
           ) : null}
         </label>
       </form>

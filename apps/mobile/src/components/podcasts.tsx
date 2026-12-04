@@ -184,7 +184,7 @@ export function useContinueWidth() {
 
 /**
  * An episode you're part way through, on Home's Continue listening shelf: the show's cover, its
- * name and the episode, then the play pill and progress. Tinted with the show's colour.
+ * name and the episode, then Play with the time left and the episode's actions. Tinted with the show's colour.
  */
 export function ContinueCard({ episode, width }: { episode: EpisodeWithShow; width: number }) {
   const t = useTheme();

@@ -24,7 +24,7 @@ import { MoreIcon, PauseIcon, PlayIcon } from "../icons";
 import { Credit } from "./credit";
 import { ShuffleButton } from "./shuffle-button";
 import { MixerBars } from "../mixer";
-import { BackRow, HeroBar, SectionTitle } from "../ui";
+import { BackRow, HeroActions, HeroBar, IconButton, RoundPlay, SectionTitle } from "../ui";
 import { type MusicSource, usePlayerControls, usePlayerSelect } from "../player/engine";
 import { MenuItem, MenuSheet } from "../card-menu";
 import { HideMenuItem, useLeave } from "../hidden";
@@ -66,10 +66,10 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
           } as React.CSSProperties
         }
       >
-        <HeroBar fallback="/music" onMore={() => setMenu(true)} mini={{ title: album.title, art: coverSrc }} />
+        <HeroBar fallback="/music" onMore={() => setMenu(true)} moreInRow mini={{ title: album.title, art: coverSrc }} />
         <div className="book-hero">
           <Cover src={coverSrc} color={album.coverColor} title={album.title} subtitle={album.artist} large />
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <div className="book-hero-text">
             <h1 className="book-title">{album.title}</h1>
             <div className="book-by">
               <Link className="book-author" href={`/music/artist/${album.artistId}`}>
@@ -81,17 +81,14 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
                 <span key={f}>{f}</span>
               ))}
             </div>
+            <HeroActions
+              play={<RoundPlay playing={from && playing} label={from ? (playing ? "Pause" : "Resume") : `Play ${album.title}`} onClick={onPlay} />}
+              start={<ShuffleButton source={source} size={24} />}
+              end={<AddButton size={24} target={{ kind: "album", album, tracks: album.tracks }} />}
+              onMore={() => setMenu(true)}
+            />
           </div>
         </div>
-      </div>
-
-      <div className="actions">
-        <button type="button" className="btn btn-primary btn-big" onClick={onPlay}>
-          {from && playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
-          <span>{from ? (playing ? "Pause" : "Resume") : "Play"}</span>
-        </button>
-        <ShuffleButton source={source} />
-        <AddButton round size={24} target={{ kind: "album", album, tracks: album.tracks }} />
       </div>
 
       {albumDiscs(album.tracks).map((d) => (
@@ -153,9 +150,9 @@ export function ArtistView({ artist }: { artist: ArtistDetail }) {
   return (
     <>
       <BackRow fallback="/music" mini={{ title: artist.name, art: artistImage(artist, 600), artShape: "round" }}>
-        <button type="button" className="icon-btn" aria-label="Artist options" onClick={() => setMenu(true)}>
+        <IconButton label="Artist options" onClick={() => setMenu(true)}>
           <MoreIcon />
-        </button>
+        </IconButton>
       </BackRow>
       <div className="artist-head">
         <Cover className="artist-photo" src={artistImage(artist, 600)} color={null} title={artist.name} />

@@ -167,29 +167,43 @@ export function PressScale({ style, onPressIn, onPressOut, ...rest }: Omit<Press
   );
 }
 
+/**
+ * Every icon-only button, as the web's IconButton: 44 across, or 36 with `small` in dense rows like
+ * an episode's. Never a circle or background behind it, pressed or not: pressing dims it, or with
+ * `scale` (the player) presses it in. Pass the icon as a function to get its colour: text, text-2
+ * with `tone="dim"`, accent with `tone="accent"`, and accent while a toggle is `on`.
+ */
 export function IconButton({
   label,
   children,
   style,
   scale,
+  small,
+  on,
+  tone,
+  accessibilityState,
   ...rest
-}: Omit<PressableProps, "style"> & {
+}: Omit<PressableProps, "style" | "children"> & {
   label: string;
-  children: React.ReactNode;
+  children: React.ReactNode | ((color: string) => React.ReactNode);
   style?: StyleProp<ViewStyle>;
   /** A player button: it presses in (PressScale) rather than dimming. */
   scale?: boolean;
+  small?: boolean;
+  /** A toggle that's on: accent, and read out as selected. */
+  on?: boolean;
+  tone?: "dim" | "accent";
 }) {
+  const t = useTheme();
+  const color = on || tone === "accent" ? t.accent : tone === "dim" ? t.text2 : t.text;
+  const icon = typeof children === "function" ? children(color) : children;
+  const size = small ? 36 : 44;
+  const box: ViewStyle = { width: size, height: size, alignItems: "center", justifyContent: "center", opacity: rest.disabled ? 0.4 : 1 };
+  const state = on === undefined ? accessibilityState : { ...accessibilityState, selected: on };
   if (scale) {
     return (
-      <PressScale
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        hitSlop={4}
-        {...rest}
-        style={[{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }, style]}
-      >
-        {children}
+      <PressScale accessibilityRole="button" accessibilityLabel={label} accessibilityState={state} hitSlop={4} {...rest} style={[box, style]}>
+        {icon}
       </PressScale>
     );
   }
@@ -197,14 +211,12 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={state}
       hitSlop={4}
       {...rest}
-      style={({ pressed }) => [
-        { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 },
-        style,
-      ]}
+      style={({ pressed }) => [box, pressed ? { opacity: 0.6 } : null, style]}
     >
-      {children}
+      {icon}
     </Pressable>
   );
 }
@@ -374,6 +386,33 @@ export function Chips<T extends string | number | boolean | null>({
         <Chip key={String(o.id)} label={o.label} selected={o.id === value} onPress={() => onPick(o.id)} />
       ))}
     </View>
+  );
+}
+
+/**
+ * A page's description (a book, movie, TV show or podcast), cut to `lines`. One longer than
+ * `longerThan` characters shows More; tapping the text or More opens it, and Less closes it.
+ * A short one doesn't respond to taps.
+ */
+export function Description({ text, lines, longerThan }: { text: string; lines: number; longerThan: number }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const long = text.length > longerThan;
+  return (
+    <Pressable
+      accessibilityRole={long ? "button" : undefined}
+      accessibilityState={long ? { expanded: open } : undefined}
+      disabled={!long}
+      onPress={() => setOpen((o) => !o)}
+      style={{ marginTop: 18, gap: 4 }}
+    >
+      <Text numberOfLines={open ? undefined : lines}>{text}</Text>
+      {long ? (
+        <Text variant="small" style={{ color: t.accent, fontFamily: fonts.bold }}>
+          {open ? "Less" : "More"}
+        </Text>
+      ) : null}
+    </Pressable>
   );
 }
 

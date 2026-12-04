@@ -34,7 +34,7 @@ import { openVideoPlayer, subtitleTracks } from "@/lib/watch";
 import { convertsPicture, rememberVideoSubtitle, subtitleFor, useVideo, videoDownloadSource, videoPlace } from "@/player/video";
 import { fonts, useTheme } from "@/theme";
 import { Cover } from "./cover";
-import { Facts, HERO_POSTER, HeroBackdrop, ItemHero } from "./hero";
+import { Facts, HERO_BLEED, HERO_POSTER, HeroBackdrop, ItemHero } from "./hero";
 import { CheckIcon, ChevronIcon, DownloadIcon, PlayIcon } from "./icons";
 import { PAD } from "./library";
 import { BackRow, SectionTitle, useTopInset } from "./page";
@@ -502,7 +502,7 @@ export function WatchHero({
   return (
     // Out to the screen's edges, so the tint behind it does too.
     <View style={{ paddingTop: top, marginHorizontal: -PAD, paddingHorizontal: PAD }}>
-      <HeroBackdrop path={art} color={color} height={top + 460} />
+      <HeroBackdrop path={art} color={color} height={top + HERO_BLEED} />
       <BackRow right={right} />
       <ItemHero
         cover={null}

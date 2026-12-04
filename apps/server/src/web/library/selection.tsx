@@ -32,6 +32,7 @@ import { CheckIcon, CloseIcon, EyeOffIcon, MoreIcon, PencilIcon, TrashIcon } fro
 import { setManyFinished } from "../progress";
 import { ConfirmSheet, Sheet, SheetItem } from "../sheet";
 import { HIDDEN_CHANGED } from "../hidden";
+import { IconButton } from "../ui";
 
 interface Selection {
   selecting: boolean;
@@ -238,9 +239,9 @@ function SelectBar({
 
   return (
     <div className="select-bar" role="toolbar" aria-label="Selected books">
-      <button type="button" className="icon-btn" aria-label="Stop selecting" onClick={onStop}>
+      <IconButton label="Stop selecting" onClick={onStop}>
         <CloseIcon />
-      </button>
+      </IconButton>
       <span className={chosen.length ? "select-count" : "select-count muted"}>{selectedLabel(chosen.length)}</span>
       {chosen.length < books.length || partial ? (
         <button type="button" className="text-btn select-all" aria-label="Select all" disabled={busy} onClick={selectAll}>

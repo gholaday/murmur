@@ -28,7 +28,7 @@ import { SongRow } from "../music/song-row";
 import { EpisodeRow } from "../podcasts/episode-row";
 import { usePlayerControls } from "../player/engine";
 import { PodcastCard } from "../podcasts/podcasts-view";
-import { Chip, Chips, EmptyState, ScrollRow, SectionTitle, StickyHead } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, ScrollRow, SectionTitle, StickyHead } from "../ui";
 import { PosterCard, StillCard } from "../watch/cards";
 
 const trackId = (t: TrackDto) => t.id;
@@ -174,17 +174,15 @@ export function SearchView({ tabs }: { tabs: UserPrefs["tabs"] }) {
             onChange={(e) => setQuery(e.target.value)}
           />
           {query ? (
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Clear"
+            <IconButton
+              label="Clear"
               onClick={() => {
                 setQuery("");
                 input.current?.focus();
               }}
             >
               <CloseIcon size={20} />
-            </button>
+            </IconButton>
           ) : null}
         </label>
       </form>
@@ -226,9 +224,9 @@ function RecentSearches({ recent, onPick, onForget }: { recent: string[]; onPick
               <SearchIcon size={20} />
               <span className="list-row-title">{r}</span>
             </button>
-            <button type="button" className="icon-btn" aria-label={`Remove ${r}`} onClick={() => onForget(r)}>
+            <IconButton label={`Remove ${r}`} onClick={() => onForget(r)}>
               <CloseIcon size={20} />
-            </button>
+            </IconButton>
           </div>
         ))}
       </div>

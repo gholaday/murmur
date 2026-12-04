@@ -8,11 +8,12 @@ import { api } from "../api";
 import { BookmarkRows } from "../bookmark-rows";
 import { useBookmarks } from "../bookmarks";
 import { Cover } from "../cover";
-import { BookmarkIcon, EnhancedIcon, PauseIcon, PlayedIcon, PlayIcon, QueueAddIcon } from "../icons";
+import { BookmarkIcon, EnhancedIcon, PlayedIcon, QueueAddIcon } from "../icons";
+import { IconButton, RoundPlay } from "../ui";
 import { episodeToPlayable, usePlayerControls, usePlayerSelect, usePosition } from "../player/engine";
 import { setFinished } from "../progress";
 
-/** An episode's play state, for its play pill: played, where it's up to, and what a tap does. */
+/** An episode's play state, for its Play and time: played, where it's up to, and what a tap does. */
 export function useEpisodePlay(episode: EpisodeWithShow) {
   const player = usePlayerControls();
   const current = usePlayerSelect((s) => s.isCurrent("episode", episode.id));
@@ -24,7 +25,6 @@ export function useEpisodePlay(episode: EpisodeWithShow) {
   const played = !!episode.progress?.finished && !current;
   const dur = liveDur || episode.durationSec || 0;
   const position = current ? live : episode.progress && !episode.progress.finished ? episode.progress.positionSec : 0;
-  const time = played ? "Played" : pastStart(position) && dur ? timeLeft(dur, position) : duration(dur);
 
   // Starting an episode opens the full player; pausing and resuming leave it as it is.
   const onPlay = () => {
@@ -32,32 +32,32 @@ export function useEpisodePlay(episode: EpisodeWithShow) {
     player.play(episodeToPlayable(episode), played ? 0 : undefined);
     player.openPlayer();
   };
-  return { current, playing, loading, played, dur, position, time, onPlay };
+  return { current, playing, loading, played, dur, position, onPlay };
 }
 
-/** The accent play pill with the time, then the progress bar once it's started. */
-function EpisodePlayPill({ play }: { play: ReturnType<typeof useEpisodePlay> }) {
-  const { playing, loading, played, dur, position, time, onPlay } = play;
-  const pct = dur ? Math.min(100, (position / dur) * 100) : 0;
+/** An episode's small round Play, ringed with how far you are once it's started, like a book's. */
+function EpisodePlay({ play }: { play: ReturnType<typeof useEpisodePlay> }) {
+  const { playing, loading, played, dur, position, onPlay } = play;
+  const started = pastStart(position) && !played && dur > 0;
   return (
-    <>
-      <button
-        type="button"
-        className="episode-play"
-        onClick={onPlay}
-        aria-label={playing ? "Pause" : played ? "Play again" : "Play"}
-        data-loading={loading || undefined}
-      >
-        {playing ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
-        <span>{time}</span>
-      </button>
-      {pastStart(position) && !played ? (
-        <span className="episode-bar" aria-hidden="true">
-          <span style={{ width: `${pct}%` }} />
-        </span>
-      ) : null}
-    </>
+    <RoundPlay
+      small
+      className="episode-play"
+      playing={playing}
+      loading={loading}
+      label={playing ? "Pause" : played ? "Play again" : "Play"}
+      onClick={onPlay}
+      progress={started ? Math.min(100, (position / dur) * 100) : null}
+    />
   );
+}
+
+/** How long an episode is, or how long is left (in accent) once it's started. */
+function EpisodeTime({ play }: { play: ReturnType<typeof useEpisodePlay> }) {
+  const { played, dur, position } = play;
+  if (!dur) return null;
+  const left = pastStart(position) && !played;
+  return <span className={`episode-time${left ? " left" : ""}`}>{left ? timeLeft(dur, position) : duration(dur)}</span>;
 }
 
 export function EpisodeRow({
@@ -152,7 +152,7 @@ export function EpisodeRow({
   );
 }
 
-/** An episode's buttons: the play pill, then queue and played. Rows and Continue listening cards share them. */
+/** An episode's buttons: the small round Play with the time beside it, then queue and played. Episode rows and Continue listening cards share them. */
 export function EpisodeActions({
   episode,
   play,
@@ -174,7 +174,8 @@ export function EpisodeActions({
 
   return (
     <div className="episode-actions">
-      <EpisodePlayPill play={play} />
+      <EpisodePlay play={play} />
+      <EpisodeTime play={play} />
       <EpisodeToggleButtons finished={!!episode.progress?.finished} toggles={toggles} current={current} />
     </div>
   );
@@ -193,26 +194,26 @@ export function EpisodeToggleButtons({
   const { queued, busy, toggleQueue, togglePlayed } = toggles;
   return (
     <>
-      <button
-        type="button"
-        className="episode-icon"
-        aria-label={queued ? "Remove from queue" : "Add to queue"}
-        aria-pressed={queued}
+      <IconButton
+        label={queued ? "Remove from queue" : "Add to queue"}
+        small
+        tone="dim"
+        on={queued}
         disabled={busy || current}
         onClick={() => void toggleQueue()}
       >
         <QueueAddIcon size={20} queued={queued} />
-      </button>
-      <button
-        type="button"
-        className="episode-icon"
-        aria-label={finished ? "Mark unplayed" : "Mark played"}
-        aria-pressed={finished}
+      </IconButton>
+      <IconButton
+        label={finished ? "Mark unplayed" : "Mark played"}
+        small
+        tone="dim"
+        on={finished}
         disabled={busy}
         onClick={() => void togglePlayed()}
       >
         <PlayedIcon size={20} played={finished} />
-      </button>
+      </IconButton>
     </>
   );
 }

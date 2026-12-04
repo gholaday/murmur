@@ -69,6 +69,7 @@ import { effectiveVolume, useVolume } from "../player/volume";
 import { VolumeControl } from "../player/volume-control";
 import { setFinished } from "../progress";
 import { Sheet, SheetItem } from "../sheet";
+import { IconButton } from "../ui";
 import { playHref, Still } from "./cards";
 import { QualitySheet } from "./quality-pick";
 import { useQualityPref } from "./quality-pref";
@@ -607,18 +608,18 @@ export function VideoPlayer({ item, autoplay, mini }: { item: PlayerItem; autopl
             Lower quality
           </button>
         ) : null}
-        <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setSlowShut(qualityShown)}>
+        <IconButton label="Dismiss" onClick={() => setSlowShut(qualityShown)}>
           <CloseIcon size={20} />
-        </button>
+        </IconButton>
       </div>
     ) : null;
 
   const subtitleCard = subtitleSlow ? (
     <div className="float-card vp-slow" role="status">
       <span>Getting subtitles ready</span>
-      <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setSubtitleSlow(false)}>
+      <IconButton label="Dismiss" onClick={() => setSubtitleSlow(false)}>
         <CloseIcon size={20} />
-      </button>
+      </IconButton>
     </div>
   ) : null;
 
@@ -1000,9 +1001,9 @@ export function VideoPlayer({ item, autoplay, mini }: { item: PlayerItem; autopl
   const currentTrack = track ?? defaultAudioTrack(item.file);
   const audioButton =
     tracks.length > 1 ? (
-      <button type="button" className="icon-btn" aria-label="Audio" onClick={() => setAudioOpen(true)}>
+      <IconButton label="Audio" onClick={() => setAudioOpen(true)}>
         <AudioTrackIcon />
-      </button>
+      </IconButton>
     ) : null;
   const subtitleTracks = item.file.subtitleTracks;
 
@@ -1020,15 +1021,15 @@ export function VideoPlayer({ item, autoplay, mini }: { item: PlayerItem; autopl
       onPointerLeave={(e) => e.pointerType === "mouse" && playing && setControls(false)}
     >
       <div className="vp-head player-top player-pull" {...pull.handlers}>
-        <button type="button" className="icon-btn" aria-label="Close player" onClick={back}>
+        <IconButton label="Close player" onClick={back}>
           <DownIcon />
-        </button>
+        </IconButton>
         <div className="player-from">{castDevice ? `Playing on ${castDevice}` : `Playing from ${item.kind === "movie" ? "Movies" : "Shows"}`}</div>
         <div className="player-top-end">
           <CastButton />
-          <button type="button" className="icon-btn" aria-label="More options" onClick={() => setMoreOpen(true)}>
+          <IconButton label="More options" onClick={() => setMoreOpen(true)}>
             <MoreIcon />
-          </button>
+          </IconButton>
         </div>
       </div>
 
@@ -1063,9 +1064,9 @@ export function VideoPlayer({ item, autoplay, mini }: { item: PlayerItem; autopl
 
         <div className="vp-overlay">
           <div className="vp-top">
-            <button type="button" className="icon-btn" aria-label="Close player" onClick={back}>
+            <IconButton label="Close player" onClick={back}>
               <DownIcon />
-            </button>
+            </IconButton>
             <div className="vp-titles">
               <div className="vp-title">{heading}</div>
               {subheading ? <div className="vp-sub">{subheading}</div> : null}
@@ -1086,17 +1087,15 @@ export function VideoPlayer({ item, autoplay, mini }: { item: PlayerItem; autopl
                 </span>
               </span>
             </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Keep watching"
+            <IconButton
+              label="Keep watching"
               onClick={() => {
                 nextDismissed.current = true;
                 setCountdown(null);
               }}
             >
               <CloseIcon size={20} />
-            </button>
+            </IconButton>
           </div>
         ) : null}
       </div>
@@ -1123,9 +1122,9 @@ export function VideoPlayer({ item, autoplay, mini }: { item: PlayerItem; autopl
           />
           <Times store={times} total={total} />
           <div className="player-controls">
-            <button type="button" className="icon-btn dim" aria-label="Start over" onClick={() => seekTo(0)}>
+            <IconButton label="Start over" tone="dim" onClick={() => seekTo(0)}>
               <PrevChapterIcon />
-            </button>
+            </IconButton>
             <button type="button" className="skip-btn" aria-label={`Skip back ${audioSkip.back} seconds`} onClick={() => skip(-audioSkip.back)}>
               <SkipBackIcon size={36} />
               <span>{audioSkip.back}</span>
@@ -1143,27 +1142,27 @@ export function VideoPlayer({ item, autoplay, mini }: { item: PlayerItem; autopl
               <SkipForwardIcon size={36} />
               <span>{audioSkip.forward}</span>
             </button>
-            <button type="button" className="icon-btn dim" aria-label="Next episode" onClick={goNext} disabled={!next}>
+            <IconButton label="Next episode" tone="dim" onClick={goNext} disabled={!next}>
               <NextChapterIcon />
-            </button>
+            </IconButton>
           </div>
           {/* Sideways or in full screen: what the tiles hold, at the bottom right of the picture. */}
           <div className="vp-tools">
             <VolumeControl />
             {audioButton}
             {subtitleTracks.length ? (
-              <button type="button" className={`icon-btn${subtitle ? " vp-on" : ""}`} aria-label="Subtitles" onClick={() => setSubtitlesOpen(true)}>
+              <IconButton label="Subtitles" on={!!subtitle} onClick={() => setSubtitlesOpen(true)}>
                 <SubtitlesIcon />
-              </button>
+              </IconButton>
             ) : null}
             {casting ? null : (
               <>
-                <button type="button" className="icon-btn" aria-label="Picture in picture" onClick={pip}>
+                <IconButton label="Picture in picture" onClick={pip}>
                   <PipIcon />
-                </button>
-                <button type="button" className="icon-btn" aria-label={fullscreen ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>
+                </IconButton>
+                <IconButton label={fullscreen ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>
                   <FullscreenIcon exit={fullscreen} />
-                </button>
+                </IconButton>
               </>
             )}
           </div>
@@ -1239,21 +1238,21 @@ export function VideoPlayer({ item, autoplay, mini }: { item: PlayerItem; autopl
               )}
             </span>
           </Link>
-          <button type="button" className="mini-skip" onClick={() => skip(-audioSkip.back)} aria-label={`Skip back ${audioSkip.back} seconds`}>
+          <IconButton label={`Skip back ${audioSkip.back} seconds`} tone="dim" className="mini-skip" onClick={() => skip(-audioSkip.back)}>
             <SkipBackIcon size={30} />
             <span>{audioSkip.back}</span>
-          </button>
-          <button type="button" className={`icon-btn mini-play${buffering ? " buffering" : ""}`} onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
+          </IconButton>
+          <IconButton label={playing ? "Pause" : "Play"} className={buffering ? "mini-play buffering" : "mini-play"} onClick={toggle}>
             {playing ? <PauseIcon /> : <PlayIcon />}
-          </button>
+          </IconButton>
           {/* The desktop bar only (watch.css), to match the audio one; a phone's mini player has no room. */}
-          <button type="button" className="mini-skip vp-mini-fwd" onClick={() => skip(audioSkip.forward)} aria-label={`Skip forward ${audioSkip.forward} seconds`}>
+          <IconButton label={`Skip forward ${audioSkip.forward} seconds`} tone="dim" className="mini-skip vp-mini-fwd" onClick={() => skip(audioSkip.forward)}>
             <SkipForwardIcon size={30} />
             <span>{audioSkip.forward}</span>
-          </button>
-          <button type="button" className="icon-btn vp-mini-close" onClick={close} aria-label="Stop watching">
+          </IconButton>
+          <IconButton label="Stop watching" className="vp-mini-close" onClick={close}>
             <CloseIcon size={20} />
-          </button>
+          </IconButton>
           <MiniBar store={times} total={total} />
         </div>
       ) : null}

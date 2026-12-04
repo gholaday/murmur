@@ -33,7 +33,7 @@ import { CustomizeIcon, FilterIcon } from "../icons";
 import { BookActions } from "../book/book-actions";
 import { ChoiceSheet } from "../sheet";
 import { DragHandle, reorder, useSortable } from "../sortable";
-import { Chip, Chips, EmptyState, NestedHead, ScrollRow, SectionTitle, useSavedChoice } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, SectionTitle, useSavedChoice } from "../ui";
 import { BookCard, ContinueCard } from "./book-card";
 import { LibraryTitle } from "./library-title";
 import { PlayNextList } from "./play-next-list";
@@ -182,15 +182,14 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
         <div className="head-actions">
           {/* While Customize is hidden, its Done still shows once the empty state's Customize opens it. */}
           {(SHOW_CUSTOMIZE || customizing) && tab === "books" && home.total > 0 ? (
-            <button
-              type="button"
-              className={`icon-btn ${customizing ? "accent" : ""}`}
-              aria-label={customizing ? "Done customizing" : "Customize"}
-              aria-pressed={customizing}
+            <IconButton
+              label={customizing ? "Done customizing" : "Customize"}
+              tone={customizing ? "filled" : undefined}
+              on={customizing}
               onClick={() => setCustomizing((c) => !c)}
             >
               <CustomizeIcon />
-            </button>
+            </IconButton>
           ) : null}
         </div>
       </div>
@@ -228,9 +227,9 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
         <NestedHead
           title={BOOK_SECTION_TITLES.all}
           actions={
-            <button type="button" className="icon-btn" aria-label="Sort" onClick={() => setSortOpen(true)}>
+            <IconButton label="Sort" onClick={() => setSortOpen(true)}>
               <FilterIcon />
-            </button>
+            </IconButton>
           }
         />
         <div className="grid">

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, View } from "react-native";
 import { albumCover, LIKED_SONGS, ROW_PAGE, type TrackDto } from "@murmur/shared/client";
-import { Facts, HERO_COVER, HeroBackdrop, HeroBones, ItemHero } from "@/components/hero";
+import { Facts, HERO_BLEED, HERO_COVER, HeroActions, HeroBackdrop, HeroBones, ItemHero } from "@/components/hero";
 import { MoreIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
 import { BottomMiniPlayer } from "@/components/mini-player";
@@ -9,8 +9,8 @@ import { PlayButton, ShuffleButton, SongRow, SongSheet } from "@/components/musi
 import { BackRow, Empty, useBottomPad, useTopInset } from "@/components/page";
 import { PlaylistActions, PlaylistCover, playlistFacts } from "@/components/playlists";
 import { usePullRefresh } from "@/components/pull-refresh";
-import { Bone, FadeIn, ListRowBone, Skeleton, useJustLoaded } from "@/components/skeleton";
-import { ACTION_HEIGHT, IconButton, Text } from "@/components/ui";
+import { FadeIn, ListRowBone, Skeleton, useJustLoaded } from "@/components/skeleton";
+import { IconButton, Text } from "@/components/ui";
 import { likedSongsSummary, useLikedMusic } from "@/lib/data";
 import { type MusicSource, playMusic } from "@/player/engine";
 import { useTheme } from "@/theme";
@@ -60,14 +60,16 @@ export default function LikedSongsScreen() {
           }
         >
           <Facts items={playlistFacts(p)} />
+          {tracks.length ? (
+            <HeroActions
+              play={<PlayButton label={`Play ${p.name}`} from={source} opensPlayer onPress={() => playMusic(source, -1)} />}
+              start={<ShuffleButton from={source} onPlay={() => playMusic(source, -1, true)} />}
+            />
+          ) : null}
         </ItemHero>
 
         {tracks.length ? (
           <>
-            <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
-              <PlayButton from={source} opensPlayer onPress={() => playMusic(source, -1)} />
-              <ShuffleButton from={source} onPlay={() => playMusic(source, -1, true)} />
-            </View>
             <View style={{ marginHorizontal: -8 }}>
               {rows.map((tr, i) => (
                 <SongRow key={tr.id} track={tr} onPlay={() => playMusic(source, i)} onMore={setSong} />
@@ -93,8 +95,7 @@ export default function LikedSongsScreen() {
   } else {
     body = (
       <Skeleton style={{ gap: 16 }}>
-        <HeroBones />
-        <Bone height={ACTION_HEIGHT} radius={ACTION_HEIGHT / 2} style={{ marginTop: 6 }} />
+        <HeroBones play />
         {[0, 1, 2, 3, 4].map((i) => (
           <ListRowBone key={i} thumb={44} />
         ))}
@@ -111,7 +112,7 @@ export default function LikedSongsScreen() {
         scrollEventThrottle={100}
       >
         {/* Tinted from the first album, as a playlist's is. */}
-        {settled ? <HeroBackdrop path={firstCover} color={null} height={top + 460} /> : null}
+        {settled ? <HeroBackdrop path={firstCover} color={null} height={top + HERO_BLEED} /> : null}
         <BackRow
           right={
             tracks.length ? (

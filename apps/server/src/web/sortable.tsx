@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DragIcon } from "./icons";
+import { IconButton } from "./ui";
 
 const DROP_MS = 180;
 /** Distance from the top or bottom of the scroll area where dragging scrolls it. */
@@ -39,9 +40,9 @@ export function reorder<T>(list: readonly T[], from: number, to: number): T[] {
 /** The handle a row is dragged by, or moved with the arrow keys; pass it `handleProps(i)`. */
 export function DragHandle({ label, ...props }: { label: string } & ReturnType<ReturnType<typeof useSortable>["handleProps"]>) {
   return (
-    <button type="button" className="icon-btn drag-handle" aria-label={`Reorder ${label}. Use arrow keys to move.`} {...props}>
+    <IconButton label={`Reorder ${label}. Use arrow keys to move.`} className="drag-handle" {...props}>
       <DragIcon />
-    </button>
+    </IconButton>
   );
 }
 

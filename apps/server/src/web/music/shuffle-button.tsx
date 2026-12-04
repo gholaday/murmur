@@ -2,9 +2,10 @@
 
 import { ShuffleIcon } from "../icons";
 import { type MusicSource, usePlayerControls, usePlayerSelect } from "../player/engine";
+import { IconButton } from "../ui";
 
 /**
- * The round Shuffle beside Play. Lit while shuffle is on. Off, it turns shuffle on and plays; on, or
+ * Shuffle beside Play, a plain icon that turns accent while shuffle is on. Off, it turns shuffle on and plays; on, or
  * while this music is already playing, it just toggles shuffle.
  */
 export function ShuffleButton({
@@ -22,14 +23,8 @@ export function ShuffleButton({
   const shuffle = usePlayerSelect((s) => s.shuffle);
   const play = () => (load ? void load().then((s) => p.playMusic(s, -1, true)) : p.playMusic(source as MusicSource, -1, true));
   return (
-    <button
-      type="button"
-      className="btn-round"
-      aria-label="Shuffle"
-      aria-pressed={shuffle}
-      onClick={() => (from || shuffle ? p.toggleShuffle() : play())}
-    >
+    <IconButton label="Shuffle" on={shuffle} onClick={() => (from || shuffle ? p.toggleShuffle() : play())}>
       <ShuffleIcon size={size} />
-    </button>
+    </IconButton>
   );
 }

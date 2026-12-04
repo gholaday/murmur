@@ -7,10 +7,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Children, createContext, forwardRef, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { plural } from "@murmur/shared/client";
-import { BackIcon, ChevronIcon, MoreIcon, SearchIcon } from "./icons";
+import { BackIcon, ChevronIcon, MoreIcon, PauseIcon, PlayIcon, SearchIcon } from "./icons";
 import { ChoiceSheet } from "./sheet";
 
 /**
@@ -92,12 +92,21 @@ export function useSavedChoice<T extends string>(key: string, fallback: T, choic
 /** A description cut short, with More and Less when it's longer than `longerThan` characters. */
 export function Description({ text, longerThan = 220, lines }: { text: string; longerThan?: number; lines?: number }) {
   const [open, setOpen] = useState(false);
+  const long = text.length > longerThan;
+  // A click on the text opens or closes it too, as an episode's notes do; selecting some of it doesn't.
+  const onText = () => {
+    if (long && !window.getSelection()?.toString()) setOpen((o) => !o);
+  };
   return (
     <>
-      <p className={`description ${open ? "" : "clamped"}`} style={lines && !open ? { WebkitLineClamp: lines } : undefined}>
+      <p
+        className={`description ${open ? "" : "clamped"}${long ? " expandable" : ""}`}
+        style={lines && !open ? { WebkitLineClamp: lines } : undefined}
+        onClick={onText}
+      >
         {text}
       </p>
-      {text.length > longerThan ? (
+      {long ? (
         <button type="button" className="more-link" onClick={() => setOpen((o) => !o)}>
           {open ? "Less" : "More"}
         </button>
@@ -106,18 +115,59 @@ export function Description({ text, longerThan = 220, lines }: { text: string; l
   );
 }
 
+type IconButtonProps = {
+  /** What it does, read out and shown as its tooltip. */
+  label: string;
+  /** A toggle that's on: the icon turns `accent` (aria-pressed). Leave it out for plain actions. */
+  on?: boolean;
+  /** `dim` is `text-2`, `accent` an accent icon (a page's add action), `filled` an accent disc. */
+  tone?: "dim" | "accent" | "filled";
+  /** 36px instead of 44, for dense rows. */
+  small?: boolean;
+  /** A link instead of a button; `current` marks the page it opens as the one you are on. A link takes only
+   *  `label`, `tone`, `small`, `current` and `className`: `on`, `ref` and the button's own props are left off. */
+  href?: string;
+  current?: boolean;
+  children: React.ReactNode;
+} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label" | "aria-pressed" | "children">;
+
+/**
+ * Every icon-only button: 44px (36 `small`), no circle behind it, even under the pointer, which
+ * brightens the icon to `text` instead; `on` keeps it in `accent`. Use this rather than writing
+ * `.icon-btn` out, so they all behave alike.
+ */
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
+  { label, on, tone, small, href, current, className, children, type = "button", ...rest },
+  ref,
+) {
+  const cls = ["icon-btn", tone === "dim" ? "dim" : tone === "accent" ? "accent-icon" : tone === "filled" ? "accent" : "", small ? "small" : "", className ?? ""]
+    .filter(Boolean)
+    .join(" ");
+  if (href) {
+    return (
+      <Link href={href} className={cls} aria-label={label} aria-current={current ? "page" : undefined}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <button ref={ref} type={type} className={cls} aria-label={label} aria-pressed={on} {...rest}>
+      {children}
+    </button>
+  );
+});
+
 /** Goes back, or to `fallback` when the page was opened directly. */
 function BackButton({ fallback = "/", onClick, className = "" }: { fallback?: string; onClick?: () => void; className?: string }) {
   const router = useRouter();
   return (
-    <button
-      type="button"
-      className={className ? `icon-btn ${className}` : "icon-btn"}
-      aria-label="Back"
+    <IconButton
+      label="Back"
+      className={className || undefined}
       onClick={onClick ?? (() => (window.history.length > 1 ? router.back() : router.push(fallback)))}
     >
       <BackIcon />
-    </button>
+    </IconButton>
   );
 }
 
@@ -205,19 +255,83 @@ export function BackRow({ fallback, onClick, mini, children }: { fallback?: stri
  * The top row of a page with a hero (a book, show, movie): the back arrow, and More on the right.
  * With `mini`, the slim bar takes over once the hero has scrolled away.
  */
-export function HeroBar({ fallback, onMore, mini }: { fallback?: string; onMore?: () => void; mini?: MiniHeadInfo }) {
+export function HeroBar({ fallback, onMore, mini, moreInRow }: {
+  fallback?: string;
+  onMore?: () => void;
+  mini?: MiniHeadInfo;
+  /** The page's HeroActions has More too: on a wide screen it's there, not in the corner. */
+  moreInRow?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
-  const more = onMore ? (
-    <button type="button" className="icon-btn" aria-label="More options" onClick={onMore}>
-      <MoreIcon />
-    </button>
-  ) : null;
+  const more = (className?: string) =>
+    onMore ? (
+      <IconButton label="More options" className={className} onClick={onMore}>
+        <MoreIcon />
+      </IconButton>
+    ) : null;
   return (
     <div ref={ref} className="hero-bar">
       <BackButton fallback={fallback} />
-      {more}
-      {mini ? <MiniHead anchor={ref} info={mini} fallback={fallback} actions={more} /> : null}
+      {more(moreInRow ? "hero-bar-more" : undefined)}
+      {mini ? <MiniHead anchor={ref} info={mini} fallback={fallback} actions={more()} /> : null}
     </div>
+  );
+}
+
+/**
+ * A detail page's actions, inside its hero under the facts: a round Play (RoundPlay) and plain icons.
+ * On a phone they're centred like the rest of the hero, Play in the middle with `start` to its left
+ * and `end` to its right, and More stays in the hero's corner. On a wide screen it's a row: Play,
+ * then `start`, `end` and More. Pass HeroBar `moreInRow` with `onMore`.
+ */
+export function HeroActions({ play, start, end, onMore }: { play: React.ReactNode; start?: React.ReactNode; end?: React.ReactNode; onMore?: () => void }) {
+  return (
+    <div className="hero-actions">
+      {play}
+      <div className="hero-actions-start">{start}</div>
+      <div className="hero-actions-end">
+        {end}
+        {onMore ? (
+          <IconButton label="More options" tone="dim" className="hero-actions-more" onClick={onMore}>
+            <MoreIcon />
+          </IconButton>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A detail page's Play: an accent circle with play or pause. With `progress` (0 to 100), a thin ring
+ * around it fills as you listen, for a book or episode you're partway through. `small` is an
+ * episode row's.
+ */
+export function RoundPlay({ playing, label, onClick, progress, loading, small, className }: {
+  playing: boolean;
+  label: string;
+  onClick: () => void;
+  progress?: number | null;
+  loading?: boolean;
+  small?: boolean;
+  className?: string;
+}) {
+  const icon = small ? 16 : 24;
+  return (
+    <button
+      type="button"
+      className={`round-play${small ? " small" : ""}${className ? ` ${className}` : ""}`}
+      aria-label={label}
+      onClick={onClick}
+      data-loading={loading || undefined}
+    >
+      {progress != null ? (
+        <svg className="round-play-ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="47" pathLength={100} />
+          <circle cx="50" cy="50" r="47" pathLength={100} strokeDasharray={`${progress} 100`} />
+        </svg>
+      ) : null}
+      <span className="round-play-dot">{playing ? <PauseIcon size={icon} /> : <PlayIcon size={icon} />}</span>
+    </button>
   );
 }
 

@@ -119,7 +119,7 @@ function SubscribeToggle({ show, corner }: { show: PodcastSearchResult; corner?:
   const onPress = () => (id ? router.push(`/show/${id}`) : void d.subscribe(show));
   if (!corner) {
     return (
-      <IconButton label={label} disabled={disabled} onPress={onPress} style={{ opacity: disabled ? 0.45 : 1 }}>
+      <IconButton label={label} disabled={disabled} onPress={onPress}>
         {icon}
       </IconButton>
     );

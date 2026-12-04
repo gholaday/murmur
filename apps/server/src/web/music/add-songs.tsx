@@ -8,7 +8,7 @@ import { More, useDebounced, usePaged, useShown } from "../paged";
 import { RowsSkeleton } from "../skeletons";
 import { Cover } from "../cover";
 import { AddCircleIcon } from "../icons";
-import { Chip, Chips, EmptyState, NestedHead, SearchBox } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, NestedHead, SearchBox } from "../ui";
 
 type Source = "recent" | "liked";
 const SOURCES: { id: Source; label: string }[] = [
@@ -111,15 +111,14 @@ export function AddSongsView({ playlist, trackIds }: { playlist: PlaylistSummary
                       <span className="list-row-sub">{t.artist}</span>
                     </span>
                   </span>
-                  <button
-                    type="button"
-                    className="icon-btn add-song"
-                    aria-pressed={added}
-                    aria-label={added ? `Remove ${t.title} from ${playlist.name}` : `Add ${t.title} to ${playlist.name}`}
+                  <IconButton
+                    label={added ? `Remove ${t.title} from ${playlist.name}` : `Add ${t.title} to ${playlist.name}`}
+                    on={added}
+                    className="add-song"
                     onClick={() => void setIn(t, !added)}
                   >
                     <AddCircleIcon size={26} added={added} />
-                  </button>
+                  </IconButton>
                 </div>
               );
             })}

@@ -29,7 +29,8 @@ import { createSavedStore } from "@/lib/store";
 import { addToUpNext, playMusic, isCurrent, isPlayingFrom, toggle, toggleShuffle, usePlayerSelect } from "@/player/engine";
 import { fonts, useTheme } from "@/theme";
 import { Cover } from "./cover";
-import { AddCircleIcon, DragIcon, PauseIcon, PlayIcon, ProfileIcon, ShuffleIcon } from "./icons";
+import { HeroIcon, RoundPlay } from "./hero";
+import { AddCircleIcon, DragIcon, ProfileIcon, ShuffleIcon } from "./icons";
 import { AlbumMatchSheet, ArtistPhotoSheet } from "./match";
 import { Mixer, MixerBars, useNowPlaying } from "./mixer";
 import { AddSheet } from "./playlists";
@@ -306,21 +307,16 @@ export const ArtistCard = memo(function ArtistCard({ artist, width }: { artist: 
   );
 });
 
-/** Play, Shuffle and the like over a list of songs. Without `onPress` it's drawn but disabled. */
+/** A wide button with a label, like a podcast's Subscribe or an empty playlist's Add songs. Without `onPress` it's drawn but disabled. */
 export function ActionButton({
   label,
   icon,
   primary,
-  round,
-  selected,
   onPress,
 }: {
   label: string;
   icon: React.ReactNode;
   primary?: boolean;
-  round?: boolean;
-  /** For a button that stays on, like Shuffle. */
-  selected?: boolean;
   onPress?: () => void;
 }) {
   const t = useTheme();
@@ -328,12 +324,11 @@ export function ActionButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: !onPress, selected }}
+      accessibilityState={{ disabled: !onPress }}
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => ({
-        flex: round ? undefined : 1,
-        width: round ? ACTION_HEIGHT : undefined,
+        flex: 1,
         height: ACTION_HEIGHT,
         borderRadius: ACTION_HEIGHT / 2,
         flexDirection: "row",
@@ -345,7 +340,7 @@ export function ActionButton({
       })}
     >
       {icon}
-      {round ? null : <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: primary ? t.onAccent : t.text }}>{label}</Text>}
+      <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: primary ? t.onAccent : t.text }}>{label}</Text>
     </Pressable>
   );
 }
@@ -607,61 +602,40 @@ function Length({ track }: { track: TrackDto }) {
 type MusicRef = { kind: UpNextSource["kind"]; refId: string | null };
 
 /**
- * Play for an album, list or Songs. While music from that same place is loaded, it pauses and
- * resumes instead of starting over, as the Play button on a book does.
+ * The round Play in an album's or playlist's hero (RoundPlay). While music from that same place is
+ * loaded, it pauses and resumes instead of starting over, as the Play on a book does.
  */
 export function PlayButton({
   label = "Play",
   from,
-  round,
   opensPlayer,
   onPress,
 }: {
   label?: string;
   from: MusicRef;
-  round?: boolean;
   /** Starting this music opens the full player, as an album's or playlist's Play does; pausing and resuming don't. */
   opensPlayer?: boolean;
   onPress: () => void;
 }) {
-  const t = useTheme();
   const live = usePlayerSelect((s) => isPlayingFrom(s, from.kind, from.refId));
   const playing = usePlayerSelect((s) => s.playing);
-  const color = round ? t.text : t.onAccent;
-  if (live) {
-    return (
-      <ActionButton
-        label={playing ? "Pause" : "Resume"}
-        primary={!round}
-        round={round}
-        icon={playing ? <PauseIcon size={20} color={color} /> : <PlayIcon size={20} color={color} />}
-        onPress={toggle}
-      />
-    );
-  }
   const start = () => {
     onPress();
     if (opensPlayer) router.push("/player");
   };
-  return <ActionButton label={label} primary={!round} round={round} icon={<PlayIcon size={20} color={color} />} onPress={start} />;
+  return <RoundPlay playing={live && playing} label={live ? (playing ? "Pause" : "Resume") : label} onPress={live ? toggle : start} />;
 }
 
 /**
- * The round Shuffle beside Play, lit while shuffle is on. Off, it turns shuffle on and plays (`onPlay`
- * passes shuffle); on, or while this music is already playing, it just toggles shuffle.
+ * Shuffle beside Play, a plain icon that turns accent while shuffle is on. Off, it turns shuffle on
+ * and plays (`onPlay` passes shuffle); on, or while this music is already playing, it just toggles shuffle.
  */
 export function ShuffleButton({ from, onPlay }: { from: MusicRef; onPlay: () => void }) {
-  const t = useTheme();
   const live = usePlayerSelect((s) => isPlayingFrom(s, from.kind, from.refId));
   const shuffle = usePlayerSelect((s) => s.shuffle);
   return (
-    <ActionButton
-      label="Shuffle"
-      round
-      primary={shuffle}
-      selected={shuffle}
-      icon={<ShuffleIcon size={20} color={shuffle ? t.onAccent : t.text} />}
-      onPress={() => (live || shuffle ? toggleShuffle() : onPlay())}
-    />
+    <HeroIcon label="Shuffle" on={shuffle} onPress={() => (live || shuffle ? toggleShuffle() : onPlay())}>
+      {(c) => <ShuffleIcon size={24} color={c} />}
+    </HeroIcon>
   );
 }

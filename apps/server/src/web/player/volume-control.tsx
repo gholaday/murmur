@@ -1,6 +1,7 @@
 "use client";
 
 import { VolumeIcon } from "../icons";
+import { IconButton } from "../ui";
 import { effectiveVolume, useVolume, volumeStore } from "./volume";
 
 /**
@@ -34,15 +35,13 @@ function MuteButton({ size }: { size?: number }) {
   const volume = useVolume();
   const level = effectiveVolume(volume);
   return (
-    <button
-      type="button"
-      className="icon-btn"
-      aria-label={volume.muted ? "Unmute" : "Mute"}
+    <IconButton
+      label={volume.muted ? "Unmute" : "Mute"}
       // Unmuting from zero would stay silent, so it comes back at half.
       onClick={() => volumeStore.set(volume.muted || volume.level === 0 ? { level: volume.level || 0.5, muted: false } : { ...volume, muted: true })}
     >
       <VolumeIcon level={level} size={size} />
-    </button>
+    </IconButton>
   );
 }
 

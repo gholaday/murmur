@@ -26,12 +26,12 @@ import { api } from "../api";
 import { CardMenu, MenuItem, MenuSheet } from "../card-menu";
 import { Cover } from "../cover";
 import { Mixer } from "../mixer";
-import { PauseIcon, PlayIcon, PlusIcon } from "../icons";
+import { PlusIcon } from "../icons";
 import { ShuffleButton } from "./shuffle-button";
 import { type MusicSource, usePlayerControls, usePlayerSelect } from "../player/engine";
 import { ConfirmSheet, Sheet, SheetItem } from "../sheet";
 import { reorder, useSortable } from "../sortable";
-import { EmptyState, HeroBar } from "../ui";
+import { EmptyState, HeroActions, HeroBar, IconButton, RoundPlay } from "../ui";
 import { SongRow } from "./song-row";
 
 const trackId = (t: TrackDto) => t.id;
@@ -327,6 +327,7 @@ export function PlaylistView({
     if (from) return player.toggle();
     void play(-1).then(() => player.openPlayer());
   };
+  const onMore = liked && !playlist.trackCount ? undefined : () => setMenu(true);
 
   const actions = usePlaylistMenu(playlist, {
     liked,
@@ -396,34 +397,36 @@ export function PlaylistView({
           } as React.CSSProperties
         }
       >
-        <HeroBar fallback="/music" onMore={liked && !playlist.trackCount ? undefined : () => setMenu(true)} mini={{ title: playlist.name, art: heroArt }} />
+        <HeroBar fallback="/music" onMore={onMore} moreInRow={!!playlist.trackCount} mini={{ title: playlist.name, art: heroArt }} />
         <div className="book-hero">
           <PlaylistCover playlist={playlist} large />
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <div className="book-hero-text">
             <div className="book-narrator">Playlist</div>
             <h1 className="book-title">{playlist.name}</h1>
             <div className="book-meta">
               <span>{plural(playlist.trackCount, "song")}</span>
               {playlist.durationSec ? <span>{duration(playlist.durationSec)}</span> : null}
             </div>
+            {playlist.trackCount ? (
+              <HeroActions
+                play={<RoundPlay playing={from && playing} label={from ? (playing ? "Pause" : "Resume") : `Play ${playlist.name}`} onClick={onPlay} />}
+                start={<ShuffleButton source={{ kind: ref.kind, refId: ref.refId }} load={source} size={24} />}
+                end={
+                  liked ? null : (
+                    <IconButton href={`/music/playlist/${playlist.id}/add`} label="Add songs">
+                      <PlusIcon size={24} />
+                    </IconButton>
+                  )
+                }
+                onMore={onMore}
+              />
+            ) : null}
           </div>
         </div>
       </div>
 
       {playlist.trackCount ? (
         <>
-          <div className="actions">
-            <button type="button" className="btn btn-primary btn-big" onClick={onPlay}>
-              {from && playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
-              <span>{from ? (playing ? "Pause" : "Resume") : "Play"}</span>
-            </button>
-            <ShuffleButton source={{ kind: ref.kind, refId: ref.refId }} load={source} />
-            {liked ? null : (
-              <Link href={`/music/playlist/${playlist.id}/add`} className="btn-round" aria-label="Add songs">
-                <PlusIcon />
-              </Link>
-            )}
-          </div>
           <section className="section">
             <div ref={sortable.listRef} className={`list ${sortable.sorting ? "sorting" : ""}`}>
               {tracks.map((t, i) => (

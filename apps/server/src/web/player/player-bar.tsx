@@ -29,6 +29,7 @@ import { PlayerScrub, useAdMarks } from "./scrub";
 import { SleepChoices } from "./sleep-sheet";
 import { SpeedChoices } from "./speed-sheet";
 import { VolumeRow } from "./volume-control";
+import { IconButton } from "../ui";
 
 /**
  * Wide windows: the player is a solid bar along the bottom with every control, and the side
@@ -83,32 +84,31 @@ export function PlayerBar() {
         <div className="pbar-controls">
           {song ? (
             <>
-              <button
-                type="button"
-                className={`icon-btn dim${p.repeat !== "off" ? " on" : ""}`}
+              <IconButton
+                label={p.repeat === "one" ? "Repeat song" : p.repeat === "all" ? "Repeat all" : "Repeat off"}
+                tone="dim"
+                on={p.repeat !== "off"}
                 onClick={p.cycleRepeat}
-                aria-label={p.repeat === "one" ? "Repeat song" : p.repeat === "all" ? "Repeat all" : "Repeat off"}
               >
                 {p.repeat === "one" ? <RepeatOneIcon size={20} /> : <RepeatIcon size={20} />}
-              </button>
-              <button type="button" className="mini-skip" onClick={() => p.trackStep(-1)} aria-label="Previous song">
+              </IconButton>
+              <IconButton label="Previous song" tone="dim" className="mini-skip" onClick={() => p.trackStep(-1)}>
                 <PrevChapterIcon size={24} />
-              </button>
+              </IconButton>
             </>
           ) : (
             <>
-              <button
-                type="button"
-                className="icon-btn dim"
+              <IconButton
+                label={multiChapter ? "Previous chapter" : inList ? "Previous" : "Back 30 seconds"}
+                tone="dim"
                 onClick={() => p.chapterStep(-1)}
-                aria-label={multiChapter ? "Previous chapter" : inList ? "Previous" : "Back 30 seconds"}
               >
                 <PrevChapterIcon size={20} />
-              </button>
-              <button type="button" className="mini-skip" onClick={() => p.skipBy(-p.skip.back)} aria-label={`Skip back ${p.skip.back} seconds`}>
+              </IconButton>
+              <IconButton label={`Skip back ${p.skip.back} seconds`} tone="dim" className="mini-skip" onClick={() => p.skipBy(-p.skip.back)}>
                 <SkipBackIcon size={30} />
                 <span>{p.skip.back}</span>
-              </button>
+              </IconButton>
             </>
           )}
           <button type="button" className="pbar-play" onClick={p.toggle} aria-label={p.playing ? "Pause" : "Play"} data-loading={p.loading || undefined}>
@@ -116,27 +116,26 @@ export function PlayerBar() {
           </button>
           {song ? (
             <>
-              <button type="button" className="mini-skip" onClick={() => p.trackStep(1)} aria-label="Next song">
+              <IconButton label="Next song" tone="dim" className="mini-skip" onClick={() => p.trackStep(1)}>
                 <NextChapterIcon size={24} />
-              </button>
-              <button type="button" className={`icon-btn dim${p.shuffle ? " on" : ""}`} onClick={p.toggleShuffle} aria-label="Shuffle" aria-pressed={p.shuffle}>
+              </IconButton>
+              <IconButton label="Shuffle" tone="dim" on={p.shuffle} onClick={p.toggleShuffle}>
                 <ShuffleIcon size={20} />
-              </button>
+              </IconButton>
             </>
           ) : (
             <>
-              <button type="button" className="mini-skip" onClick={() => p.skipBy(p.skip.forward)} aria-label={`Skip forward ${p.skip.forward} seconds`}>
+              <IconButton label={`Skip forward ${p.skip.forward} seconds`} tone="dim" className="mini-skip" onClick={() => p.skipBy(p.skip.forward)}>
                 <SkipForwardIcon size={30} />
                 <span>{p.skip.forward}</span>
-              </button>
-              <button
-                type="button"
-                className="icon-btn dim"
+              </IconButton>
+              <IconButton
+                label={multiChapter ? "Next chapter" : inList ? "Next" : "Forward 30 seconds"}
+                tone="dim"
                 onClick={() => p.chapterStep(1)}
-                aria-label={multiChapter ? "Next chapter" : inList ? "Next" : "Forward 30 seconds"}
               >
                 <NextChapterIcon size={20} />
-              </button>
+              </IconButton>
             </>
           )}
         </div>
@@ -169,15 +168,14 @@ export function PlayerBar() {
           </BarPopover>
         )}
         <VolumeRow />
-        <button
-          type="button"
-          className={`icon-btn pbar-panel${p.expanded ? " on" : ""}`}
+        <IconButton
+          label={p.expanded ? "Hide the player panel" : "Show the player panel"}
+          on={p.expanded}
+          className="pbar-panel"
           onClick={togglePanel}
-          aria-label={p.expanded ? "Hide the player panel" : "Show the player panel"}
-          aria-pressed={p.expanded}
         >
           <PanelIcon open={p.expanded} size={22} />
-        </button>
+        </IconButton>
       </div>
     </div>
   );

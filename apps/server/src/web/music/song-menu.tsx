@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { songArtists, type TrackDto } from "@murmur/shared/client";
 import { MoreIcon } from "../icons";
 import { Sheet, SheetItem } from "../sheet";
+import { IconButton } from "../ui";
 
 interface SongMenuProps {
   track: TrackDto;
@@ -79,9 +80,9 @@ export function SongMenuButton(props: SongMenuProps) {
   }, []);
   return (
     <>
-      <button ref={button} type="button" className="icon-btn dim song-more" aria-label={`More for ${props.track.title}`} onClick={show}>
+      <IconButton ref={button} label={`More for ${props.track.title}`} tone="dim" className="song-more" onClick={show}>
         <MoreIcon size={18} />
-      </button>
+      </IconButton>
       {used ? <SongSheets {...props} open={open} close={() => setOpen(false)} /> : null}
     </>
   );

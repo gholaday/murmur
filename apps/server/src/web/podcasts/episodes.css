@@ -25,27 +25,11 @@ a.episode-show:hover { color: var(--accent); }
 .episode-more { position: absolute; top: 0; right: 0; }
 .episode-more:hover { filter: brightness(1.08); }
 .episode-more ~ .episode-info .episode-meta { padding-right: 64px; }
-.episode-play {
-  height: 32px;
-  border-radius: 16px;
-  padding: 0 12px 0 8px;
-  margin-right: 6px;
-  background: var(--accent);
-  color: var(--on-accent);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-.episode-play:hover { filter: brightness(1.08); }
-.episode-bar { flex: 0 1 56px; min-width: 14px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-right: 6px; }
-.episode-bar > span { display: block; height: 100%; background: var(--accent); }
-.episode-icon { width: 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; color: var(--text-2); flex-shrink: 0; }
-.episode-icon:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 7%, transparent); }
-.episode-icon[aria-pressed="true"] { color: var(--accent); }
-.episode-icon:disabled { opacity: 0.4; cursor: default; }
+/* The time, beside Play: accent once it's time left. */
+.episode-time { flex-shrink: 0; margin: 0 10px 0 6px; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.episode-time.left { color: var(--accent); }
+/* The dot, not the ring's room around it, lines up with the text above. */
+.episode-actions > .episode-play { margin-left: -4px; }
 
 /* Home's Continue listening shelf: wide cards on the show's colour, so the next one peeks in at the edge. */
 .pod-continue-row { --arrow-y: 64px; }
@@ -61,7 +45,7 @@ a.episode-show:hover { color: var(--accent); }
   background: color-mix(in srgb, var(--tint) 15%, var(--surface));
 }
 .pod-continue-link { display: flex; gap: 12px; align-items: center; min-width: 0; }
-/* The whole card opens the show; the play pill sits above that. */
+/* The whole card opens the show; its buttons sit above that. */
 .pod-continue-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .pod-continue .thumb { width: 64px; height: 64px; border-radius: 10px; flex-shrink: 0; }
 .pod-continue-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -69,7 +53,7 @@ a.episode-show:hover { color: var(--accent); }
 .pod-continue-title { font-size: 15px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pod-continue.playing .pod-continue-title { color: var(--accent); }
 .pod-continue .episode-actions { position: relative; z-index: 1; margin-top: 0; pointer-events: none; }
-.pod-continue :is(.episode-play, .episode-icon) { pointer-events: auto; }
+.pod-continue :is(.episode-play, .icon-btn) { pointer-events: auto; }
 
 /* ---------- Browse ---------- */
 .dir-search { margin-top: 8px; }
@@ -83,7 +67,7 @@ a.episode-show:hover { color: var(--accent); }
 .dir-corner.followed { background: var(--accent); color: var(--on-accent); }
 .dir-corner:disabled { opacity: 0.45; }
 .dir-heart { width: 44px; height: 44px; border-radius: 22px; flex-shrink: 0; display: grid; place-items: center; color: var(--muted); }
-.dir-heart:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 7%, transparent); }
+@media (hover: hover) { .dir-heart:not(.followed, :disabled):hover { color: var(--text); } }
 .dir-heart.followed { color: var(--accent); }
 .dir-heart:disabled { opacity: 0.45; }
 .dir-rank { width: 22px; flex-shrink: 0; text-align: right; font-size: 15px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }

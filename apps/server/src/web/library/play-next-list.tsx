@@ -11,7 +11,7 @@ import { Cover } from "../cover";
 import { CloseIcon } from "../icons";
 import { DragHandle, reorder, useSortable } from "../sortable";
 import { RowsSkeleton } from "../skeletons";
-import { EmptyState, NestedHead } from "../ui";
+import { EmptyState, IconButton, NestedHead } from "../ui";
 
 /** The whole Play next shelf, dragged into the order the books should come in. */
 export function PlayNextList({ books }: { /** Null while they load. */ books: BookSummary[] | null }) {
@@ -52,14 +52,13 @@ export function PlayNextList({ books }: { /** Null while they load. */ books: Bo
                   </span>
                 </Link>
                 <span className="muted small">{duration(b.durationSec)}</span>
-                <button
-                  type="button"
-                  className="icon-btn dim"
-                  aria-label={`Remove ${b.title} from Play next`}
+                <IconButton
+                  label={`Remove ${b.title} from Play next`}
+                  tone="dim"
                   onClick={() => void setPlayNext(b.id, false, () => router.refresh()).catch((err: unknown) => toast.error(errorText(err)))}
                 >
                   <CloseIcon size={20} />
-                </button>
+                </IconButton>
                 <DragHandle label={b.title} {...sortable.handleProps(i)} />
               </div>
             );

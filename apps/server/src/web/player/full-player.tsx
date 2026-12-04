@@ -50,7 +50,7 @@ import {
   SkipForwardIcon,
 } from "../icons";
 import { Sheet, SheetItem } from "../sheet";
-import { Chip, Chips, EmptyState } from "../ui";
+import { Chip, Chips, EmptyState, IconButton } from "../ui";
 import { ClearQueueButton, UpNextList, UpNextSheet } from "../up-next";
 import { Credit } from "../music/credit";
 import { AD_MODES, adBreak, adModeFor, adPrefsStore, setShowMode, useAdPrefs } from "./ad-prefs";
@@ -480,9 +480,9 @@ export function FullPlayer() {
       {queueView ? null : <div className="player-bleed" aria-hidden="true" />}
       <div className="player-top player-pull" {...pull.handlers}>
         {docked ? null : (
-          <button type="button" className="icon-btn" onClick={() => setExpanded(false)} aria-label="Close player">
+          <IconButton label="Close player" onClick={() => setExpanded(false)}>
             <DownIcon />
-          </button>
+          </IconButton>
         )}
         {docked && hasQueue ? (
           <Chips kind="tabs" label="Player view">
@@ -500,9 +500,9 @@ export function FullPlayer() {
         )}
         <div className="player-top-end">
           <CastButton />
-          <button type="button" className="icon-btn" onClick={() => setSheet("more")} aria-label="More options">
+          <IconButton label="More options" onClick={() => setSheet("more")}>
             <MoreIcon />
-          </button>
+          </IconButton>
         </div>
       </div>
       {p.goBackTo !== null ? (
@@ -511,9 +511,9 @@ export function FullPlayer() {
           <button type="button" className="more-link" onClick={p.goBack}>
             Go back
           </button>
-          <button type="button" className="icon-btn dim" aria-label="Stay here" onClick={p.stayHere}>
+          <IconButton label="Stay here" tone="dim" onClick={p.stayHere}>
             <CloseIcon size={18} />
-          </button>
+          </IconButton>
         </div>
       ) : null}
 
@@ -575,9 +575,9 @@ export function FullPlayer() {
           {song ? (
             <AddButton key={item.id} target={{ kind: "track", track: item }} size={24} />
           ) : (
-            <button type="button" className={`icon-btn${nearBookmark ? " on" : ""}`} aria-label={nearBookmark ? "Edit bookmark" : "Bookmark this spot"} aria-pressed={!!nearBookmark} onClick={onBookmark}>
+            <IconButton label={nearBookmark ? "Edit bookmark" : "Bookmark this spot"} on={!!nearBookmark} onClick={onBookmark}>
               <BookmarkIcon filled={!!nearBookmark} />
-            </button>
+            </IconButton>
           )}
         </div>
 
@@ -599,28 +599,27 @@ export function FullPlayer() {
         <div className="player-controls">
           {song ? (
             <>
-              <button
-                type="button"
-                className={`icon-btn dim${p.repeat !== "off" ? " on" : ""}`}
+              <IconButton
+                label={p.repeat === "one" ? "Repeat song" : p.repeat === "all" ? "Repeat all" : "Repeat off"}
+                tone="dim"
+                on={p.repeat !== "off"}
                 onClick={p.cycleRepeat}
-                aria-label={p.repeat === "one" ? "Repeat song" : p.repeat === "all" ? "Repeat all" : "Repeat off"}
               >
                 {p.repeat === "one" ? <RepeatOneIcon /> : <RepeatIcon />}
-              </button>
+              </IconButton>
               <button type="button" className="skip-btn" onClick={() => p.trackStep(-1)} aria-label="Previous song">
                 <PrevChapterIcon size={32} />
               </button>
             </>
           ) : (
             <>
-              <button
-                type="button"
-                className="icon-btn dim"
+              <IconButton
+                label={multiChapter ? "Previous chapter" : inList ? "Previous" : "Back 30 seconds"}
+                tone="dim"
                 onClick={() => p.chapterStep(-1)}
-                aria-label={multiChapter ? "Previous chapter" : inList ? "Previous" : "Back 30 seconds"}
               >
                 <PrevChapterIcon />
-              </button>
+              </IconButton>
               <button type="button" className="skip-btn" onClick={() => p.skipBy(-p.skip.back)} aria-label={`Skip back ${p.skip.back} seconds`}>
                 <SkipBackIcon size={36} />
                 <span>{p.skip.back}</span>
@@ -641,15 +640,9 @@ export function FullPlayer() {
               <button type="button" className="skip-btn" onClick={() => p.trackStep(1)} aria-label="Next song">
                 <NextChapterIcon size={32} />
               </button>
-              <button
-                type="button"
-                className={`icon-btn dim${p.shuffle ? " on" : ""}`}
-                onClick={p.toggleShuffle}
-                aria-label="Shuffle"
-                aria-pressed={p.shuffle}
-              >
+              <IconButton label="Shuffle" tone="dim" on={p.shuffle} onClick={p.toggleShuffle}>
                 <ShuffleIcon />
-              </button>
+              </IconButton>
             </>
           ) : (
             <>
@@ -662,14 +655,13 @@ export function FullPlayer() {
                 <SkipForwardIcon size={36} />
                 <span>{p.skip.forward}</span>
               </button>
-              <button
-                type="button"
-                className="icon-btn dim"
+              <IconButton
+                label={multiChapter ? "Next chapter" : inList ? "Next" : "Forward 30 seconds"}
+                tone="dim"
                 onClick={() => p.chapterStep(1)}
-                aria-label={multiChapter ? "Next chapter" : inList ? "Next" : "Forward 30 seconds"}
               >
                 <NextChapterIcon />
-              </button>
+              </IconButton>
             </>
           )}
         </div>
