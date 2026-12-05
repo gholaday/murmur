@@ -97,10 +97,8 @@
   .shell .page { margin-right: 0; transition: margin 0.22s var(--panel-ease); }
   .panel-resizing .shell .page { transition: none; }
   @media (prefers-reduced-motion: reduce) { .shell .page { transition: none; } }
-  .shell.panel-open .page {
-    margin-left: max(0px, (100vw - var(--panel-w) - var(--page-w)) / 2);
-    margin-right: var(--panel-w);
-  }
+  .shell.panel-open { --page-left: max(0px, (100vw - var(--panel-w) - var(--page-w)) / 2); }
+  .shell.panel-open .page { margin-right: var(--panel-w); }
   .pbar {
     position: fixed;
     z-index: 31;
