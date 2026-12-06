@@ -76,14 +76,6 @@ export function stepLabel(step: OnboardingStep, steps: readonly OnboardingStep[]
   return `${steps.indexOf(step) + 1} of ${steps.length}`;
 }
 
-export type ThemeChoice = "system" | "dark" | "light";
-
-export const THEME_CHOICES: { id: ThemeChoice; label: string }[] = [
-  { id: "system", label: "System" },
-  { id: "dark", label: "Dark" },
-  { id: "light", label: "Light" },
-];
-
 /**
  * The line under "Murmur <version>" in Settings: a newer release, "Up to date" once GitHub
  * has been asked, else "Development build" for a dev server. `warn` marks an update.

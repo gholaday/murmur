@@ -18,7 +18,7 @@ The layout follows the familiar podcast-app pattern: bottom tabs, a persistent m
 
 The bar is Search, Library, Podcasts and You. Books, Music, Watch and Podcasts are turned on and off at first run and under You > Appearance > Choose what you see, and that alone decides whether they show; Music and Watch start off. A section that's off leaves Library, and with all three off Library goes. You is always there, and the app opens on Library's first section, else Podcasts, else You. The keyboard covers the bar; Search has no special Back handling. A shown tab with no folder set up has an empty state that, for admins, names the folder to mount.
 
-**Look and feel:** dark theme by default with a light option; periwinkle accent (#8E9BFF on dark, #4F5BD5 on light); the player background takes its colour from the cover; large touch targets.
+**Look and feel:** dark theme by default; Light, or one of seven other themes (Paper, Sage, Rose, Forest, Ocean, Dusk, Navy) under You > Appearance, shared with the web player; periwinkle accent on Dark and Light (#8E9BFF on dark, #4F5BD5 on light); the player background takes its colour from the cover; large touch targets.
 
 **Playback:** `expo-audio` runs as a media session service so audio keeps playing with the screen off, with lock-screen and notification controls. One player is shared by the whole app; a multi-file book plays file by file on one continuous timeline. Streams use the server's range-request endpoint with the app's token, and downloaded files play from local storage. Limits of `expo-audio` on Android: speed goes up to 2×, and the lock-screen and headset skip buttons always move 10 seconds (the in-app skip buttons use the lengths set in Settings).
 

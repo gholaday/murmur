@@ -1,4 +1,5 @@
 import { type SVGProps, useId } from "react";
+import { MARK_COLORS } from "@murmur/shared/client";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
@@ -325,7 +326,7 @@ export const RefreshIcon = (p: IconProps) => (
 
 /**
  * The Murmur mark in the app: five blocky audio bars, like the playing mixer's, whose tops trace an M, no tile, in an indigo
- * gradient (`--mark-top` to `--mark-bottom`). The browser and launcher icons put the same bars on
+ * gradient (`MARK_COLORS`, the same in every theme). The browser and launcher icons put the same bars on
  * a graphite tile (app/icon.svg). Drawn on a 28 px grid so every bar edge lands on a whole pixel
  * at its usual size.
  */
@@ -335,8 +336,8 @@ export function AppIcon({ size = 28 }: { size?: number }) {
     <svg viewBox="0 0 28 28" width={size} height={size} aria-hidden="true" style={{ flexShrink: 0 }}>
       <defs>
         <linearGradient id={id} x1="0" y1="4" x2="0" y2="24" gradientUnits="userSpaceOnUse">
-          <stop offset="0" style={{ stopColor: "var(--mark-top)" }} />
-          <stop offset="1" style={{ stopColor: "var(--mark-bottom)" }} />
+          <stop offset="0" stopColor={MARK_COLORS[0]} />
+          <stop offset="1" stopColor={MARK_COLORS[1]} />
         </linearGradient>
       </defs>
       <g fill={`url(#${id})`}>

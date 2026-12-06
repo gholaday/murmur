@@ -906,6 +906,7 @@ export * from "./similar";
 export * from "./stats";
 export * from "./stats-page";
 export * from "./subtitles";
+export * from "./themes";
 export * from "./up-next";
 export * from "./versions";
 export * from "./video-addon";

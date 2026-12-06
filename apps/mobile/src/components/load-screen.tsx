@@ -4,6 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import Animated, { FadeOut, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from "react-native-reanimated";
+import { MARK_COLORS } from "@murmur/shared/client";
 
 /**
  * The launcher icon's graphite tile, 24 units across, and its bars on their baseline (the M nudged
@@ -14,7 +15,7 @@ const MARK = {
   box: 24,
   boxRadius: 6.5,
   boxColors: ["#24263A", "#17181C"],
-  barColors: ["#B9C1FF", "#7F8CF6"],
+  barColors: MARK_COLORS,
   barWidth: 2.6,
   barRadius: 0.6,
   barLefts: [3.7, 7.2, 10.7, 14.2, 17.7],

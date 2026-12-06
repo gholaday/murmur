@@ -1,6 +1,6 @@
 import { useId } from "react";
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
-import { useTheme } from "@/theme";
+import { MARK_COLORS } from "@murmur/shared/client";
 
 // Same drawings as the web player's icons (apps/server/src/web/icons.tsx).
 
@@ -266,19 +266,18 @@ export const DragIcon = (p: IconProps) => (
   </Icon>
 );
 /**
- * The mark: five audio bars whose tops trace an M, with no tile, in a top-to-bottom gradient for
- * the theme. The launcher and launch screen put the same bars on a graphite tile. Same grid as the
+ * The mark: five audio bars whose tops trace an M, with no tile, in a top-to-bottom gradient that's
+ * the same in every theme (MARK_COLORS). The launcher and launch screen put the same bars on a graphite tile. Same grid as the
  * web's AppIcon.
  */
 export function AppIcon({ size = 28 }: { size?: number }) {
   const id = useId();
-  const { isDark } = useTheme();
   return (
     <Svg width={size} height={size} viewBox="0 0 28 28">
       <Defs>
         <LinearGradient id={id} x1="0" y1="4" x2="0" y2="24" gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={isDark ? "#b9c1ff" : "#7d87e6"} />
-          <Stop offset="1" stopColor={isDark ? "#7f8cf6" : "#4f5bd5"} />
+          <Stop offset="0" stopColor={MARK_COLORS[0]} />
+          <Stop offset="1" stopColor={MARK_COLORS[1]} />
         </LinearGradient>
       </Defs>
       <G fill={`url(#${id})`}>

@@ -1,29 +1,12 @@
-/* Murmur web player. Colours and sizes follow docs/mockups (Pocket Casts-like, periwinkle accent). */
+/* Murmur web player: shared sizes and base rules. */
 
+/*
+ * Colours (--bg, --surface, --accent, --stat-episode and the rest) come from the theme
+ * list in packages/shared/src/themes.ts, written into the page's head as THEME_CSS (web/theme.ts).
+ */
 :root {
-  --bg: #111214;
-  --bg-deep: #0b0b0d;
-  --surface: #1c1d21;
-  --surface-2: #26272c;
-  --chip: #212226;
-  --line: #222327;
-  --track: #2b2c31;
-  --text: #f3f1ec;
-  --text-2: #d6d4cf;
-  --muted: #a9a7a2;
-  --faint: #7e7c78;
-  --accent: #8e9bff;
-  --on-accent: #141833;
-  /* The Murmur mark's bars (AppIcon), top to bottom. */
-  --mark-top: #b9c1ff;
-  --mark-bottom: #7f8cf6;
-  --danger: #ff8a8a;
   /* Each kind in the listening stats, named as StatsKind is. */
   --stat-book: var(--accent);
-  --stat-episode: #f2a65a;
-  --stat-music: #4fb39a;
-  --stat-watch: #e27fae;
-  --nav: #17181b;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   --radius: 14px;
   --tab-h: 72px;
@@ -36,28 +19,8 @@
 /* Phones and narrow windows: bottom tabs, and the full player pulls down to close. */
 @media (max-width: 899px) { :root { --narrow: 1; } }
 
-/* Light theme: chosen in Profile, or the device's when set to "System" (THEME_SCRIPT in web/theme.ts). */
+/* Any theme on a light base (`data-theme` is the base; THEME_SCRIPT in web/theme.ts). */
 :root[data-theme="light"] {
-  --bg: #fafaf8;
-  --bg-deep: #f1f0ec;
-  --surface: #ffffff;
-  --surface-2: #edece8;
-  --chip: #edece8;
-  --line: #e4e3de;
-  --track: #e4e3de;
-  --text: #17171a;
-  --text-2: #3a3936;
-  --muted: #6b6a66;
-  --faint: #8a8984;
-  --accent: #4f5bd5;
-  --on-accent: #ffffff;
-  --mark-top: #7d87e6;
-  --mark-bottom: #4f5bd5;
-  --danger: #c43c3c;
-  --stat-episode: #b8620f;
-  --stat-music: #1e7a63;
-  --stat-watch: #b03a72;
-  --nav: #ffffff;
   --shadow: 0 8px 24px rgba(20, 20, 30, 0.14);
   color-scheme: light;
 }

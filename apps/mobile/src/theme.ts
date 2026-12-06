@@ -1,48 +1,18 @@
 import { useColorScheme } from "react-native";
-import { storageKeys, type ThemeChoice } from "@murmur/shared/client";
+import { isThemeChoice, resolveTheme, storageKeys, type ThemeChoice, type ThemeColors, THEMES } from "@murmur/shared/client";
 import { createSavedStore } from "./lib/store";
 
-// Colours follow docs/mockups and the web player's tokens.
+// Every theme's colours come from packages/shared (themes.ts), the same list as the web's.
 
-export const dark = {
-  bg: "#111214",
-  surface: "#1c1d21",
-  surface2: "#26272c",
-  chip: "#212226",
-  line: "#222327",
-  track: "#2b2c31",
-  text: "#f3f1ec",
-  text2: "#d6d4cf",
-  muted: "#a9a7a2",
-  faint: "#7e7c78",
-  accent: "#8e9bff",
-  onAccent: "#141833",
-  danger: "#ff8a8a",
-  nav: "#17181b",
-  tabInactive: "#9a9aa0",
-  isDark: true,
+export type Theme = ThemeColors & {
+  /** Built on the dark base: the status bar, cover tints and shadows follow this, not the theme. */
+  isDark: boolean;
 };
 
-export const light: typeof dark = {
-  bg: "#fafaf8",
-  surface: "#ffffff",
-  surface2: "#edece8",
-  chip: "#edece8",
-  line: "#e4e3de",
-  track: "#e4e3de",
-  text: "#17171a",
-  text2: "#3a3936",
-  muted: "#6b6a66",
-  faint: "#8a8984",
-  accent: "#4f5bd5",
-  onAccent: "#ffffff",
-  danger: "#c43c3c",
-  nav: "#ffffff",
-  tabInactive: "#8a8984",
-  isDark: false,
-};
+/** Each theme once, so useTheme hands back the same object until the theme changes. */
+const BUILT = new Map<string, Theme>(THEMES.map((th) => [th.id, { ...th.colors, isDark: th.base === "dark" }]));
 
-export type Theme = typeof dark;
+const darkTheme = BUILT.get("dark")!;
 
 export const fonts = {
   regular: "PlusJakartaSans_400Regular",
@@ -60,16 +30,21 @@ export function mixColor(a: string, b: string, amount: number): string {
   return `#${pa.map((v, i) => Math.round(v * amount + pb[i]! * (1 - amount)).toString(16).padStart(2, "0")).join("")}`;
 }
 
-const mode = createSavedStore<ThemeChoice>(storageKeys.theme, "dark");
+const DEFAULT_MODE: ThemeChoice = "dark";
+
+const mode = createSavedStore<ThemeChoice>(storageKeys.theme, DEFAULT_MODE);
 
 export const setThemeMode = mode.set;
 
-export const useThemeMode = mode.useValue;
+/** The saved choice, or the default if it names a theme that's gone. */
+export function useThemeMode(): ThemeChoice {
+  const m = mode.useValue();
+  return isThemeChoice(m) ? m : DEFAULT_MODE;
+}
 
-/** Dark by default, like the spec; Profile can switch to light or follow the system. */
+/** Dark by default, like the spec; You > Appearance picks another theme or follows the system. */
 export function useTheme(): Theme {
   const m = useThemeMode();
   const system = useColorScheme();
-  if (m === "system") return system === "light" ? light : dark;
-  return m === "light" ? light : dark;
+  return BUILT.get(resolveTheme(m, system === "light").id) ?? darkTheme;
 }

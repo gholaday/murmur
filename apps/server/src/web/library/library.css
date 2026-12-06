@@ -82,8 +82,9 @@ input[type="search"]::-webkit-search-cancel-button:hover { background: var(--tex
 .card-link { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card-cover { position: relative; }
 .card.playing .card-title, .continue-card.playing .card-title { color: var(--accent); }
-/* The playing mixer (web/mixer.tsx): the same light bars on a dark disc in both themes, so it reads on any cover. */
-.mixer { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; background: rgba(11, 11, 13, 0.62); color: #8e9bff; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 1; }
+/* The playing mixer (web/mixer.tsx): bars in the accent on a dark disc, so it reads on any cover; light themes lift their dark accent toward white. */
+.mixer { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; background: rgba(11, 11, 13, 0.62); color: var(--accent); display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 1; }
+:root[data-theme="light"] .mixer { color: color-mix(in srgb, var(--accent) 50%, #fff); }
 .mixer-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
 .mixer-bars i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: mixer 1s ease-in-out infinite alternate; }
 .mixer-bars i:nth-child(1) { animation-duration: 0.82s; animation-delay: -0.3s; }

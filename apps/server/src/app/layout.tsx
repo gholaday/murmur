@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { cookies } from "next/headers";
-import { THEME_COOKIE, THEME_SCRIPT, isThemeChoice } from "@/web/theme";
+import { resolveTheme } from "@murmur/shared/client";
+import { THEME_COOKIE, THEME_CSS, THEME_SCRIPT, isThemeChoice, type ThemeChoice } from "@/web/theme";
 import { Toaster } from "@/web/toaster";
 import { Tooltips } from "@/web/tooltip";
 import "./globals.css";
@@ -16,30 +17,44 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Murmur", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#111214" },
-    { media: "(prefers-color-scheme: light)", color: "#fafaf8" },
-  ],
-};
+async function savedTheme(): Promise<ThemeChoice> {
+  const saved = (await cookies()).get(THEME_COOKIE)?.value;
+  return isThemeChoice(saved) ? saved : "system";
+}
+
+/** The browser's own bar takes the theme's background: per device mode for System. */
+export async function generateViewport(): Promise<Viewport> {
+  const choice = await savedTheme();
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    themeColor:
+      choice === "system"
+        ? [
+            { media: "(prefers-color-scheme: dark)", color: resolveTheme("system", false).colors.bg },
+            { media: "(prefers-color-scheme: light)", color: resolveTheme("system", true).colors.bg },
+          ]
+        : resolveTheme(choice, false).colors.bg,
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Rendered on the server from a cookie so a chosen theme never flashes the other one first.
-  const saved = (await cookies()).get(THEME_COOKIE)?.value;
-  const choice = isThemeChoice(saved) ? saved : "system";
+  const choice = await savedTheme();
+  const theme = choice === "system" ? null : resolveTheme(choice, false);
   return (
-    // The theme script fills in data-theme for "System" before React hydrates, so the attribute differs.
+    // The theme script fills in the theme for "System" before React hydrates, so the attributes differ.
     <html
       lang="en"
       className={sans.variable}
-      data-theme={choice === "system" ? undefined : choice}
+      data-theme={theme?.base}
+      data-palette={theme?.id}
       data-theme-choice={choice}
       suppressHydrationWarning
     >
       <head>
+        <style dangerouslySetInnerHTML={{ __html: THEME_CSS }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>

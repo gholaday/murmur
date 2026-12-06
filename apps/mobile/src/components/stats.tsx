@@ -48,12 +48,8 @@ import { Caption, Text } from "./ui";
 
 // What the stats say (periods, labels, sentences, the line and the ring) comes from packages/shared, like the web's.
 
-/** Books use the accent; the other kinds' colours match the web's --stat-episode, --stat-music and --stat-watch. */
-const STAT_COLORS = {
-  dark: { episode: "#f2a65a", music: "#4fb39a", watch: "#e27fae" },
-  light: { episode: "#b8620f", music: "#1e7a63", watch: "#b03a72" },
-};
-const kindColor = (t: Theme, k: StatsKind) => (k === "book" ? t.accent : STAT_COLORS[t.isDark ? "dark" : "light"][k]);
+/** Books use the accent; the other kinds have the theme's stat colours, as the web's. */
+const kindColor = (t: Theme, k: StatsKind) => ({ book: t.accent, episode: t.statEpisode, music: t.statMusic, watch: t.statWatch })[k];
 
 // The card on You pads its content by this much.
 const CARD_PAD = 18;

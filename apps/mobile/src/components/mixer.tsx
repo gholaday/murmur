@@ -11,11 +11,17 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { type PlayerState, usePlayerSelect } from "@/player/engine";
+import { mixColor, useTheme } from "@/theme";
 import { PlayIcon } from "./icons";
 
-// Same as the web's mixer (web/mixer.tsx): light bars on a dark disc in both themes, so it reads on any cover.
+// Same as the web's mixer (web/mixer.tsx): light bars on a dark disc in every theme, so it reads on any cover.
 const DISC ="rgba(11, 11, 13, 0.62)";
-const BAR = "#8e9bff";
+
+/** The bars' colour: the accent, lightened on a light theme (whose accent is too dark for the disc). */
+function useBarColor() {
+  const t = useTheme();
+  return t.isDark ? t.accent : mixColor(t.accent, "#ffffff", 0.5);
+}
 /**
  * Each bar's loop, how far into it the bar starts (so they bounce out of step), and its height at
  * rest while paused: together the rests make the app icon's shape.
@@ -61,9 +67,10 @@ export function MixerBars({ playing, color }: { playing: boolean; color: string 
  * that resumes when tapped.
  */
 export function Mixer({ playing, thumb = false, radius = 8, resume = false }: { playing: boolean; thumb?: boolean; radius?: number; resume?: boolean }) {
+  const bar = useBarColor();
   return (
     <View pointerEvents="none" style={thumb ? [styles.thumb, { borderRadius: radius }] : styles.disc}>
-      {resume && !playing ? <PlayIcon size={18} color={BAR} /> : <Bars playing={playing} color={BAR} size={thumb ? SMALL_BARS : DISC_BARS} />}
+      {resume && !playing ? <PlayIcon size={18} color={bar} /> : <Bars playing={playing} color={bar} size={thumb ? SMALL_BARS : DISC_BARS} />}
     </View>
   );
 }
