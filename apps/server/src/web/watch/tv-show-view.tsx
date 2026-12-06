@@ -27,7 +27,7 @@ import { useAdmin } from "../admin";
 import { MenuSheet } from "../card-menu";
 import { WatchEditDialog, type WatchEditTab } from "./edit-sheet";
 import { WatchMenuItems } from "./poster-menu";
-import { QualityPick } from "./quality-pick";
+import { QualityRow, useQualityShown } from "./quality-pick";
 import { SubtitleRow } from "./subtitle-pick";
 
 /** An episode row: still with how far you are, title, "S1 E2" with the time, and a watched toggle. */
@@ -92,6 +92,7 @@ export function TvShowView({ show }: { show: ShowDetail }) {
   const upNextPosition = upNext?.progress && !upNext.progress.finished ? upNext.progress.positionSec : 0;
   // Play is always there: with everything watched it starts the show again from its first episode.
   const toPlay = upNext ?? all[0] ?? null;
+  const qualityShown = useQualityShown(toPlay?.file ?? null);
 
   const mark = async (list: VideoEpisode[], done: boolean, what: string) => {
     try {
@@ -146,7 +147,6 @@ export function TvShowView({ show }: { show: ShowDetail }) {
                   />
                 ) : null
               }
-              start={toPlay ? <QualityPick file={toPlay.file} value={quality} onChange={setQuality} /> : null}
               end={
                 <IconButton
                   label={seasonDone ? `Mark ${seasonName(season)} as not watched` : `Mark ${seasonName(season)} as watched`}
@@ -164,10 +164,11 @@ export function TvShowView({ show }: { show: ShowDetail }) {
 
       {show.description ? <Description text={show.description} /> : null}
 
-      {toPlay?.file.subtitleTracks.length ? (
+      {toPlay && (qualityShown || toPlay.file.subtitleTracks.length) ? (
         <div style={{ marginTop: 18 }}>
           <SettingsCard>
-            <SubtitleRow file={toPlay.file} memoryKey={show.id} />
+            {qualityShown ? <QualityRow value={quality} onChange={setQuality} /> : null}
+            {toPlay.file.subtitleTracks.length ? <SubtitleRow file={toPlay.file} memoryKey={show.id} /> : null}
           </SettingsCard>
         </div>
       ) : null}

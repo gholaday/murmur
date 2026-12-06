@@ -124,7 +124,7 @@ function MiniProgress({ item, scrub, onScrub }: { item: Playable; scrub: number 
           <span>{clock(pos)}</span>
           <input
             type="range"
-            className="scrubber mini-scrubber"
+            className="scrubber mini-scrubber no-thumb"
             aria-label="Position"
             min={0}
             max={Math.floor(dur)}

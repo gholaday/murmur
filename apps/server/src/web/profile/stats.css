@@ -52,17 +52,19 @@
 /* The legend is also the filter: a kind picked is outlined in its colour, the others fade. */
 .stats-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
 .stats-legend-item {
-  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px;
+  display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 56px; padding: 0 12px; border: 0; border-radius: 12px;
   background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: opacity 160ms ease, background 160ms ease;
 }
 .stats-legend-item:hover { background: var(--surface-2); }
 .stats-legend-item.on { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--kind); }
 .stats-legend-item.dim { opacity: 0.5; }
-.stats-legend-item .stats-dot { background: var(--kind); }
+.stats-legend-row { display: flex; align-items: baseline; gap: 10px; }
 .stats-legend-label { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
 .stats-legend-time { font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.stats-dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
-.stats-dot.small { width: 8px; height: 8px; border-radius: 4px; }
+/* The kind's share of the time, in its colour, like the ring's spokes. */
+.stats-share { display: block; height: 3px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.stats-share > span { display: block; height: 100%; border-radius: 2px; background: var(--kind); }
+.stats-legend-item:hover .stats-share, .stats-legend-item.on .stats-share { background: var(--line); }
 .stats-years { display: flex; gap: 8px; margin-right: -16px; padding-right: 16px; overflow-x: auto; scrollbar-width: none; }
 .stats-year { flex: 1 0 72px; height: 44px; border-radius: 10px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .stats-year[aria-checked="true"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
@@ -78,6 +80,6 @@
 .stats-top-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--text); text-decoration: none; }
 .stats-top-card:hover .stats-top-title { color: var(--accent); }
 .stats-top-cover { width: 100%; aspect-ratio: 1; border-radius: 8px; margin-bottom: 6px; object-fit: cover; }
-.stats-top-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
+.stats-top-kind { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
 .stats-top-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stats-top-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

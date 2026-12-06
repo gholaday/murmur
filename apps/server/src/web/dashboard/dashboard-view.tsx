@@ -101,8 +101,7 @@ function Body({ dto }: { dto: DashboardDto }) {
                 {STATS_KINDS.map((k) =>
                   dto.split[k] ? (
                     <span key={k}>
-                      <span className="stats-dot small" style={{ background: color(k) }} />
-                      {STATS_KIND_LABEL[k]} {duration(dto.split[k])}
+                      <b style={{ color: color(k) }}>{STATS_KIND_LABEL[k]}</b> {duration(dto.split[k])}
                     </span>
                   ) : null,
                 )}

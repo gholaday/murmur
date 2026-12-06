@@ -12,7 +12,7 @@ import { RemoveDownloadSheet, Sheet, SheetItem } from "@/components/sheet";
 import { HeroActions, HeroBones, HeroDownload, HeroIcon, RoundPlay } from "@/components/hero";
 import { FadeIn, Skeleton } from "@/components/skeleton";
 import { Description, IconButton, Text } from "@/components/ui";
-import { FileDetails, PickRow, PosterCard, QualityButton, startMovieDownload, SubtitleRow, WatchHero } from "@/components/watch";
+import { FileDetails, PickRow, PosterCard, QualityRow, qualityShows, startMovieDownload, SubtitleRow, WatchHero } from "@/components/watch";
 import { WatchActions } from "@/components/watch-edit";
 import { removeDownload, useDownload } from "@/lib/downloads";
 import { markWatched, openMovie, openVideoPlayer, readVideoVersion, saveVideoVersion, subtitleTracks, useMovie } from "@/lib/watch";
@@ -91,6 +91,7 @@ function MovieView({ movie }: { movie: MovieDetail }) {
   const art = backdropPath ?? posterPath ?? (version.stillHash ? apiPaths.videoStillUrl(version.id, version.stillHash, "small") : null);
   const facts = [movie.year, duration(version.durationSec), resolutionLabel(version.file.width, version.file.height)].filter((p): p is string => !!p);
   const hasSubtitles = subtitleTracks(version.file).length > 0;
+  const hasQuality = qualityShows(version.file);
 
   const mark = (done: boolean) =>
     markWatched([{ id: movie.id, durationSec: version.durationSec, progress: movie.progress }], done, done ? "Marked as watched" : "Marked as not watched");
@@ -151,20 +152,19 @@ function MovieView({ movie }: { movie: MovieDetail }) {
                   progress={inProgress ? percentDone(position, version.durationSec) : null}
                 />
               }
-              start={<QualityButton file={version.file} value={quality} onChange={setQuality} />}
+              start={
+                <HeroDownload
+                  download={dl}
+                  label="Download"
+                  onDownload={() => void startMovieDownload(movie, versionId, quality)}
+                  onCancel={() => removeDownload("movie", movie.id)}
+                  onRemove={() => setConfirmRemove(true)}
+                />
+              }
               end={
-                <>
-                  <HeroDownload
-                    download={dl}
-                    label="Download"
-                    onDownload={() => void startMovieDownload(movie, versionId, quality)}
-                    onCancel={() => removeDownload("movie", movie.id)}
-                    onRemove={() => setConfirmRemove(true)}
-                  />
-                  <HeroIcon label={finished ? "Mark as not watched" : "Mark as watched"} on={finished} onPress={() => mark(!finished)}>
-                    {(c) => <PlayedIcon size={24} played={finished} color={c} checkColor={t.onAccent} />}
-                  </HeroIcon>
-                </>
+                <HeroIcon label={finished ? "Mark as not watched" : "Mark as watched"} on={finished} onPress={() => mark(!finished)}>
+                  {(c) => <PlayedIcon size={24} played={finished} color={c} checkColor={t.onAccent} />}
+                </HeroIcon>
               }
             />
           </WatchHero>
@@ -174,10 +174,13 @@ function MovieView({ movie }: { movie: MovieDetail }) {
           <Description text={movie.description} lines={4} longerThan={220} />
         ) : null}
 
-        {movie.versionList.length > 1 || hasSubtitles ? (
+        {movie.versionList.length > 1 || hasQuality || hasSubtitles ? (
           <View style={{ marginTop: 18 }}>
             <Card>
-              {movie.versionList.length > 1 ? <PickRow title="Version" value={versionLabel(version)} last={!hasSubtitles} onPress={() => setSheet("version")} /> : null}
+              {movie.versionList.length > 1 ? (
+                <PickRow title="Version" value={versionLabel(version)} last={!hasQuality && !hasSubtitles} onPress={() => setSheet("version")} />
+              ) : null}
+              {hasQuality ? <QualityRow value={quality} last={!hasSubtitles} onChange={setQuality} /> : null}
               {hasSubtitles ? <SubtitleRow file={version.file} memoryKey={movie.id} /> : null}
             </Card>
           </View>

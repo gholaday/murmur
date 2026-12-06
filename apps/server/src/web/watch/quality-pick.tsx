@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { playbackPlan, QUALITY_LABEL, qualityMatters, type VideoFileInfo, type VideoQuality } from "@murmur/shared/client";
-import { QualityIcon } from "../icons";
+import { ChevronIcon } from "../icons";
 import { Sheet, SheetItem } from "../sheet";
 import { useQualityPref } from "./quality-pref";
 import { browserSupport } from "./support";
 
-// The quality a converted picture is made at, picked per viewing like Plex: a button beside Play
+// The quality a converted picture is made at, picked per viewing like Plex: a row above Subtitles
 // on the movie and show pages, and Quality in the player's More sheet. Your setting under You >
 // Playback is the starting point; a pick here is for this video only.
 
@@ -34,20 +34,27 @@ function useConverts(file: VideoFileInfo | null): boolean {
 }
 
 /**
- * The quality button beside Play, shown only when the picture will be converted and is big enough
- * for the two to differ, since otherwise it changes nothing. `value` null means your setting.
+ * Whether the page offers Quality: only when the picture will be converted and is big enough for
+ * the two to differ, since otherwise it changes nothing.
  */
-export function QualityPick({ file, value, onChange }: { file: VideoFileInfo | null; value: VideoQuality | null; onChange: (q: VideoQuality) => void }) {
+export function useQualityShown(file: VideoFileInfo | null): boolean {
+  const converts = useConverts(file);
+  return converts && !!file && qualityMatters(file);
+}
+
+/** The Quality row on a movie or show page, above Subtitles and like it. `value` null means your setting. */
+export function QualityRow({ value, onChange }: { value: VideoQuality | null; onChange: (q: VideoQuality) => void }) {
   const [open, setOpen] = useState(false);
   const fallback = useQualityPref().quality;
-  const converts = useConverts(file);
-  if (!converts || !file || !qualityMatters(file)) return null;
   const current = value ?? fallback;
   return (
     <>
-      <button type="button" className="quality-btn" aria-label={`Quality ${QUALITY_LABEL[current]}`} onClick={() => setOpen(true)}>
-        <QualityIcon size={20} />
-        {QUALITY_LABEL[current]}
+      <button type="button" className="setting setting-link" onClick={() => setOpen(true)}>
+        <span className="setting-title">Quality</span>
+        <span className="setting-value">
+          <span>{QUALITY_LABEL[current]}</span>
+          <ChevronIcon />
+        </span>
       </button>
       <QualitySheet
         open={open}

@@ -17,7 +17,7 @@ export function VolumeRow() {
       <MuteButton size={22} />
       <input
         type="range"
-        className="scrubber hover-thumb"
+        className="scrubber no-thumb"
         aria-label="Volume"
         min={0}
         max={1}
@@ -57,7 +57,7 @@ export function VolumeControl({ size }: { size?: number }) {
     <div className="vol">
       <input
         type="range"
-        className="scrubber vol-slider hover-thumb"
+        className="scrubber vol-slider no-thumb"
         aria-label="Volume"
         min={0}
         max={1}

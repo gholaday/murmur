@@ -4,7 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { albumCover, type AlbumDetail, albumDiscs, albumFacts, songNumber, type TrackDto } from "@murmur/shared/client";
 import { Facts, HERO_BLEED, HeroActions, HeroBackdrop, HeroBones, HeroDownload, HeroIcon, ItemHero } from "@/components/hero";
 import { AddCircleIcon, MoreIcon } from "@/components/icons";
-import { AlbumActions, AlbumAddSheet, openArtist, PlayButton, ShuffleButton, SongSheet, TrackRow } from "@/components/music";
+import { AlbumActions, AlbumAddSheet, openArtist, PlayButton, SongSheet, TrackRow } from "@/components/music";
 import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { Empty, NestedScreen, SectionTitle, useBackIfFocused, useTopInset } from "@/components/page";
 import { usePullRefresh } from "@/components/pull-refresh";
@@ -16,8 +16,7 @@ import { downloadAlbum, removeDownload, useDownload } from "@/lib/downloads";
 import { playMusic } from "@/player/engine";
 import { fonts, useTheme } from "@/theme";
 
-const playAlbum = (a: AlbumDetail, index: number, shuffle = false) =>
-  playMusic({ kind: "album", refId: a.id, title: a.title, tracks: a.tracks }, index, shuffle);
+const playAlbum = (a: AlbumDetail, index: number) => playMusic({ kind: "album", refId: a.id, title: a.title, tracks: a.tracks }, index);
 
 /** One album: cover, title, artist, year and length, then its songs in order. */
 export default function AlbumScreen() {
@@ -48,12 +47,7 @@ export default function AlbumScreen() {
             <Facts items={albumFacts(a)} />
             <HeroActions
               play={<PlayButton label={`Play ${a.title}`} from={{ kind: "album", refId: a.id }} opensPlayer onPress={() => playAlbum(a, -1)} />}
-              start={
-                <>
-                  <ShuffleButton from={{ kind: "album", refId: a.id }} onPlay={() => playAlbum(a, -1, true)} />
-                  <AlbumDownloadButton album={a} />
-                </>
-              }
+              start={<AlbumDownloadButton album={a} />}
               // Like, Add to queue and your playlists, for the whole album.
               end={
                 <HeroIcon label={`Add ${a.title}`} onPress={() => setAdding(true)}>

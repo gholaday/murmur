@@ -30,7 +30,6 @@ import {
   type StatsTop,
   statsTopCover,
   statsTopItems,
-  statsTopKind,
   statsTopTarget,
   statsTotalLabel,
   statsYears,
@@ -420,9 +419,13 @@ function Ring({ stats, kinds, today, year, eyebrow, note }: { stats: StatsDto; k
   );
 }
 
-/** The legend is also the filter: a kind picked is outlined in its colour, the others fade. */
+/**
+ * The legend is also the filter: a kind picked is outlined in its colour, the others fade. Under each
+ * kind's name and time, a bar in its colour shows its share of the total.
+ */
 function Legend({ split, kinds, picked, onPick }: { split: StatsDto["split"]; kinds: StatsKind[]; picked: StatsKind | null; onPick: (k: StatsKind) => void }) {
   const t = useTheme();
+  const total = statsSum(split, kinds);
   return (
     <Grid columns={2} gap={8}>
       {kinds.map((k) => (
@@ -435,10 +438,9 @@ function Legend({ split, kinds, picked, onPick }: { split: StatsDto["split"]; ki
             onPick(k);
           }}
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            minHeight: 44,
+            justifyContent: "center",
+            gap: 8,
+            minHeight: 56,
             paddingHorizontal: 12,
             borderRadius: 12,
             borderWidth: 1.5,
@@ -447,11 +449,15 @@ function Legend({ split, kinds, picked, onPick }: { split: StatsDto["split"]; ki
             opacity: picked && picked !== k ? 0.5 : 1,
           }}
         >
-          <Dot color={kindColor(t, k)} />
-          <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>
-            {STATS_KIND_LABEL[k]}
-          </Text>
-          <Text style={{ fontFamily: fonts.semibold, fontSize: 13, fontVariant: ["tabular-nums"], color: t.text2 }}>{duration(secOf(split, k)) || "0m"}</Text>
+          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
+            <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>
+              {STATS_KIND_LABEL[k]}
+            </Text>
+            <Text style={{ fontFamily: fonts.semibold, fontSize: 13, fontVariant: ["tabular-nums"], color: t.text2 }}>{duration(secOf(split, k)) || "0m"}</Text>
+          </View>
+          <View style={{ height: 3, borderRadius: 2, overflow: "hidden", backgroundColor: picked === k ? t.line : t.surface2 }}>
+            <View style={{ width: `${total ? (secOf(split, k) / total) * 100 : 0}%`, height: 3, borderRadius: 2, backgroundColor: kindColor(t, k) }} />
+          </View>
         </Pressable>
       ))}
     </Grid>
@@ -481,10 +487,7 @@ function TopItems({ stats, picked, kinds, year }: { stats: StatsDto; picked: Sta
         renderItem={({ item: { top: x, sub, label } }) => (
           <Pressable accessibilityRole="button" accessibilityLabel={x.title} onPress={() => router.push(topHref(x))} style={{ width: TOP_CARD, gap: 2 }}>
             <Cover path={statsTopCover(x)} title={x.title} size={TOP_CARD} radius={8} style={{ marginBottom: 6 }} />
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Dot color={kindColor(t, statsTopKind(x))} size={8} />
-              <Text style={{ fontFamily: fonts.bold, fontSize: 11, lineHeight: 16, letterSpacing: 0.6, textTransform: "uppercase", color: t.muted }}>{label}</Text>
-            </View>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 11, lineHeight: 16, letterSpacing: 0.6, textTransform: "uppercase", color: t.muted }}>{label}</Text>
             <Text variant="bodyStrong" numberOfLines={1} style={{ fontSize: 13, lineHeight: 18 }}>
               {x.title}
             </Text>
@@ -513,10 +516,6 @@ function topHref(x: StatsTop): `/book/${string}` | `/show/${string}` | `/album/$
     case "album":
       return `/album/${id}`;
   }
-}
-
-function Dot({ color, size = 10 }: { color: string; size?: number }) {
-  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;
 }
 
 /** Equal columns; a short last row keeps its cells the same width rather than stretching them. */

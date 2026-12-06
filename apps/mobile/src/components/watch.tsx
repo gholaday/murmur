@@ -35,7 +35,7 @@ import { convertsPicture, rememberVideoSubtitle, subtitleFor, useVideo, videoDow
 import { fonts, useTheme } from "@/theme";
 import { Cover } from "./cover";
 import { FACT_LINE, HERO_BLEED, HERO_POSTER, HeroBackdrop, ItemHero, MetaLine } from "./hero";
-import { CheckIcon, ChevronIcon, DownloadIcon, QualityIcon } from "./icons";
+import { CheckIcon, ChevronIcon, DownloadIcon } from "./icons";
 import { PAD } from "./library";
 import { BackRow, SectionTitle, useTopInset } from "./page";
 import { Row } from "./settings";
@@ -229,29 +229,20 @@ export function QualitySheet({ open, value, onClose, onPick }: { open: boolean; 
   );
 }
 
+/** Whether a QualityRow shows: the picture will be converted and is big enough for the two to differ, since otherwise it changes nothing. */
+export const qualityShows = (file: VideoFileInfo | null | undefined): file is VideoFileInfo => !!file && convertsPicture(file) && qualityMatters(file);
+
 /**
- * The quality button on Play's left, shown only when the picture will be converted and is big enough
- * for the two to differ, since otherwise it changes nothing. It starts at your setting and applies
- * to this viewing only; `value` null means your setting.
+ * The Quality row on a movie or show page, above Subtitles. It starts at your setting and applies
+ * to this viewing only; `value` null means your setting. Render it only when qualityShows.
  */
-export function QualityButton({ file, value, onChange }: { file: VideoFileInfo | null; value: VideoQuality | null; onChange: (q: VideoQuality) => void }) {
-  const t = useTheme();
+export function QualityRow({ value, last, onChange }: { value: VideoQuality | null; last?: boolean; onChange: (q: VideoQuality) => void }) {
   const [open, setOpen] = useState(false);
   const fallback = useVideoQuality();
-  if (!file || !convertsPicture(file) || !qualityMatters(file)) return null;
   const current = value ?? fallback;
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Quality ${QUALITY_LABEL[current]}`}
-        onPress={() => setOpen(true)}
-        // Plain, like the hero's icon buttons: no chip behind it, and pressing dims it.
-        style={({ pressed }) => ({ height: 44, paddingHorizontal: 6, flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.6 : 1 })}
-      >
-        <QualityIcon size={20} color={t.text2} />
-        <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: t.text2 }}>{QUALITY_LABEL[current]}</Text>
-      </Pressable>
+      <PickRow title="Quality" value={QUALITY_LABEL[current]} last={last} onPress={() => setOpen(true)} />
       <QualitySheet
         open={open}
         value={current}

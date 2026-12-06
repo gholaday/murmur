@@ -82,7 +82,7 @@ export function PlayerScrub({
             {item.chapters.map((c, i) => (
               <div
                 key={c.index}
-                className={`scrub-seg${i < ci ? " played" : i === ci ? " current" : i === hoverIndex ? " hovered" : ""}`}
+                className={`scrub-seg${i === item.chapters.length - 1 ? " last" : ""}${i < ci ? " played" : i === ci ? " current" : i === hoverIndex ? " hovered" : ""}`}
                 style={
                   {
                     left: pct(c.startSec),
@@ -112,7 +112,7 @@ export function PlayerScrub({
         ) : null}
         <input
           type="range"
-          className="scrubber hover-thumb"
+          className="scrubber no-thumb"
           aria-label="Position"
           min={0}
           max={Math.floor(spanLen)}

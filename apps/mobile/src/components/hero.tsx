@@ -69,9 +69,11 @@ export function ItemHero({
 }
 
 /**
- * A book's, album's or playlist's actions, in ItemHero under the facts: a round Play (RoundPlay) dead
- * centre, with plain icons (HeroIcon) to its left (`start`) and right (`end`). More stays in the top row.
- * Without Play (nothing to play, e.g. a show offline with nothing downloaded) the icons centre, and the row keeps its height so nothing below moves.
+ * An item page's actions, under the facts: a round Play (RoundPlay) dead centre, with plain icons
+ * (HeroIcon) to its left (`start`: play next, then download right beside Play) and right (`end`:
+ * marking finished or watched, and adding). More stays in the top row; a movie's or show's quality
+ * is a row in the card below. Without Play (nothing to play, e.g. a show offline with nothing
+ * downloaded) the icons centre, and the row keeps its height so nothing below moves.
  */
 export function HeroActions({ play, start, end }: { play: React.ReactNode; start?: React.ReactNode; end?: React.ReactNode }) {
   if (!play) {

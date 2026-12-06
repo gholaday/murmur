@@ -29,7 +29,7 @@ import { useAdmin } from "../admin";
 import { MenuSheet } from "../card-menu";
 import { WatchEditDialog, type WatchEditTab } from "./edit-sheet";
 import { WatchMenuItems } from "./poster-menu";
-import { QualityPick } from "./quality-pick";
+import { QualityRow, useQualityShown } from "./quality-pick";
 import { SubtitleRow } from "./subtitle-pick";
 import { readVersion, saveVersion } from "./version-memory";
 
@@ -86,6 +86,7 @@ export function MovieView({ movie }: { movie: MovieDetail }) {
   /** A converted-video quality picked for this viewing; null means your setting. */
   const [quality, setQuality] = useState<VideoQuality | null>(null);
   const version = movie.versionList.find((v) => v.id === versionId) ?? movie.versionList[0]!;
+  const qualityShown = useQualityShown(version.file);
   const finished = !!movie.progress?.finished;
   const position = movie.progress && !finished ? movie.progress.positionSec : 0;
   const started = pastStart(position);
@@ -144,7 +145,6 @@ export function MovieView({ movie }: { movie: MovieDetail }) {
                   progress={started ? percentDone(position, version.durationSec) : null}
                 />
               }
-              start={<QualityPick file={version.file} value={quality} onChange={setQuality} />}
               end={
                 <IconButton label={finished ? "Mark as not watched" : "Mark as watched"} on={finished} onClick={() => void mark(!finished)}>
                   <PlayedIcon played={finished} />
@@ -158,7 +158,7 @@ export function MovieView({ movie }: { movie: MovieDetail }) {
 
       {movie.description ? <Description text={movie.description} /> : null}
 
-      {movie.versionList.length > 1 || version.file.subtitleTracks.length ? (
+      {movie.versionList.length > 1 || qualityShown || version.file.subtitleTracks.length ? (
         <div style={{ marginTop: 18 }}>
           <SettingsCard>
             {movie.versionList.length > 1 ? (
@@ -170,6 +170,7 @@ export function MovieView({ movie }: { movie: MovieDetail }) {
                 </span>
               </button>
             ) : null}
+            {qualityShown ? <QualityRow value={quality} onChange={setQuality} /> : null}
             {version.file.subtitleTracks.length ? <SubtitleRow file={version.file} memoryKey={movie.id} /> : null}
           </SettingsCard>
         </div>

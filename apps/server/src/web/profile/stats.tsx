@@ -28,7 +28,6 @@ import {
   type StatsTop,
   statsTopCover,
   statsTopItems,
-  statsTopKind,
   statsTopTarget,
   statsTotalLabel,
   statsYears,
@@ -220,6 +219,7 @@ function YearView({ stats, kinds, today }: { stats: StatsDto; kinds: StatsKind[]
   // A kind picked and then hidden falls back to all of them.
   const picked = focus && kinds.includes(focus) ? focus : null;
   const shown = picked ? [picked] : kinds;
+  const total = statsSum(stats.split, kinds);
   return (
     <>
       <Ring stats={stats} kinds={shown} today={today} year={Number(today.slice(0, 4))} eyebrow={statsTotalLabel(picked, "year")} note={statsRingNote(stats, shown, today)} />
@@ -234,9 +234,13 @@ function YearView({ stats, kinds, today }: { stats: StatsDto; kinds: StatsKind[]
               aria-pressed={picked === k}
               onClick={() => setFocus(picked === k ? null : k)}
             >
-              <span className="stats-dot" />
-              <span className="stats-legend-label">{STATS_KIND_LABEL[k]}</span>
-              <span className="stats-legend-time">{duration(stats.split[k]) || "0m"}</span>
+              <span className="stats-legend-row">
+                <span className="stats-legend-label">{STATS_KIND_LABEL[k]}</span>
+                <span className="stats-legend-time">{duration(stats.split[k]) || "0m"}</span>
+              </span>
+              <span className="stats-share">
+                <span style={{ width: `${total ? (stats.split[k] / total) * 100 : 0}%` }} />
+              </span>
             </button>
           ))}
         </div>
@@ -324,10 +328,7 @@ export function TopItems({ stats, picked, kinds, year }: { stats: Pick<StatsDto,
         {items.map(({ top: t, label, sub }) => (
           <Link key={`${t.kind}:${t.id}`} className="stats-top-card" href={topHref(t)}>
             <Cover src={statsTopCover(t)} color={null} title={t.title} className="stats-top-cover" />
-            <span className="stats-top-kind">
-              <span className="stats-dot small" style={{ background: color(statsTopKind(t)) }} />
-              {label}
-            </span>
+            <span className="stats-top-kind">{label}</span>
             <span className="stats-top-title">{t.title}</span>
             <span className="muted small stats-top-sub">{sub}</span>
           </Link>

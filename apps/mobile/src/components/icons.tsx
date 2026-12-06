@@ -202,13 +202,6 @@ export const DownloadIcon = (p: IconProps) => (
     <Path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
   </Icon>
 );
-/** A screen on a stand: a video's quality, beside Play on a movie or show page. */
-export const QualityIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <Rect x="3" y="4" width="18" height="13" rx="2" />
-    <Path d="M8 21h8M12 17v4" />
-  </Icon>
-);
 export const SkipBackIcon = (p: IconProps) => (
   <Icon {...p}>
     <Path d="M4 12a8 8 0 1 0 2.3-5.6" />

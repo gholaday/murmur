@@ -14,7 +14,7 @@ import { FadeIn, Skeleton } from "@/components/skeleton";
 import { toast } from "@/components/toast";
 import { TextTabs } from "@/components/text-tabs";
 import { Description, IconButton, Text } from "@/components/ui";
-import { ArtBar, QualityButton, startEpisodeDownload, startEpisodesDownload, Still, SubtitleRow, VideoDownloadButton, WatchHero } from "@/components/watch";
+import { ArtBar, QualityRow, qualityShows, startEpisodeDownload, startEpisodesDownload, Still, SubtitleRow, VideoDownloadButton, WatchHero } from "@/components/watch";
 import { WatchActions } from "@/components/watch-edit";
 import { removeDownload, useDownloads } from "@/lib/downloads";
 import { useOnline } from "@/lib/query";
@@ -73,6 +73,10 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
   const upNext = (upNextAt < 0 ? null : online ? all[upNextAt] : all.slice(upNextAt).find(isSaved)) ?? null;
   // What Play starts: the next episode, or with everything watched the show again from the top.
   const toPlay = upNext ?? (online ? all[0] : all.find(isSaved)) ?? null;
+  // Quality and subtitles are for the episode Play starts.
+  const hasQuality = qualityShows(toPlay?.file);
+  const subtitleFile = toPlay && subtitleTracks(toPlay.file).length ? toPlay.file : null;
+  const hasSubtitles = !!subtitleFile;
   // Opens on the season you're in, or the one asked for.
   const [season, setSeason] = useState(
     show.seasonList.some((s) => s.season === askedSeason) ? askedSeason! : (upNext?.season ?? show.seasonList[0]?.season ?? 1),
@@ -141,24 +145,23 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
                   />
                 ) : null
               }
-              start={<QualityButton file={toPlay?.file ?? null} value={quality} onChange={setQuality} />}
+              start={
+                <SeasonDownload
+                  episodes={episodes}
+                  title={`${seasonName(season)} of ${show.title}`}
+                  onDownload={downloadSeason}
+                  onCancel={() => episodes.forEach((e) => downloads[`show:${e.id}`]?.status === "downloading" && removeDownload("show", e.id))}
+                  onRemove={() => episodes.forEach((e) => downloads[`show:${e.id}`] && removeDownload("show", e.id))}
+                />
+              }
               end={
-                <>
-                  <SeasonDownload
-                    episodes={episodes}
-                    title={`${seasonName(season)} of ${show.title}`}
-                    onDownload={downloadSeason}
-                    onCancel={() => episodes.forEach((e) => downloads[`show:${e.id}`]?.status === "downloading" && removeDownload("show", e.id))}
-                    onRemove={() => episodes.forEach((e) => downloads[`show:${e.id}`] && removeDownload("show", e.id))}
-                  />
-                  <HeroIcon
-                    label={seasonDone ? `Mark ${seasonName(season)} as not watched` : `Mark ${seasonName(season)} as watched`}
-                    on={seasonDone}
-                    onPress={() => mark(episodes, !seasonDone, seasonName(season))}
-                  >
-                    {(c) => <PlayedIcon size={24} played={seasonDone} color={c} checkColor={t.onAccent} />}
-                  </HeroIcon>
-                </>
+                <HeroIcon
+                  label={seasonDone ? `Mark ${seasonName(season)} as not watched` : `Mark ${seasonName(season)} as watched`}
+                  on={seasonDone}
+                  onPress={() => mark(episodes, !seasonDone, seasonName(season))}
+                >
+                  {(c) => <PlayedIcon size={24} played={seasonDone} color={c} checkColor={t.onAccent} />}
+                </HeroIcon>
               }
             />
           </WatchHero>
@@ -168,10 +171,11 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
           <Description text={show.description} lines={3} longerThan={220} />
         ) : null}
 
-        {toPlay && subtitleTracks(toPlay.file).length ? (
+        {hasQuality || hasSubtitles ? (
           <View style={{ marginTop: 18 }}>
             <Card>
-              <SubtitleRow file={toPlay.file} memoryKey={show.id} />
+              {hasQuality ? <QualityRow value={quality} last={!hasSubtitles} onChange={setQuality} /> : null}
+              {subtitleFile ? <SubtitleRow file={subtitleFile} memoryKey={show.id} /> : null}
             </Card>
           </View>
         ) : null}

@@ -26,11 +26,11 @@ import { withLongPressHaptic } from "@/lib/haptics";
 import { downloadTrack, removeDownload, useDownload, useSavedWith } from "@/lib/downloads";
 import { useIsAdmin } from "@/lib/session";
 import { createSavedStore } from "@/lib/store";
-import { addToUpNext, playMusic, isCurrent, isPlayingFrom, toggle, toggleShuffle, usePlayerSelect } from "@/player/engine";
+import { addToUpNext, playMusic, isCurrent, isPlayingFrom, toggle, usePlayerSelect } from "@/player/engine";
 import { fonts, useTheme } from "@/theme";
 import { Cover } from "./cover";
-import { HeroIcon, RoundPlay } from "./hero";
-import { AddCircleIcon, DragIcon, ProfileIcon, ShuffleIcon } from "./icons";
+import { RoundPlay } from "./hero";
+import { AddCircleIcon, DragIcon, ProfileIcon } from "./icons";
 import { AlbumMatchSheet, ArtistPhotoSheet } from "./match";
 import { Mixer, MixerBars, useNowPlaying } from "./mixer";
 import { AddSheet } from "./playlists";
@@ -624,18 +624,4 @@ export function PlayButton({
     if (opensPlayer) router.push("/player");
   };
   return <RoundPlay playing={live && playing} label={live ? (playing ? "Pause" : "Resume") : label} onPress={live ? toggle : start} />;
-}
-
-/**
- * Shuffle beside Play, a plain icon that turns accent while shuffle is on. Off, it turns shuffle on
- * and plays (`onPlay` passes shuffle); on, or while this music is already playing, it just toggles shuffle.
- */
-export function ShuffleButton({ from, onPlay }: { from: MusicRef; onPlay: () => void }) {
-  const live = usePlayerSelect((s) => isPlayingFrom(s, from.kind, from.refId));
-  const shuffle = usePlayerSelect((s) => s.shuffle);
-  return (
-    <HeroIcon label="Shuffle" on={shuffle} onPress={() => (live || shuffle ? toggleShuffle() : onPlay())}>
-      {(c) => <ShuffleIcon size={24} color={c} />}
-    </HeroIcon>
-  );
 }

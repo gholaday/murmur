@@ -22,7 +22,6 @@ import { useAdmin } from "../admin";
 import { Cover } from "../cover";
 import { MoreIcon, PauseIcon, PlayIcon } from "../icons";
 import { Credit } from "./credit";
-import { ShuffleButton } from "./shuffle-button";
 import { MixerBars } from "../mixer";
 import { BackRow, HeroActions, HeroBar, IconButton, RoundPlay, SectionTitle } from "../ui";
 import { type MusicSource, usePlayerControls, usePlayerSelect } from "../player/engine";
@@ -83,7 +82,6 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
             </div>
             <HeroActions
               play={<RoundPlay playing={from && playing} label={from ? (playing ? "Pause" : "Resume") : `Play ${album.title}`} onClick={onPlay} />}
-              start={<ShuffleButton source={source} size={24} />}
               end={<AddButton size={24} target={{ kind: "album", album, tracks: album.tracks }} />}
               onMore={() => setMenu(true)}
             />

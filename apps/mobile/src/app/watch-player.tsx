@@ -48,7 +48,7 @@ import {
 } from "@/components/icons";
 import { ServerImage } from "@/components/cover";
 import { Empty, NestedFallback, SectionTitle } from "@/components/page";
-import { BufferingRing, CastButton, SeekThumb, SkipButton, Tile } from "@/components/player-controls";
+import { BufferingRing, CastButton, SkipButton, Tile } from "@/components/player-controls";
 import { Sheet, SheetItem } from "@/components/sheet";
 import { Button, Caption, IconButton, Pills, Text } from "@/components/ui";
 import { QualitySheet, Still, SubtitleLine, SubtitleSheet } from "@/components/watch";
@@ -493,7 +493,7 @@ function Player({ item, next, show }: { item: VideoItem; next: VideoEpisode[]; s
         value={Math.min(shownAt, total || 0)}
         minimumTrackTintColor={light}
         maximumTrackTintColor={trackColor}
-        // Its own thumb stays hidden; SeekThumb shows only while pressed.
+        // No thumb: the bar alone shows where you are.
         thumbTintColor="transparent"
         onSlidingStart={(to) => {
           tapHaptic();
@@ -509,7 +509,6 @@ function Player({ item, next, show }: { item: VideoItem; next: VideoEpisode[]; s
           poke();
         }}
       />
-      <SeekThumb fraction={scrub === null ? null : Math.min(1, scrub / (total || 1))} color={light} />
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <Text variant="small" style={{ fontVariant: ["tabular-nums"], color: soft }}>
           {clock(shownAt)}

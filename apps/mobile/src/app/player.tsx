@@ -48,7 +48,7 @@ import {
   SkipForwardIcon,
 } from "@/components/icons";
 import { Empty, useTopInset } from "@/components/page";
-import { BarFill, CastButton, OnDot, SeekThumb, SkipButton, Tile } from "@/components/player-controls";
+import { BarFill, CastButton, OnDot, SkipButton, Tile } from "@/components/player-controls";
 import { Sheet, SheetItem } from "@/components/sheet";
 import { CHAPTER_ROW, ChapterList } from "@/components/chapters";
 import { TextTabs } from "@/components/text-tabs";
@@ -342,7 +342,7 @@ function PlayerScreen({ item }: { item: Playable }) {
               maximumValue={spanLen}
               minimumTrackTintColor="transparent"
               maximumTrackTintColor="transparent"
-              // Its own thumb stays hidden; SeekThumb shows only while pressed.
+              // No thumb: the bar alone shows where you are, and the time preview where you'd land.
               thumbTintColor="transparent"
               onSlidingStart={(v) => {
                 tapHaptic();
@@ -369,7 +369,6 @@ function PlayerScreen({ item }: { item: Playable }) {
                 setScrub(null);
               }}
             />
-            <SeekThumb fraction={scrub === null ? null : frac(scrub)} color={t.text} />
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <BarTime scrub={scrub} text={(at) => clock(within(at))} style={{ fontVariant: ["tabular-nums"], color: soft }} />
@@ -725,25 +724,36 @@ function ChapterSegments({
 }) {
   const t = useTheme();
   return (
-    // Square segments, with only the bar's two ends rounded; while dragging nothing is clipped, so
-    // the thicker current segment shows.
+    // Square segments, with only the bar's two ends rounded (on the first and last segment, so they
+    // stay round while dragging); while dragging nothing is clipped, so the thicker current segment shows.
     <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 14, height: 4, borderRadius: 2, overflow: grow ? "visible" : "hidden" }}>
       {chapters.map((c, i) => {
         const left = frac(c.startSec);
+        // Grown by layout rather than scaleY, so its round end stays round.
+        const big = grow && i === current;
+        const r = big ? 4 : 2;
         return (
           <View
             key={c.startSec}
             style={{
               position: "absolute",
-              top: 0,
-              bottom: 0,
+              top: big ? -2 : 0,
+              bottom: big ? -2 : 0,
               left: `${left * 100}%`,
               width: `${(frac(c.endSec) - left) * 100}%`,
               paddingRight: i < chapters.length - 1 ? 3 : 0,
-              transform: [{ scaleY: grow && i === current ? 2 : 1 }],
             }}
           >
-            <View style={{ flex: 1 }}>
+            <View
+              style={{
+                flex: 1,
+                overflow: "hidden",
+                borderTopLeftRadius: i === 0 ? r : 0,
+                borderBottomLeftRadius: i === 0 ? r : 0,
+                borderTopRightRadius: i === chapters.length - 1 ? r : 0,
+                borderBottomRightRadius: i === chapters.length - 1 ? r : 0,
+              }}
+            >
               <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: t.text, opacity: 0.18 }} />
               <Fill scrub={scrub} from={c.startSec} to={c.endSec} color={t.text} />
             </View>

@@ -9,6 +9,7 @@
 .dash-split span { flex-basis: 0; }
 .dash-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12px; color: var(--muted); }
 .dash-key > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dash-key b { font-weight: 700; }
 .dash-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .dash-section > .section-title { margin: 0; }
 .dash-rows { display: flex; flex-direction: column; }

@@ -84,13 +84,6 @@ export const SubtitlesIcon = (p: IconProps) => (
     <path d="M7 15h4M15 15h2M7 11h2M13 11h4" />
   </Icon>
 );
-/** A screen on a stand: the converted picture's quality, beside its label. */
-export const QualityIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <rect x="3" y="4" width="18" height="13" rx="2" />
-    <path d="M8 21h8M12 17v4" />
-  </Icon>
-);
 export const FullscreenIcon = ({ exit, ...p }: IconProps & { exit?: boolean }) => (
   <Icon {...p}>
     {exit ? (

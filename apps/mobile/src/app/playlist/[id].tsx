@@ -7,7 +7,7 @@ import { MoreIcon, PlusIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
 import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
-import { ActionButton, PlayButton, ShuffleButton, SongRow, SongSheet } from "@/components/music";
+import { ActionButton, PlayButton, SongRow, SongSheet } from "@/components/music";
 import { BackRow, Empty, useBottomPad, useTopInset } from "@/components/page";
 import { PlaylistActions, PlaylistCover, playlistFacts } from "@/components/playlists";
 import { usePullRefresh } from "@/components/pull-refresh";
@@ -103,12 +103,7 @@ export default function PlaylistScreen() {
             {p.tracks.length ? (
               <HeroActions
                 play={<PlayButton label={`Play ${p.name}`} from={source} opensPlayer onPress={() => playMusic(source, -1)} />}
-                start={
-                  <>
-                    <ShuffleButton from={source} onPlay={() => playMusic(source, -1, true)} />
-                    <PlaylistDownloadButton playlist={p} />
-                  </>
-                }
+                start={<PlaylistDownloadButton playlist={p} />}
                 end={
                   <HeroIcon label="Add songs" onPress={addSongs}>
                     {(c) => <PlusIcon size={24} color={c} />}

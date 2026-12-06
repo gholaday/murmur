@@ -601,14 +601,13 @@ export function createPlayerCore(platform: PlayerPlatform) {
   /**
    * Starts music from an album, an artist or a list of songs, from song `index` (-1 for Play: the
    * first song, or any song with shuffle on). Its songs take over Up Next; waiting episodes stay
-   * after them. `shuffle` true turns shuffle on first, for the Shuffle buttons.
+   * after them.
    */
-  function playMusic(source: MusicSource, index: number, shuffle = false) {
+  function playMusic(source: MusicSource, index: number) {
     if (!source.tracks.length) return;
-    if (shuffle && !state.shuffle) setMusicPrefs({ shuffle: true }, true);
     const { kind, refId, title } = source;
     dropPreloaded();
-    go(startMusic(state.upNext, { kind, refId, title }, source.tracks.map(trackEntry), index, shuffle || state.shuffle), "list");
+    go(startMusic(state.upNext, { kind, refId, title }, source.tracks.map(trackEntry), index, state.shuffle), "list");
   }
 
   /** Plays what `nextIndex` picked: the same song again, or another item. */

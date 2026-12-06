@@ -27,7 +27,6 @@ import { CardMenu, MenuItem, MenuSheet } from "../card-menu";
 import { Cover } from "../cover";
 import { Mixer } from "../mixer";
 import { PlusIcon } from "../icons";
-import { ShuffleButton } from "./shuffle-button";
 import { type MusicSource, usePlayerControls, usePlayerSelect } from "../player/engine";
 import { ConfirmSheet, Sheet, SheetItem } from "../sheet";
 import { reorder, useSortable } from "../sortable";
@@ -410,7 +409,6 @@ export function PlaylistView({
             {playlist.trackCount ? (
               <HeroActions
                 play={<RoundPlay playing={from && playing} label={from ? (playing ? "Pause" : "Resume") : `Play ${playlist.name}`} onClick={onPlay} />}
-                start={<ShuffleButton source={{ kind: ref.kind, refId: ref.refId }} load={source} size={24} />}
                 end={
                   liked ? null : (
                     <IconButton href={`/music/playlist/${playlist.id}/add`} label="Add songs">
