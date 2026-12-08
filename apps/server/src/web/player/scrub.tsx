@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { chapterAt, clock, timeLeft, type AdSpan, type BookmarkDto } from "@murmur/shared/client";
 import { adModeFor, useAdPrefs } from "./ad-prefs";
 import { type Playable, type PlayerApi, usePlayerControls } from "./engine";
@@ -27,6 +27,7 @@ export function PlayerScrub({
   marks,
   bookmarks,
   onChapterLine,
+  onPreviewChapter,
 }: {
   item: Playable;
   /** Where it's playing, or where a drag would land. */
@@ -36,6 +37,8 @@ export function PlayerScrub({
   marks: AdSpan[];
   bookmarks: BookmarkDto[];
   onChapterLine?: () => void;
+  /** The chapter a hover or drag is over, or null once it ends: the desktop bar names it on its left. */
+  onPreviewChapter?: (index: number | null) => void;
 }) {
   const { seek } = usePlayerControls();
   /** Where a mouse hovers over a chaptered bar, for the bubble. */
@@ -58,6 +61,8 @@ export function PlayerScrub({
   const hoverIndex = segmented && scrub === null && hoverAt !== null ? chapterAt(item.chapters, hoverAt) : -1;
   const lineIndex = hoverIndex >= 0 ? hoverIndex : ci;
   const previewing = hoverIndex >= 0 || (segmented && scrub !== null);
+  const previewChapter = !multiChapter ? null : scrub !== null ? chapterAt(item.chapters, scrub) : hoverIndex >= 0 ? hoverIndex : null;
+  useEffect(() => onPreviewChapter?.(previewChapter), [onPreviewChapter, previewChapter]);
   const pct = (sec: number) => `${(Math.min(Math.max(sec - span.start, 0), spanLen) / spanLen) * 100}%`;
   const adSpans = marks.map((a) => (
     <div

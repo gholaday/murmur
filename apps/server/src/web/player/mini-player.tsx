@@ -87,18 +87,20 @@ export function MiniPlayer() {
 // The two parts that follow the playhead sit in their own components, so a tick redraws only them.
 
 /** The line under the title, here and in the desktop bar. */
-export function MiniLine({ item, scrub }: { item: Playable; scrub: number | null }) {
+/** `previewChapter`: the chapter a seek-bar hover or drag is over, named in accent instead of the playing one. */
+export function MiniLine({ item, scrub, previewChapter = null }: { item: Playable; scrub: number | null; previewChapter?: number | null }) {
   const position = usePosition();
   const pos = scrub ?? position;
   const dur = item.durationSec || 0;
-  const chapterLine = item.chapters.length > 1 ? item.chapters[chapterAt(item.chapters, pos)]?.title : null;
+  const previewing = previewChapter !== null && !!item.chapters[previewChapter];
+  const chapterLine = item.chapters.length > 1 ? item.chapters[previewing ? previewChapter : chapterAt(item.chapters, pos)]?.title : null;
   // A song shows its artist; a book or episode the time left.
   const leftLine = item.type === "track" ? item.subtitle : dur ? timeLeft(dur, pos) : item.subtitle;
   if (chapterLine) {
     // A book's chapter and time left share a line, like the app; a long chapter name gives way first.
     return (
       <span className="mini-sub mini-split">
-        <span>{chapterLine}</span>
+        <span className={previewing ? "mini-preview" : undefined}>{chapterLine}</span>
         {leftLine ? <span className="mini-time">{leftLine}</span> : null}
       </span>
     );

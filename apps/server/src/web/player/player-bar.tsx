@@ -40,6 +40,7 @@ export function PlayerBar() {
   const p = usePlayer();
   const castDevice = useCast().device;
   const [pop, setPop] = useState<null | "speed" | "sleep">(null);
+  const [previewChapter, setPreviewChapter] = useState<number | null>(null);
   const closePop = useCallback(() => setPop(null), []);
   const togglePop = (which: "speed" | "sleep") => setPop((o) => (o === which ? null : which));
   const item = p.item;
@@ -72,7 +73,7 @@ export function PlayerBar() {
                 {castDevice}
               </span>
             ) : (
-              <MiniLine item={item} scrub={null} />
+              <MiniLine item={item} scrub={null} previewChapter={previewChapter} />
             )}
           </span>
         </Link>
@@ -139,7 +140,7 @@ export function PlayerBar() {
             </>
           )}
         </div>
-        <BarScrub p={p} item={item} />
+        <BarScrub p={p} item={item} onPreviewChapter={setPreviewChapter} />
       </div>
 
       <div className="pbar-end">
@@ -248,10 +249,20 @@ function SleepButton({ sleep, open, onClick }: { sleep: SleepTimer; open: boolea
 }
 
 /** The seek bar follows the playhead in its own component, so a tick redraws only it. */
-function BarScrub({ p, item }: { p: PlayerApi; item: Playable }) {
+function BarScrub({ p, item, onPreviewChapter }: { p: PlayerApi; item: Playable; onPreviewChapter: (index: number | null) => void }) {
   const position = usePosition();
   const [scrub, setScrub] = useState<number | null>(null);
   const bookmarks = useBookmarks(item.type, item.id);
   const marks = useAdMarks(p);
-  return <PlayerScrub item={item} pos={scrub ?? position} scrub={scrub} onScrub={setScrub} marks={marks} bookmarks={bookmarks} />;
+  return (
+    <PlayerScrub
+      item={item}
+      pos={scrub ?? position}
+      scrub={scrub}
+      onScrub={setScrub}
+      marks={marks}
+      bookmarks={bookmarks}
+      onPreviewChapter={onPreviewChapter}
+    />
+  );
 }
