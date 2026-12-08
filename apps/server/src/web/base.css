@@ -7,6 +7,10 @@
 :root {
   /* Each kind in the listening stats, named as StatsKind is. */
   --stat-book: var(--accent);
+  /* Ad breaks on any seek bar, the same in every theme. */
+  --ad: #ef9f27;
+  --ad-heard: #ba7517;
+  --on-ad: #412402;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   --radius: 14px;
   --tab-h: 72px;

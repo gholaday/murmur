@@ -266,10 +266,6 @@
 .player {
   --tint-top: 42%;
   --tint-bottom: 10%;
-  /* Ad breaks on the seek bar. */
-  --ad: #ef9f27;
-  --ad-heard: #ba7517;
-  --on-ad: #412402;
   position: fixed;
   z-index: 40;
   inset: 0;
