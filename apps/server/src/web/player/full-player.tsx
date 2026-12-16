@@ -257,22 +257,37 @@ function BookLists({
   );
 }
 
-/** Under an episode's cover in the side panel: its show's episodes, and this episode's bookmarks. */
+/** Under an episode's cover in the side panel: its chapters (when it has them, first, like a book's), its show's episodes, and this episode's bookmarks. */
 function EpisodeLists({
   podcastId,
+  multiChapter,
+  chapterIndex,
   bookmarks,
   onJump,
   empty,
 }: {
   podcastId: string;
+  multiChapter: boolean;
+  chapterIndex: number;
   bookmarks: BookmarkDto[];
   onJump: (b: BookmarkDto) => void;
   empty: React.ReactNode;
 }) {
-  const [tab, setTab] = useState<"episodes" | "bookmarks">("episodes");
+  const { seek } = usePlayerControls();
+  const playing = usePlayerSelect((p) => p.playing);
+  const chapters = usePlayerSelect((p) => p.item?.chapters ?? null);
+  const hasChapters = multiChapter && !!chapters;
+  const [picked, setTab] = useState<"chapters" | "episodes" | "bookmarks">("chapters");
+  // An episode without chapters opens on Episodes.
+  const tab = picked === "chapters" && !hasChapters ? "episodes" : picked;
   return (
-    <section className="panel-list" aria-label="Episodes and bookmarks">
-      <Chips kind="tabs" label="Episodes or bookmarks">
+    <section className="panel-list" aria-label={hasChapters ? "Chapters, episodes and bookmarks" : "Episodes and bookmarks"}>
+      <Chips kind="tabs" label={hasChapters ? "Chapters, episodes or bookmarks" : "Episodes or bookmarks"}>
+        {hasChapters ? (
+          <Chip selected={tab === "chapters"} onClick={() => setTab("chapters")}>
+            Chapters
+          </Chip>
+        ) : null}
         <Chip selected={tab === "episodes"} onClick={() => setTab("episodes")}>
           Episodes
         </Chip>
@@ -280,7 +295,17 @@ function EpisodeLists({
           Bookmarks
         </Chip>
       </Chips>
-      {tab === "bookmarks" ? bookmarks.length ? <BookmarkRows bookmarks={bookmarks} onJump={onJump} /> : empty : <ShowEpisodeList podcastId={podcastId} />}
+      {tab === "chapters" && chapters ? (
+        <ChapterList chapters={chapters} current={chapterIndex} playing={playing} onPick={(sec) => seek(sec)} />
+      ) : tab === "bookmarks" ? (
+        bookmarks.length ? (
+          <BookmarkRows bookmarks={bookmarks} onJump={onJump} />
+        ) : (
+          empty
+        )
+      ) : (
+        <ShowEpisodeList podcastId={podcastId} />
+      )}
     </section>
   );
 }
@@ -587,7 +612,14 @@ export function FullPlayer() {
             {item.type === "book" ? (
               <BookLists multiChapter={multiChapter} chapterIndex={ci} bookmarks={bookmarks} onJump={jumpToBookmark} empty={noBookmarks} />
             ) : item.type === "episode" && item.podcastId ? (
-              <EpisodeLists podcastId={item.podcastId} bookmarks={bookmarks} onJump={jumpToBookmark} empty={noBookmarks} />
+              <EpisodeLists
+                podcastId={item.podcastId}
+                multiChapter={multiChapter}
+                chapterIndex={ci}
+                bookmarks={bookmarks}
+                onJump={jumpToBookmark}
+                empty={noBookmarks}
+              />
             ) : song && item.album ? (
               <SongLists albumId={item.album.id} artistId={item.artists?.[0]?.id ?? null} />
             ) : null}
