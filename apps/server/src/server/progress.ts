@@ -45,6 +45,28 @@ export function saveProgress(ctx: AppContext, userId: number, items: ProgressIte
   return applied;
 }
 
+/**
+ * Marks every episode of a show finished for one person, in one go. Returns what each changed
+ * episode was before (unfinished, its old place), so Undo can put them back through saveProgress.
+ */
+export function markShowPlayed(ctx: AppContext, userId: number, podcastId: string, keep: string | null = null): ProgressItem[] {
+  const rows = ctx.sqlite
+    .prepare(
+      `SELECT e.id, COALESCE(e.duration_sec, pr.duration_sec, 0) AS duration_sec, COALESCE(pr.position_sec, 0) AS position_sec
+       FROM episodes e
+       LEFT JOIN progress pr ON pr.user_id = ? AND pr.item_type = 'episode' AND pr.item_id = e.id
+       WHERE e.podcast_id = ? AND COALESCE(pr.finished, 0) = 0 AND e.id IS NOT ?`,
+    )
+    .all(userId, podcastId, keep) as Array<{ id: string; duration_sec: number; position_sec: number }>;
+  const now = Date.now();
+  saveProgress(
+    ctx,
+    userId,
+    rows.map((r) => ({ itemType: "episode", itemId: r.id, positionSec: r.duration_sec, durationSec: r.duration_sec, finished: true, updatedAt: now })),
+  );
+  return rows.map((r) => ({ itemType: "episode", itemId: r.id, positionSec: r.position_sec, durationSec: r.duration_sec, finished: false, updatedAt: now }));
+}
+
 export function listProgress(ctx: AppContext, userId: number, since = 0): ProgressDto[] {
   const rows = ctx.sqlite
     .prepare(

@@ -391,7 +391,10 @@ export function SearchBox({
   );
 }
 
-/** One bold line and one muted sentence, or just the sentence. */
+/**
+ * What fills an empty list: a bold line and one muted sentence saying how to fill it. Errors,
+ * "Nothing matches …" and self-evident ones ("The queue is empty") are one line, title or sentence.
+ */
 export function EmptyState({ title, children, style }: { title?: React.ReactNode; children?: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div className="empty" style={style}>
@@ -439,6 +442,19 @@ export function SectionTitle({
   ) : (
     <h2 className="section-title">{inner}</h2>
   );
+}
+
+/**
+ * Call on a text-tab switch: when the page is scrolled past the tabs, it brings the next view's
+ * top up to just under them, so a new view never opens halfway down. Otherwise nothing moves.
+ */
+export function scrollUnderTabs() {
+  let sticky: Element | null = document.querySelector("main [role=tablist]");
+  while (sticky && getComputedStyle(sticky).position !== "sticky") sticky = sticky.parentElement;
+  const content = sticky?.nextElementSibling;
+  if (!sticky || !content) return;
+  const under = sticky.getBoundingClientRect().bottom - content.getBoundingClientRect().top;
+  if (under > 0) window.scrollBy(0, -under);
 }
 
 /**

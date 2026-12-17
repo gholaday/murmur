@@ -188,6 +188,14 @@ class WebMedia implements PlayerMedia {
     if (this.current) this.current.playbackRate = rate;
   }
 
+  /** The sleep timer's fade, times the listener's own volume (which the slider still shows as set). */
+  fade = 1;
+  setFade(level: number) {
+    this.fade = level;
+    const volume = effectiveVolume(volumeStore.get()) * level;
+    for (const el of [...this.players, this.current]) if (el) el.volume = volume;
+  }
+
   preload(it: Playable) {
     const el = this.spare;
     if (!el) return false;
@@ -250,12 +258,15 @@ export interface PlayerApi extends Omit<PlayerState, "ads"> {
   removeWaiting: PlayerCore["removeWaiting"];
   trackStep: PlayerCore["trackStep"];
   toggleShuffle: PlayerCore["toggleShuffle"];
+  shuffleTo: PlayerCore["shuffleTo"];
   cycleRepeat: PlayerCore["cycleRepeat"];
   play: (item: Playable, startAt?: number) => void;
   playRef: PlayerCore["playRef"];
   toggle: PlayerCore["toggle"];
   pause: PlayerCore["pause"];
   seek: PlayerCore["seek"];
+  /** Where the loaded item is now, read once (usePosition follows it). */
+  getPosition: PlayerCore["getPosition"];
   /** Goes to a bookmark, in this item or another, offering a way back to your real place. */
   jumpTo: (ref: PlayRef, sec: number) => Promise<void>;
   goBack: PlayerCore["goBack"];
@@ -264,6 +275,7 @@ export interface PlayerApi extends Omit<PlayerState, "ads"> {
   chapterStep: PlayerCore["chapterStep"];
   setSpeed: PlayerCore["setSpeed"];
   setSleep: PlayerCore["setSleep"];
+  addSleepMinutes: PlayerCore["addSleepMinutes"];
   setSkip: PlayerCore["setSkip"];
   /** Points the browser's media controls back at the audio player, once a video has let go of them. */
   claimMediaSession: () => void;
@@ -389,7 +401,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     media.current ??= media.players[0];
     const apply = () => {
-      for (const el of [...media.players, castMedia.current]) if (el) el.volume = effectiveVolume(volumeStore.get());
+      for (const el of [...media.players, castMedia.current]) if (el) el.volume = effectiveVolume(volumeStore.get()) * media.fade;
     };
     apply();
     return volumeStore.subscribe(apply);
@@ -467,6 +479,31 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [core],
   );
   useEffect(() => claimMediaSession(), [claimMediaSession, state.item]);
+
+  /**
+   * Keyboard, as on the video player: K plays and pauses (Space too while the full player is open;
+   * elsewhere it scrolls the page), the arrows skip, Shift and an arrow goes to the previous or next
+   * chapter (the song, for music). Not while typing, with a dialog open, on a focused control, or
+   * while a video is showing (it has its own keys).
+   */
+  const hasItem = !!state.item;
+  useEffect(() => {
+    if (!hasItem) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, button, a, [contenteditable], [role=slider]")) return;
+      if (document.querySelector("dialog[open], video")) return;
+      const skip = core.getState().skip;
+      if (e.key === "k" || (e.key === " " && expanded)) void core.toggle();
+      else if (e.key === "ArrowLeft") void (e.shiftKey ? core.chapterStep(-1) : core.skipBy(-skip.back));
+      else if (e.key === "ArrowRight") void (e.shiftKey ? core.chapterStep(1) : core.skipBy(skip.forward));
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [core, hasItem, expanded]);
   // An emptied player closes.
   useEffect(() => {
     if (!state.item) setExpanded(false);
@@ -486,12 +523,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       removeWaiting: core.removeWaiting,
       trackStep: core.trackStep,
       toggleShuffle: core.toggleShuffle,
+      shuffleTo: core.shuffleTo,
       cycleRepeat: core.cycleRepeat,
       play: (item: Playable, startAt?: number) => core.play(item, startAt),
       playRef: core.playRef,
       toggle: core.toggle,
       pause: core.pause,
       seek: core.seek,
+      getPosition: core.getPosition,
       async jumpTo(ref: PlayRef, sec: number) {
         // Go back lives in the full player.
         if (await core.jumpTo(ref, sec)) setExpanded(true);
@@ -502,6 +541,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       chapterStep: core.chapterStep,
       setSpeed: core.setSpeed,
       setSleep: core.setSleep,
+      addSleepMinutes: core.addSleepMinutes,
       setSkip: core.setSkip,
       claimMediaSession,
       setExpanded,
@@ -588,7 +628,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const wasPlaying = media.playing;
       for (const p of media.players) p?.pause();
       media.current = castMedia.current;
-      castMedia.current.volume = effectiveVolume(volumeStore.get());
+      castMedia.current.volume = effectiveVolume(volumeStore.get()) * media.fade;
       core.reload(wasPlaying);
     } else if (!castDevice && media.current instanceof CastMedia) {
       media.current.release();

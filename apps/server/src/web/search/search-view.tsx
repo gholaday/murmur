@@ -201,7 +201,7 @@ export function SearchView({ tabs }: { tabs: UserPrefs["tabs"] }) {
       {!q ? (
         <RecentSearches recent={recent} onPick={setQuery} onForget={forget} />
       ) : failed && !shown ? (
-        <EmptyState>Couldn&apos;t search the server.</EmptyState>
+        <EmptyState title="Couldn't search" />
       ) : shown ? (
         // Clicking through to a result keeps the search among the recent ones.
         <div key={`${shown.q}|${shownKind}`} onClickCapture={(e) => (e.target as HTMLElement).closest("a, button") && remember(q)}>

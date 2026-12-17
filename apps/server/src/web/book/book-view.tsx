@@ -50,7 +50,7 @@ export function BookView({ book, bookmarks: firstBookmarks }: { book: BookDetail
   // Partway through: the ring around Play shows how far, and the facts say how long is left.
   const inProgress = (started || current) && !finished;
   const [playLabel, playSub] = current
-    ? [playing ? "Pause" : "Resume", left]
+    ? [playing ? "Pause" : "Continue", left]
     : finished
       ? ["Play", duration(book.durationSec)]
       : started

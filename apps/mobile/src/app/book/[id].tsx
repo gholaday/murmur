@@ -6,6 +6,7 @@ import { BookmarkRows, openBookmark } from "@/components/bookmarks";
 import { ChapterList } from "@/components/chapters";
 import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
+import { usePullRefresh } from "@/components/pull-refresh";
 import { FACT_LINE, HERO_BLEED, HeroActions, HeroBackdrop, HeroDownload, HeroIcon, ItemHero, MetaLine, RoundPlay } from "@/components/hero";
 import { MoreIcon, PlayedIcon, QueueAddIcon } from "@/components/icons";
 import { openGroup, PAD } from "@/components/library";
@@ -51,13 +52,14 @@ export default function BookScreen() {
   }
   return (
     <FadeIn when={waited} style={{ flex: 1 }}>
-      <BookView book={book} download={dl} />
+      <BookView book={book} download={dl} refetch={query.refetch} />
     </FadeIn>
   );
 }
 
-function BookView({ book, download }: { book: BookDetail; download: Download | undefined }) {
+function BookView({ book, download, refetch }: { book: BookDetail; download: Download | undefined; refetch: () => Promise<unknown> }) {
   const t = useTheme();
+  const refresh = usePullRefresh(refetch);
   const top = useTopInset();
   const bottomPad = useBottomPad();
   const { current, finished, onPlayNext, canPlayNext, markFinished, togglePlayNext } = useBookActions(book);
@@ -82,7 +84,7 @@ function BookView({ book, download }: { book: BookDetail; download: Download | u
   const [playLabel, playSub] = current
     ? playing
       ? ["Pause", left]
-      : ["Resume", left]
+      : ["Continue", left]
     : finished
       ? ["Play", duration(book.durationSec)]
       : started
@@ -107,7 +109,13 @@ function BookView({ book, download }: { book: BookDetail; download: Download | u
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: bottomPad }} keyboardShouldPersistTaps="handled" onScroll={mini.onScroll} scrollEventThrottle={16}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomPad }}
+        keyboardShouldPersistTaps="handled"
+        onScroll={mini.onScroll}
+        scrollEventThrottle={16}
+        refreshControl={refresh}
+      >
         <View style={{ paddingTop: top, paddingHorizontal: PAD }}>
           <HeroBackdrop path={cover600} color={book.coverColor} height={top + HERO_BLEED} />
           <BackRow right={moreButton} />

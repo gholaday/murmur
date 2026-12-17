@@ -26,6 +26,13 @@ select.input { appearance: none; }
   white-space: nowrap;
 }
 .btn-primary { background: var(--accent); color: var(--on-accent); }
+/* Hover washes a plain button with its text colour and brightens a filled one; a press sinks it a little. */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { background: color-mix(in srgb, currentColor 7%, var(--surface-2)); }
+  .btn-primary:hover:not(:disabled), .btn-danger-fill:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+  .btn-danger-fill:hover:not(:disabled) { background: var(--danger); }
+}
+.btn:active:not(:disabled) { transform: scale(0.97); }
 .btn-danger { color: var(--danger); }
 /* A confirm's action when it removes something: solid red, so it can't be mistaken for Cancel. */
 .btn-danger-fill { background: var(--danger); color: var(--bg); }

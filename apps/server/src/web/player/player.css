@@ -318,10 +318,17 @@
 .player-info-row .player-info { flex: 1; min-width: 0; padding-top: 0; }
 .player-info { padding-top: 26px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .player-title { font-size: 22px; font-weight: 800; line-height: 1.2; width: 100%; min-width: 0; }
-.player-sub { font-size: 14px; color: var(--muted); }
+/* One line: a long chapter name ends in "…", as in the app. */
+.player-sub { font-size: 14px; color: var(--muted); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The audio player's bookmark (or a song's +) sits beside the title, as in the app, not down by the sub line. */
+.player-info-row.audio { align-items: flex-start; }
+.player-info-row.audio > :last-child { margin-top: -9px; }
 .player-scrub { padding-top: 20px; }
 .player-times { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 4px; }
 .player-controls { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; }
+/* A finished book: only Play, which starts it over. */
+.player-controls.ended { justify-content: center; }
+.player-controls.ended > :not(.play-btn) { display: none; }
 :where(.player-controls) .icon-btn.dim { color: var(--muted); }
 .skip-btn { width: 56px; height: 56px; position: relative; display: flex; align-items: center; justify-content: center; }
 .skip-btn svg { stroke-width: 1.6; }

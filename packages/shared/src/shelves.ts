@@ -10,7 +10,7 @@ export type ShelfId = "continue" | "playnext" | "next" | "like" | "short" | "add
 
 export const SHELF_IDS: ShelfId[] = ["continue", "playnext", "next", "like", "short", "added", "unstarted"];
 
-/** Fixed titles, as Customize lists them; `shelfTitle` names the book on More like. */
+/** Fixed titles; `shelfTitle` names the book on More like. */
 export const SHELF_TITLES: Record<ShelfId, string> = {
   continue: "Continue listening",
   playnext: "Play next",

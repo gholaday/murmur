@@ -129,7 +129,6 @@ export const useExplicitShows = (): boolean | undefined => usePrefs().data?.expl
 export const saveExplicitShows = (on: boolean) =>
   savePrefs({ explicitShows: on }, "Couldn't save that.", () => void queryClient.invalidateQueries({ queryKey: keys.podcastDirectory }));
 
-export const saveBookSections = (next: BookSection[]) => savePrefs({ bookSections: next }, "Couldn't save the layout.");
 
 export const saveTabPrefs = (tabs: UserPrefs["tabs"]) => savePrefs({ tabs }, "Couldn't save the tabs.");
 

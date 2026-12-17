@@ -10,14 +10,14 @@ import { RemoveBooksSheet, useSelection } from "../library/selection";
 import { MenuItem, MenuSep } from "../card-menu";
 import { HideMenuItem } from "../hidden";
 import { useNowPlaying, usePlayerControls } from "../player/engine";
-import { setFinished } from "../progress";
+import { setFinished, setPosition } from "../progress";
 import { EditBookDialog, type EditTab } from "./edit-dialog";
 import { setMarkedMatched } from "./match-mark";
 import { setPlayNext } from "./play-next";
 
 /**
  * What can be done to a book, the same from its card's menu and its page: whether it's the one
- * playing, marking it finished, and putting it on Play next.
+ * playing, marking it finished, starting it over, and putting it on Play next.
  */
 export function useBookActions(book: BookSummary) {
   const router = useRouter();
@@ -34,14 +34,45 @@ export function useBookActions(book: BookSummary) {
     /** A started book is in Continue listening, so it can't go on Play next. */
     canPlayNext: !current && !bookStarted(book),
     async markFinished(done: boolean) {
-      // The player saves the one it has loaded; the refresh below waits for either save.
-      if (current) await player.markCurrent(done);
-      else await setFinished("book", book.id, book.durationSec, done);
-      toast(done ? "Marked as finished" : "Marked as not finished");
+      try {
+        // The player saves the one it has loaded; the refresh below waits for either save.
+        if (current) await player.markCurrent(done);
+        else await setFinished("book", book.id, book.durationSec, done);
+      } catch (err) {
+        toast.error(errorText(err));
+        return;
+      }
       router.refresh();
+      // Undo puts a mis-tapped book back where it was; not the one loaded, which the player owns.
+      const was = book.progress?.positionSec ?? 0;
+      const undo = done && !current ? () => void setPosition("book", book.id, book.durationSec, was).then(() => router.refresh(), (err: unknown) => toast.error(errorText(err))) : null;
+      toast(done ? "Marked as finished" : "Marked as not finished", undo ? { duration: 5000, action: { label: "Undo", onClick: undo } } : undefined);
     },
     togglePlayNext() {
       void setPlayNext(book.id, !onPlayNext, () => router.refresh()).catch((err: unknown) => toast.error(errorText(err)));
+    },
+    /** Partway through: back to the start, with Undo to where you were. */
+    canStartOver: bookListening(book) || (current && !finished),
+    async startOver() {
+      // The loaded book's place is the player's, likely past the page's last save.
+      const was = current ? player.getPosition() : (book.progress?.positionSec ?? 0);
+      try {
+        if (current) await player.markCurrent(false);
+        else await setFinished("book", book.id, book.durationSec, false);
+      } catch (err) {
+        toast.error(errorText(err));
+        return;
+      }
+      router.refresh();
+      toast("Started over", {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            const back = current ? Promise.resolve(player.seek(was)) : setPosition("book", book.id, book.durationSec, was);
+            void back.then(() => router.refresh(), (err: unknown) => toast.error(errorText(err)));
+          },
+        },
+      });
     },
   };
 }
@@ -135,7 +166,7 @@ export function BookMenuItems({
   const selection = useSelection();
   const actions = useContext(BookActionsContext);
   const onRemove = remove ?? actions?.remove;
-  const { current, playing, finished, canPlayNext, onPlayNext, markFinished, togglePlayNext } = useBookActions(book);
+  const { current, playing, finished, canPlayNext, onPlayNext, markFinished, togglePlayNext, canStartOver, startOver } = useBookActions(book);
 
   return (
     <>
@@ -144,6 +175,7 @@ export function BookMenuItems({
       </MenuItem>
       {canPlayNext ? <MenuItem onClick={choose(togglePlayNext)}>{onPlayNext ? "Remove from Play next" : "Add to Play next"}</MenuItem> : null}
       <MenuItem onClick={choose(() => markFinished(!finished))}>{finished ? "Mark as not finished" : "Mark as finished"}</MenuItem>
+      {canStartOver ? <MenuItem onClick={choose(startOver)}>Start over</MenuItem> : null}
       {selection && selectable ? <MenuItem onClick={choose(() => selection.start(book.id))}>Select</MenuItem> : null}
       <HideMenuItem change={{ kind: "book", id: book.id }} title={book.title} choose={choose} after={after} divider={false} />
       {isAdmin ? (

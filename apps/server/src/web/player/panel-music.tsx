@@ -47,7 +47,9 @@ export function SongLists({ albumId, artistId }: { albumId: string; artistId: st
           </Chip>
         ) : null}
       </Chips>
-      {tab === "artist" && artistId ? <ArtistAlbums artistId={artistId} albumId={albumId} /> : <AlbumSongs albumId={albumId} />}
+      <div key={tab} className="view-fade">
+        {tab === "artist" && artistId ? <ArtistAlbums artistId={artistId} albumId={albumId} /> : <AlbumSongs albumId={albumId} />}
+      </div>
     </section>
   );
 }

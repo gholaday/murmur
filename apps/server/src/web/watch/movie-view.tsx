@@ -69,7 +69,7 @@ function MovieShelf({ id, title, items, current }: { id?: string; title: string;
   );
 }
 
-/** A movie: poster, Play or Resume, Mark watched, the description, its versions, its shelves and the file. */
+/** A movie: poster, Play or Continue, Mark watched, the description, its versions, its shelves and the file. */
 export function MovieView({ movie }: { movie: MovieDetail }) {
   const router = useRouter();
   const leave = useLeave();
@@ -96,7 +96,7 @@ export function MovieView({ movie }: { movie: MovieDetail }) {
   const heroArt = backdropSrc ?? posterSrc ?? (version.stillHash ? apiPaths.videoStillUrl(version.id, version.stillHash, "small") : null);
   const res = resolutionLabel(version.file.width, version.file.height);
   const facts = [movie.year, duration(version.durationSec), res].filter(Boolean) as string[];
-  const playLabel = started ? `Resume, ${timeLeft(version.durationSec, position)}` : `Play, ${duration(version.durationSec)}`;
+  const playLabel = started ? `Continue, ${timeLeft(version.durationSec, position)}` : `Play, ${duration(version.durationSec)}`;
 
   const mark = async (done: boolean) => {
     try {

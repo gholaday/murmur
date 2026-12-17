@@ -16,11 +16,18 @@ export function LoginForm({ setup }: { setup: boolean }) {
     if (setup && String(form.get("password")).length < MIN_PASSWORD) return setError(SHORT_PASSWORD);
     setBusy(true);
     setError(null);
-    const res = await fetch(setup ? apiPaths.setup : apiPaths.login, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: form.get("username"), password: form.get("password"), client: "web" }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(setup ? apiPaths.setup : apiPaths.login, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: form.get("username"), password: form.get("password"), client: "web" }),
+      });
+    } catch {
+      setError("Can't reach the server. Try again.");
+      setBusy(false);
+      return;
+    }
     if (res.ok) {
       window.location.href = "/";
       return;

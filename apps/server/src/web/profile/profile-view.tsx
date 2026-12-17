@@ -42,6 +42,7 @@ import {
 } from "@murmur/shared/client";
 import { api } from "../api";
 import { CopyIcon, DownloadIcon, PlusIcon, RefreshIcon } from "../icons";
+import { OpmlImportRow } from "../podcasts/browse";
 import { AD_MODES, adPrefsStore, useAdPrefs } from "../player/ad-prefs";
 import { usePlayerControls, usePlayerSelect } from "../player/engine";
 import { forgetBookmarks } from "../bookmarks";
@@ -49,7 +50,7 @@ import { ScanBar, useLiveScan } from "../scan-status";
 import { ConfirmSheet, Sheet } from "../sheet";
 import { applyTheme, currentTheme } from "../theme";
 import { useQualityPref } from "../watch/quality-pref";
-import { Chip, Chips, ChoiceRow, NestedHead, Setting, SettingLink, SettingsGroup, SettingSub, SwitchRow } from "../ui";
+import { Chip, Chips, ChoiceRow, NestedHead, scrollUnderTabs, Setting, SettingLink, SettingsGroup, SettingSub, SwitchRow } from "../ui";
 import { HiddenList } from "./hidden-list";
 
 import { StatsCard } from "./stats";
@@ -120,6 +121,7 @@ export function ProfileView({
 
   // Switching tabs stays on the page; the address follows so a tab can be linked and reloaded.
   const pick = (next: SettingsTab) => {
+    scrollUnderTabs();
     setTab(next);
     window.history.replaceState(null, "", next === "playback" ? "/you" : `/you/${next}`);
   };
@@ -158,8 +160,9 @@ export function ProfileView({
         ) : tab === "podcasts" ? (
           <>
             {cache ? <EpisodeCacheCard cache={cache} onChanged={refresh} /> : null}
-            <SettingsGroup label="Browse and export">
+            <SettingsGroup label="Browse, import and export">
               <ExplicitSwitch initial={explicitShows} />
+              <OpmlImportRow />
               <Setting title="Your subscriptions" sub={<SettingSub>An OPML file other podcast apps can import</SettingSub>}>
                 <a className="btn" href={apiPaths.podcastsOpml} download="murmur-podcasts.opml">
                   <DownloadIcon size={18} />
@@ -654,6 +657,7 @@ function UsersCard({ me, users, onChanged }: { me: UserDto; users: UserDto[]; on
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<UserDto | null>(null);
+  const [resetting, setResetting] = useState<UserDto | null>(null);
 
   const remove = async (u: UserDto) => {
     setBusy(true);
@@ -674,9 +678,21 @@ function UsersCard({ me, users, onChanged }: { me: UserDto; users: UserDto[]; on
       {users.map((u) => (
         <Setting key={u.id} title={`${u.username}${u.id === me.id ? " (you)" : ""}`} sub={<SettingSub>{u.isAdmin ? "Admin" : "Listener"}</SettingSub>}>
           {u.id !== me.id ? (
-            <button type="button" className="btn btn-danger" onClick={() => setRemoving(u)}>
-              Remove
-            </button>
+            <span className="setting-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setError(null);
+                  setResetting(u);
+                }}
+              >
+                Reset password
+              </button>
+              <button type="button" className="btn btn-danger" onClick={() => setRemoving(u)}>
+                Remove
+              </button>
+            </span>
           ) : null}
         </Setting>
       ))}
@@ -695,7 +711,37 @@ function UsersCard({ me, users, onChanged }: { me: UserDto; users: UserDto[]; on
         onConfirm={() => removing && void remove(removing)}
         onClose={() => setRemoving(null)}
       />
-      {error && !adding ? <p className="error small">{error}</p> : null}
+      {error && !adding && !resetting ? <p className="error small">{error}</p> : null}
+      <Sheet open={resetting !== null} onClose={() => setResetting(null)} title={`New password for ${resetting?.username ?? ""}`}>
+        <form
+          className="form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!resetting) return;
+            const form = e.currentTarget;
+            const password = String(new FormData(form).get("password"));
+            if (password.length < MIN_PASSWORD) return setError(SHORT_PASSWORD);
+            setBusy(true);
+            setError(null);
+            try {
+              await api(apiPaths.user(resetting.id), { method: "PATCH", body: { newPassword: password } });
+              form.reset();
+              toast(`Password changed. ${resetting.username} was signed out everywhere.`);
+              setResetting(null);
+            } catch (err) {
+              setError(errorText(err));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <input className="input" name="password" type="password" autoComplete="new-password" placeholder={`${MIN_PASSWORD} or more characters`} aria-label="New password" required />
+          <button type="submit" className="btn btn-primary btn-big" disabled={busy}>
+            Set password
+          </button>
+          {error && resetting ? <p className="error small" style={{ margin: 0 }}>{error}</p> : null}
+        </form>
+      </Sheet>
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add a user">
         <form
           className="form"

@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { FlatList, PixelRatio, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { router } from "expo-router";
-import Animated, { FadeIn as EnterFade, LayoutAnimationConfig } from "react-native-reanimated";
 import {
   apiPaths,
   BOOK_SECTION_TITLES,
@@ -25,27 +24,23 @@ import {
 import { BookActions, BookCard } from "@/components/book-card";
 import { Cover } from "@/components/cover";
 import { Mixer, useNowPlaying } from "@/components/mixer";
-import { CustomizeIcon, DragIcon } from "@/components/icons";
-import { Empty, LibraryTitle, useTopInset } from "@/components/page";
-import { SmallButton, useHealth } from "@/components/settings";
+import { Empty, LibraryTitle, OfflineNote, useTopInset } from "@/components/page";
+import { useHealth } from "@/components/settings";
 import { useBookSort } from "@/components/book-sort";
 import { usePullRefresh } from "@/components/pull-refresh";
 import { FadeIn, ShelfBones, Skeleton, useJustLoaded } from "@/components/skeleton";
 import { useCardMenu } from "@/components/sheet";
 import { SelectionProvider, useSelection } from "@/components/selection";
-import { DragHandle, SortableList, SortableScrollProvider, useSortableScroll } from "@/components/sortable-list";
-import { GAP, gridRows, Group, openAllBooks, openGroup, openShelf, PAD, safeShelf, safeShelfTitle, Shelf, todayKey, useGridWidth, useShelfWidth } from "@/components/library";
+import { GAP, gridRows, Group, openAllBooks, openGroup, openShelf, PAD, safeShelf, safeShelfTitle, SectionHead, Shelf, todayKey, useGridWidth, useShelfWidth } from "@/components/library";
 import { TextTabs, useTabFade } from "@/components/text-tabs";
-import { Bar, Button, IconButton, Text } from "@/components/ui";
-import { saveBookSections, useBookSections, useBooks } from "@/lib/data";
+import { Bar, Text } from "@/components/ui";
+import { useBookSections, useBooks } from "@/lib/data";
 import { librarySection, useSectionJumps } from "@/lib/library";
 import { withLongPressHaptic } from "@/lib/haptics";
 import { isCurrent } from "@/player/engine";
 import { useTheme } from "@/theme";
 
 type Tab = "books" | "authors" | "series" | "finished";
-
-const SHOW_CUSTOMIZE = false;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "books", label: "Home" },
@@ -67,7 +62,6 @@ export function BooksSection() {
   // The All books shelf follows the sort picked on the All books page.
   const sort = useBookSort();
   const refresh = usePullRefresh(books.refetch);
-  const [customizing, setCustomizing] = useState(false);
   const fade = useJustLoaded(!books.isPending);
   // A new tab, or a tap on Books in the title row, fades the content in.
   const jumps = useSectionJumps("books");
@@ -129,7 +123,7 @@ export function BooksSection() {
   const shown = useMemo(() => {
     const lists =
       tab === "books"
-        ? sections.filter((s) => !s.hidden).map((s) => (s.id === "all" ? sorted : s.id === "continue" ? [] : shelves[s.id]).slice(0, SHELF_SIZE))
+        ? sections.map((s) => (s.id === "all" ? sorted : s.id === "continue" ? [] : shelves[s.id]).slice(0, SHELF_SIZE))
         : tab === "finished"
           ? [finished]
           : groups.map((g) => g.books);
@@ -140,33 +134,9 @@ export function BooksSection() {
   // The title row and tabs stay put above whatever scrolls.
   const header = (
     <View style={{ paddingTop: top, paddingHorizontal: PAD }}>
-      <LibraryTitle
-        current="books"
-        right={
-          <>
-            {/* Customize is hidden for now, but the empty state's Customize still opens it, so Done shows while it's on. */}
-            {(SHOW_CUSTOMIZE || customizing) && tab === "books" ? (
-              <IconButton
-                label={customizing ? "Done customizing" : "Customize"}
-                accessibilityState={{ selected: customizing }}
-                onPress={() => setCustomizing((c) => !c)}
-                style={customizing ? { backgroundColor: t.accent, borderRadius: 22 } : undefined}
-              >
-                <CustomizeIcon color={customizing ? t.onAccent : t.text} />
-              </IconButton>
-            ) : null}
-          </>
-        }
-      />
-      <TextTabs
-        memoryKey="books"
-        options={TABS}
-        value={tab}
-        onPick={(id) => {
-          setTab(id);
-          setCustomizing(false);
-        }}
-      />
+      <LibraryTitle current="books" />
+      <TextTabs memoryKey="books" options={TABS} value={tab} onPick={setTab} />
+      <OfflineNote />
     </View>
   );
 
@@ -200,8 +170,6 @@ export function BooksSection() {
         fade={fade}
         tabFade={tabFade}
         refresh={refresh}
-        customizing={customizing}
-        onCustomize={() => setCustomizing(true)}
       />
     );
   } else if ((tab === "authors" || tab === "series") && groups.length) {
@@ -242,7 +210,15 @@ export function BooksSection() {
       />
     );
   } else {
-    content = plain(tab === "authors" ? null : <Empty>{tab === "finished" ? "No finished books yet." : "No series yet."}</Empty>);
+    content = plain(
+      tab === "authors" ? (
+        <Empty title="No authors yet">Books with an author show up here.</Empty>
+      ) : tab === "finished" ? (
+        <Empty title="No finished books yet">Books you finish show up here.</Empty>
+      ) : (
+        <Empty title="No series yet">Books in a series show up here.</Empty>
+      ),
+    );
   }
 
   return (
@@ -316,9 +292,7 @@ function VirtualList<T>({
 
 /**
  * The Books tab: its shelves in your saved order, All books among them showing its first few;
- * hidden sections and empty shelves aren't shown.
- * Customizing keeps the same sections in place, shows hidden and empty ones as headings, and
- * adds Hide/Show and a handle to drag each into order. Changes save straight away.
+ * empty shelves aren't shown. Every section shows, whatever an old Customize saved as hidden.
  */
 function BooksTab({
   books,
@@ -328,8 +302,6 @@ function BooksTab({
   fade,
   tabFade,
   refresh,
-  customizing,
-  onCustomize,
 }: {
   books: BookSummary[];
   sorted: BookSummary[];
@@ -338,12 +310,8 @@ function BooksTab({
   fade: boolean;
   tabFade: TabFade;
   refresh: React.ReactElement<React.ComponentProps<typeof RefreshControl>>;
-  customizing: boolean;
-  onCustomize: () => void;
 }) {
-  const t = useTheme();
   const cardWidth = useShelfWidth();
-  const { scroll, props: scrollProps } = useSortableScroll<Animated.ScrollView>();
   const continuing = useMemo(() => continueListening(books), [books]);
   const likeTitle = useMemo(() => safeShelfTitle("like", books), [books]);
 
@@ -377,111 +345,26 @@ function BooksTab({
     ) : null;
   };
 
-  const toggle = (id: BookSectionId) => saveBookSections(sections.map((s) => (s.id === id ? { ...s, hidden: !s.hidden } : s)));
-  const reorder = (keys: string[]) => saveBookSections(keys.map((k) => sections.find((s) => s.id === k)!));
-
   // Which sections have anything, without building their cards just to find out.
   const hasCards = (id: BookSectionId) => (id === "all" ? sorted.length : id === "continue" ? continuing.length : shelves[id].length) > 0;
-  const shown = sections.filter((s) => !s.hidden && hasCards(s.id));
-
-  // Shown sections are the same rows in both modes, so their covers stay mounted (and on
-  // screen) when customize opens and closes.
-  const section = (s: BookSection) => {
-    const title = s.id === "like" ? likeTitle : BOOK_SECTION_TITLES[s.id];
-    return (
-      <View style={{ paddingTop: 24 }}>
-        <SectionHeading
-          title={title}
-          faint={customizing && s.hidden}
-          onOpen={customizing ? undefined : s.id === "all" ? openAllBooks : () => openShelf(s.id as ShelfId)}
-          actions={
-            customizing ? (
-              <>
-                <SmallButton label={s.hidden ? "Show" : "Hide"} onPress={() => toggle(s.id)} />
-                <DragHandle label={`Reorder ${title}`}>
-                  <DragIcon size={22} color={t.faint} />
-                </DragHandle>
-              </>
-            ) : undefined
-          }
-        />
-        {/* Fades in on Show, not when customize opens or closes. Hide removes it at once: a fade
-            out would linger over the rows below as they glide up into its space. */}
-        <LayoutAnimationConfig skipEntering skipExiting>
-          {s.hidden ? null : (
-            <Animated.View entering={EnterFade.duration(220)}>
-              {cards(s.id) ?? <Text variant="small">Nothing here right now.</Text>}
-            </Animated.View>
-          )}
-        </LayoutAnimationConfig>
-      </View>
-    );
-  };
+  const shown = sections.filter((s) => hasCards(s.id));
 
   return (
-    <SortableScrollProvider value={scroll}>
-      <Animated.ScrollView {...scrollProps} contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: 24 }} refreshControl={refresh} keyboardShouldPersistTaps="handled">
-        <FadeIn when={fade} style={tabFade}>
-          <SortableList
-            items={customizing ? sections : shown}
-            keyOf={(s) => s.id}
-            onReorder={reorder}
-            liftInset={16}
-            locked={!customizing}
-            renderRow={section}
-          />
-          {!customizing && sections.every((s) => s.hidden) ? (
-            <View style={{ alignItems: "center", paddingVertical: 48, gap: 14 }}>
-              <Text variant="bodyStrong">Everything here is hidden</Text>
-              <Button label="Customize" kind="secondary" onPress={onCustomize} style={{ paddingHorizontal: 24 }} />
-            </View>
-          ) : null}
-        </FadeIn>
-      </Animated.ScrollView>
-    </SortableScrollProvider>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: 24 }} refreshControl={refresh} keyboardShouldPersistTaps="handled">
+      <FadeIn when={fade} style={tabFade}>
+        {shown.map((s) => (
+          <View key={s.id} style={{ paddingTop: 24 }}>
+            <SectionHead
+              title={s.id === "like" ? likeTitle : BOOK_SECTION_TITLES[s.id]}
+              onOpen={s.id === "all" ? openAllBooks : s.id === "continue" ? undefined : () => openShelf(s.id as Exclude<ShelfId, "continue">)}
+            />
+            {cards(s.id)}
+          </View>
+        ))}
+      </FadeIn>
+    </ScrollView>
   );
 }
-
-/**
- * A Books tab section's title. Customize controls sit over its right end, so showing them moves
- * nothing.
- */
-function SectionHeading({
-  title,
-  faint,
-  onOpen,
-  actions,
-}: {
-  title: string;
-  faint?: boolean;
-  onOpen?: () => void;
-  actions?: React.ReactNode;
-}) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-      <Pressable
-        accessibilityRole={onOpen ? "link" : "header"}
-        disabled={!onOpen}
-        onPress={onOpen}
-        style={{ flexDirection: "row", alignItems: "center", flexShrink: 1 }}
-      >
-        <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1, color: faint ? t.faint : t.text }}>
-          {title}
-        </Text>
-      </Pressable>
-      {actions ? (
-        <Animated.View
-          entering={EnterFade.duration(200)}
-          style={{ position: "absolute", right: -10, top: 0, bottom: 0, flexDirection: "row", alignItems: "center", gap: 2 }}
-        >
-          {actions}
-        </Animated.View>
-      ) : null}
-    </View>
-  );
-}
-
 
 /** A book in progress: a little bigger than the shelf covers, so it stands out at the top. */
 function ContinueCard({ book, width }: { book: BookSummary; width: number }) {

@@ -9,17 +9,17 @@ import {
   plural,
   PODCAST_SORT_LABEL,
   type PodcastDetail,
-  type PodcastListId,
   type PodcastSort,
   type PodcastSummary,
+  type ProgressItem,
   shortDate,
 } from "@murmur/shared/client";
 import { api } from "@/lib/api";
 import { invalidateListening, keys } from "@/lib/data";
-import { withLongPressHaptic } from "@/lib/haptics";
+import { selectHaptic, withLongPressHaptic } from "@/lib/haptics";
 import { queryClient } from "@/lib/query";
 import { createStore } from "@/lib/store";
-import { refreshUpNext } from "@/player/engine";
+import { getPlayerState, refreshUpNext } from "@/player/engine";
 import { toast } from "./toast";
 import { fonts, mixColor, useTheme } from "@/theme";
 import { Cover } from "./cover";
@@ -57,8 +57,9 @@ export function SortSheet({ open, onClose }: { open: boolean; onClose: () => voi
   );
 }
 
-export function openPodcastList(id: PodcastListId) {
-  router.push({ pathname: "/podcast-list", params: { id } });
+/** Every new episode. Continue listening has no full list. */
+export function openNewEpisodes() {
+  router.push("/podcast-list");
 }
 
 /**
@@ -237,13 +238,53 @@ export async function unsubscribeShow(show: { id: string; title: string }) {
   toast.show(`Unsubscribed from ${show.title}`);
 }
 
+/** After a change to a show's progress: its page, the lists and the counts. */
+function refreshShow(showId: string) {
+  invalidateListening();
+  void queryClient.invalidateQueries({ queryKey: keys.podcast(showId) });
+  void queryClient.invalidateQueries({ queryKey: keys.podcasts });
+}
+
+/**
+ * Marks every episode of a show played, then says how many with Undo, which puts each one back
+ * where it was, newer than the mark, in batches the server takes. Like the web's.
+ */
+async function markAllPlayed(show: { id: string }) {
+  // The loaded episode keeps its place, as the other marks leave it to the player.
+  const item = getPlayerState().item;
+  const keep = item?.type === "episode" ? item.id : undefined;
+  const { previous } = await api<{ previous: ProgressItem[] }>(apiPaths.podcastPlayed(show.id, keep), { method: "POST" });
+  refreshShow(show.id);
+  if (!previous.length) return toast.show("Everything here was already played");
+  toast.show(`Marked ${plural(previous.length, "episode")} played`, {
+    duration: 6000,
+    action: {
+      label: "Undo",
+      onPress: () => {
+        // `previous` carries the server's time of the mark; past it, so a phone clock behind the server's still wins.
+        const now = Date.now();
+        void (async () => {
+          for (let i = 0; i < previous.length; i += 500) {
+            const items = previous.slice(i, i + 500).map((p) => ({ ...p, updatedAt: Math.max(now, p.updatedAt + 1) }));
+            await api(apiPaths.progress, { method: "PUT", body: { items } });
+          }
+        })().then(
+          () => refreshShow(show.id),
+          (err: unknown) => toast.error(errorText(err)),
+        );
+      },
+    },
+  });
+}
+
 /** A show with what its page knows: the website and feed, which a card has only once the page was opened. */
 type ShowRef = PodcastSummary & Partial<Pick<PodcastDetail, "link" | "feedUrl">>;
 
 /**
  * A show's menu, the same from its card's long press and its page's ⋯ (like the web's): Check for
- * new episodes, then the website and Copy feed URL where they're known, then Unsubscribe, which
- * asks first. `onUnsubscribed` runs once that's done (the page leaves).
+ * new episodes, Mark all played (which asks first), then the website and Copy feed URL where
+ * they're known, then Unsubscribe, which asks first. `onUnsubscribed` runs once that's done (the
+ * page leaves).
  */
 export function ShowActions({
   show,
@@ -258,8 +299,8 @@ export function ShowActions({
   onIdle?: () => void;
   onUnsubscribed?: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
-  useMenuIdle(open || confirming, onIdle);
+  const [confirming, setConfirming] = useState<"unsubscribe" | "played" | null>(null);
+  useMenuIdle(open || !!confirming, onIdle);
   const then = (fn: () => Promise<unknown> | void) => () => {
     onClose();
     Promise.resolve()
@@ -278,6 +319,7 @@ export function ShowActions({
             toast.show("Checked for new episodes");
           })}
         />
+        <SheetItem label="Mark all played" onPress={then(() => setConfirming("played"))} />
         {show.link ? <SheetItem label="Podcast website" onPress={then(() => Linking.openURL(show.link!))} /> : null}
         {show.feedUrl ? (
           <SheetItem
@@ -288,9 +330,20 @@ export function ShowActions({
             })}
           />
         ) : null}
-        <SheetItem label="Unsubscribe" danger onPress={then(() => setConfirming(true))} />
+        <SheetItem label="Unsubscribe" danger onPress={then(() => setConfirming("unsubscribe"))} />
       </Sheet>
-      <UnsubscribeSheet show={show} open={confirming} onClose={() => setConfirming(false)} after={onUnsubscribed} />
+      <ConfirmSheet
+        open={confirming === "played"}
+        title={`Mark all of ${show.title} played?`}
+        message="Every episode leaves Unplayed and New episodes."
+        confirmLabel="Mark all played"
+        onConfirm={() => {
+          selectHaptic();
+          markAllPlayed(show).catch((err: unknown) => toast.error(errorText(err, "Couldn't mark them played.")));
+        }}
+        onClose={() => setConfirming(null)}
+      />
+      <UnsubscribeSheet show={show} open={confirming === "unsubscribe"} onClose={() => setConfirming(null)} after={onUnsubscribed} />
     </>
   );
 }
@@ -305,6 +358,7 @@ export function UnsubscribeSheet({ show, open, onClose, after }: { show: Podcast
       confirmLabel="Unsubscribe"
       danger
       onConfirm={() => {
+        selectHaptic();
         onClose();
         unsubscribeShow(show).then(after, (err: unknown) => toast.error(errorText(err, "Couldn't unsubscribe.")));
       }}

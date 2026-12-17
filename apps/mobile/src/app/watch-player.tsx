@@ -531,7 +531,7 @@ function Player({ item, next, show }: { item: VideoItem; next: VideoEpisode[]; s
       <IconButton label="Start over" onPress={() => seekVideo(0)}>
         <PrevChapterIcon color={sideways ? soft : t.muted} />
       </IconButton>
-      <SkipButton seconds={skip.back} label={`Skip back ${skip.back} seconds`} color={light} onPress={() => (skipVideo(-skip.back), poke())}>
+      <SkipButton seconds={skip.back} label={`Skip back ${skip.back} seconds`} color={light} onPress={() => (tapHaptic(), skipVideo(-skip.back), poke())}>
         <SkipBackIcon size={40} color={light} />
       </SkipButton>
       <Pressable
@@ -539,6 +539,7 @@ function Player({ item, next, show }: { item: VideoItem; next: VideoEpisode[]; s
         accessibilityLabel={playing ? "Pause" : "Play"}
         disabled={!open}
         onPress={() => {
+          tapHaptic();
           toggleVideo();
           poke();
         }}
@@ -555,7 +556,7 @@ function Player({ item, next, show }: { item: VideoItem; next: VideoEpisode[]; s
         {playing ? <PauseIcon size={sideways ? 28 : 34} color={t.onAccent} /> : <PlayIcon size={sideways ? 28 : 34} color={t.onAccent} />}
         <BufferingRing size={playSize} color={t.onAccent} on={open && v.loading} />
       </Pressable>
-      <SkipButton seconds={skip.forward} label={`Skip forward ${skip.forward} seconds`} color={light} onPress={() => (skipVideo(skip.forward), poke())}>
+      <SkipButton seconds={skip.forward} label={`Skip forward ${skip.forward} seconds`} color={light} onPress={() => (tapHaptic(), skipVideo(skip.forward), poke())}>
         <SkipForwardIcon size={40} color={light} />
       </SkipButton>
       <IconButton label="Next episode" onPress={goNext} disabled={!upNext}>

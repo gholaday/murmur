@@ -4,6 +4,7 @@ import { apiPaths } from "./api-paths";
 import { gigabytes } from "./format";
 import { languageName } from "./languages";
 import { addTo, collator, sortTitle } from "./library";
+import { pastStart } from "./shelves";
 
 export type WatchSort = "added" | "title" | "year";
 export const WATCH_SORTS: Array<{ id: WatchSort; label: string }> = [
@@ -181,7 +182,7 @@ export interface ShowDetail extends ShowSummary {
   chosenArt: { poster: boolean; backdrop: boolean };
   /** Seasons in order, Specials (0) last. */
   seasonList: Array<{ season: number; episodes: VideoEpisode[] }>;
-  /** Where Resume goes: the episode in progress, else the next unwatched one. Null when all are watched. */
+  /** Where Continue goes: the episode in progress, else the next unwatched one. Null when all are watched. */
   upNextId: string | null;
 }
 
@@ -190,11 +191,17 @@ export function showEpisodes(show: Pick<ShowDetail, "seasonList">): VideoEpisode
   return show.seasonList.flatMap((s) => s.episodes);
 }
 
-/** What Play starts on a show: where Resume goes, or once every episode is watched, the first. */
+/** What Play starts on a show: where Continue goes, or once every episode is watched, the first. */
 export function showPlayEpisode(show: Pick<ShowDetail, "seasonList" | "upNextId">): VideoEpisode | null {
   const all = showEpisodes(show);
   return all.find((e) => e.id === show.upNextId) ?? all[0] ?? null;
 }
+
+/** Play or Continue: Continue once you're past the first few seconds of something you haven't finished. */
+export const resumes = (progress: VideoProgress | null | undefined) => !!progress && !progress.finished && pastStart(progress.positionSec);
+
+/** A show says Continue when the episode Play starts on is partway through. */
+export const showResumes = (show: Pick<ShowDetail, "seasonList" | "upNextId">) => resumes(showPlayEpisode(show)?.progress);
 
 /** A movie or a show, as one card in Watch's grids and shelves. */
 export type WatchItem = { kind: "movie"; m: MovieSummary } | { kind: "show"; s: ShowSummary };

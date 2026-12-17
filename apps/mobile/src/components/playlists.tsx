@@ -16,15 +16,17 @@ import {
 import { absolute, api, authHeaders } from "@/lib/api";
 import { selectHaptic, withLongPressHaptic } from "@/lib/haptics";
 import { addToPlaylist, createPlaylist, deletePlaylist, fetchPlaylists, keys, takeFromPlaylist, updatePlaylist } from "@/lib/data";
+import { downloadPlaylist, removeDownload, usePlaylistDownload } from "@/lib/downloads";
 import { queryClient } from "@/lib/query";
-import { addToUpNext, isPlayingFrom, isWaiting, removeWaiting, usePlayerSelect } from "@/player/engine";
+import { addToUpNext, isPlayingFrom, isWaiting, type MusicSource, removeWaiting, usePlayerSelect } from "@/player/engine";
 import { useTheme } from "@/theme";
 import { Cover, useRetryOnFail } from "./cover";
+import { HeroDownload } from "./hero";
 import { CheckIcon, HeartIcon, PlusIcon, QueueAddIcon } from "./icons";
 import { Mixer, useNowPlaying } from "./mixer";
 import { addSongsToUpNext } from "./music";
 import { Tile } from "./player-controls";
-import { ConfirmSheet, Sheet, SHEET_ROW, SheetItem, useCardMenu, useMenuIdle } from "./sheet";
+import { ConfirmSheet, RemoveDownloadSheet, Sheet, SHEET_ROW, SheetItem, useCardMenu, useMenuIdle } from "./sheet";
 import { toast } from "./toast";
 import { Button, Caption, Field, IconButton, Input, Text } from "./ui";
 
@@ -34,6 +36,33 @@ import { Button, Caption, Field, IconButton, Input, Text } from "./ui";
 const isLikedSongs = (p: PlaylistSummary) => p.id === LIKED_SONGS.refId;
 
 export const openPlaylist = (id: string) => router.push(id === LIKED_SONGS.refId ? "/liked-songs" : `/playlist/${id}`);
+
+/** Where a playlist plays from: Liked songs has its own source. */
+export const playlistSource = (p: PlaylistDetail): MusicSource =>
+  isLikedSongs(p) ? { ...LIKED_SONGS, tracks: p.tracks } : { kind: "playlist", refId: p.id, title: p.name, tracks: p.tracks };
+
+/**
+ * A playlist's download icon (Liked songs' too), as on an album: download, progress (tap to
+ * cancel), or downloaded (tap to remove). Songs added since it was downloaded make it Download
+ * again, for just those.
+ */
+export function PlaylistDownloadButton({ playlist }: { playlist: PlaylistDetail }) {
+  const { download: d, missing } = usePlaylistDownload(playlist);
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <>
+      <HeroDownload
+        download={d}
+        done={d?.status === "done" && !missing}
+        label={isLikedSongs(playlist) ? "Download Liked songs" : "Download playlist"}
+        onDownload={() => downloadPlaylist(playlist)}
+        onCancel={() => removeDownload("playlist", playlist.id)}
+        onRemove={() => setConfirm(true)}
+      />
+      <RemoveDownloadSheet open={confirm} title={playlist.name} onConfirm={() => removeDownload("playlist", playlist.id)} onClose={() => setConfirm(false)} />
+    </>
+  );
+}
 
 /** Every liked song, newest like first, as the Liked songs page has them. */
 const fetchLikedSongs = async () =>
@@ -255,10 +284,9 @@ function NameForm({ initial = "", action, busyLabel, onSubmit }: { initial?: str
   return (
     <View style={{ gap: 14, paddingHorizontal: 4, paddingBottom: 4 }}>
       <Field
-        label="Playlist name"
         value={name}
         onChangeText={setName}
-        placeholder="Road trip"
+        placeholder="Playlist name"
         autoFocus
         maxLength={200}
         returnKeyType="done"

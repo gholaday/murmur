@@ -7,8 +7,8 @@ import { BrowseBody } from "@/components/browse";
 import { EpisodeRow } from "@/components/episode-row";
 import { FilterIcon, PlusIcon } from "@/components/icons";
 import { GAP, Grid, PAD, SectionHead, Shelf, useGridWidth } from "@/components/library";
-import { Empty, PageTitle, useTopInset } from "@/components/page";
-import { ContinueCard, openPodcastList, ShowCard, SortSheet, useContinueWidth, useSort } from "@/components/podcasts";
+import { Empty, OfflineNote, PageTitle, useTopInset } from "@/components/page";
+import { ContinueCard, openNewEpisodes, ShowCard, SortSheet, useContinueWidth, useSort } from "@/components/podcasts";
 import { usePullRefresh } from "@/components/pull-refresh";
 import { SearchPill } from "@/components/search-pill";
 import { Bone, FadeIn, ListRowBone, SectionBone, Skeleton, useJustLoaded } from "@/components/skeleton";
@@ -106,7 +106,7 @@ export default function Podcasts() {
       <Animated.View style={tabFade}>
         {started.length ? (
           <View style={{ marginTop: 24 }}>
-            <SectionHead title={PODCAST_LIST_TITLES.continue} onOpen={() => openPodcastList("continue")} />
+            <SectionHead title={PODCAST_LIST_TITLES.continue} />
             <Shelf>
               {started.map((e) => (
                 <ContinueCard key={e.id} episode={e} width={continueWidth} />
@@ -116,7 +116,7 @@ export default function Podcasts() {
         ) : null}
         {groups.length ? (
           <View style={{ marginTop: 24 }}>
-            <SectionHead title={PODCAST_LIST_TITLES.new} count={newEpisodes.data?.total ?? 0} onOpen={() => openPodcastList("new")} />
+            <SectionHead title={PODCAST_LIST_TITLES.new} count={newEpisodes.data?.total ?? 0} onOpen={openNewEpisodes} />
             {groups.slice(0, PODCAST_SECTION_SIZE).map((g) => (
               <EpisodeRow key={g.episode.id} episode={g.episode} showThumb newCount={g.count} />
             ))}
@@ -149,6 +149,7 @@ export default function Podcasts() {
           }
         />
         {tabbed ? <TextTabs options={PODCAST_TABS} value={tab} onPick={pick} /> : null}
+        <OfflineNote />
         {browsing ? (
           <View style={{ paddingTop: 12, paddingBottom: 6 }}>
             <SearchPill value={query} onChangeText={setQuery} placeholder="Search podcasts or paste a feed link" autoFocus={focusBox} links />

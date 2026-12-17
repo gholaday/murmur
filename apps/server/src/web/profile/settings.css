@@ -7,6 +7,8 @@
 .card-box { background: var(--surface); border-radius: var(--radius); padding: 4px 16px; }
 .card-box + .card-box { margin-top: 12px; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--line); }
+/* Two actions on one row (a person: Reset password, Remove). */
+.set-group .setting-actions { display: flex; flex-shrink: 0; margin-right: -10px; }
 .setting:last-child,
 .setting:has(+ dialog:last-child),
 .setting:has(+ .error + dialog:last-child) { border-bottom: 0; }
@@ -42,9 +44,13 @@
 button.setting-link { width: 100%; text-align: left; color: inherit; font: inherit; }
 button.setting-link:disabled { opacity: 0.5; cursor: default; }
 /* A row's action is accent text with its icon, not a pill: Rescan, Change, Export. */
-.set-group .setting > .btn { background: transparent; color: var(--accent); padding: 0 10px; margin-right: -10px; height: 40px; }
-.set-group .setting > .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.set-group .setting > .btn.btn-danger { color: var(--danger); }
+.set-group .setting > .btn,
+.set-group .setting-actions > .btn { background: transparent; color: var(--accent); padding: 0 10px; height: 40px; }
+.set-group .setting > .btn { margin-right: -10px; }
+.set-group .setting > .btn:hover:not(:disabled),
+.set-group .setting-actions > .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.set-group .setting > .btn.btn-danger,
+.set-group .setting-actions > .btn.btn-danger { color: var(--danger); }
 .set-group .setting > .btn .i { width: 18px; height: 18px; }
 .set-group .setting-sub + .setting-sub { margin-top: 2px; }
 .set-group .setting { padding-block: 8px; }

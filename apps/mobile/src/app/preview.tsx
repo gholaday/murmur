@@ -28,6 +28,7 @@ import { Description, Text } from "@/components/ui";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/data";
 import { refreshAfterSubscribe, useHasDirectory } from "@/lib/directory";
+import { selectHaptic } from "@/lib/haptics";
 import { fonts, useTheme } from "@/theme";
 
 type Item = "top" | "heading" | "empty" | "morelike" | PodcastPreviewEpisode;
@@ -78,6 +79,7 @@ export default function PreviewScreen() {
   const artwork = art || preview.artworkUrl;
 
   const subscribe = async () => {
+    selectHaptic();
     setBusy(true);
     try {
       const show = await api<PodcastSummary>(apiPaths.podcasts, { method: "POST", body: { feedUrl: preview.feedUrl } });
@@ -149,7 +151,7 @@ export default function PreviewScreen() {
               </Reanimated.View>
             ) : item === "empty" ? (
               <Reanimated.View style={tabFade}>
-                <Empty>No episodes.</Empty>
+                <Empty title="No episodes yet">New episodes show up here once the feed has them.</Empty>
               </Reanimated.View>
             ) : (
               <Reanimated.View style={[{ paddingHorizontal: PAD }, tabFade]}>

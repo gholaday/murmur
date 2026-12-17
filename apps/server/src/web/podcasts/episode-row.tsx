@@ -11,7 +11,7 @@ import { Cover } from "../cover";
 import { BookmarkIcon, EnhancedIcon, PlayedIcon, QueueAddIcon } from "../icons";
 import { IconButton, RoundPlay } from "../ui";
 import { episodeToPlayable, usePlayerControls, usePlayerSelect, usePosition } from "../player/engine";
-import { setFinished } from "../progress";
+import { setFinished, setPosition } from "../progress";
 
 /** An episode's play state, for its Play and time: played, where it's up to, and what a tap does. */
 export function useEpisodePlay(episode: EpisodeWithShow) {
@@ -168,6 +168,7 @@ export function EpisodeActions({
     current,
     played,
     finished: !!episode.progress?.finished,
+    position: episode.progress?.positionSec,
     dur,
     onChanged,
   });
@@ -221,17 +222,17 @@ export function EpisodeToggleButtons({
 /** Adding an episode to the queue (or taking it out) and marking it played (or not), with a toast for each. */
 export function useEpisodeToggles(
   episodeId: string,
-  { current, played, finished, dur, onChanged }: { current: boolean; played: boolean; finished: boolean; dur: number; onChanged?: () => void },
+  { current, played, finished, dur, position = 0, onChanged }: { current: boolean; played: boolean; finished: boolean; dur: number; /** Where it was, for Undo. */ position?: number; onChanged?: () => void },
 ) {
   const player = usePlayerControls();
   const queued = usePlayerSelect((s) => s.isWaiting({ itemType: "episode", itemId: episodeId }));
   const [busy, setBusy] = useState(false);
 
-  const run = async (fn: () => Promise<unknown>, done: string) => {
+  const run = async (fn: () => Promise<unknown>, done: string, undo?: () => Promise<unknown>) => {
     setBusy(true);
     try {
       await fn();
-      toast(done);
+      toast(done, undo ? { duration: 5000, action: { label: "Undo", onClick: () => void undo().then(onChanged, (err: unknown) => toast.error(errorText(err))) } } : undefined);
       onChanged?.();
     } catch (err) {
       toast.error(errorText(err));
@@ -246,12 +247,17 @@ export function useEpisodeToggles(
       : run(() => player.addToUpNext({ itemType: "episode", itemId: episodeId }, "last"), "Added to queue");
 
   const togglePlayed = () =>
-    run(async () => {
-      const next = current ? !played : !finished;
-      // The player saves the one it has loaded; the refresh after this waits for either save.
-      if (current) await player.markCurrent(next);
-      else await setFinished("episode", episodeId, dur, next);
-    }, finished ? "Marked as unplayed" : "Marked as played");
+    run(
+      async () => {
+        const next = current ? !played : !finished;
+        // The player saves the one it has loaded; the refresh after this waits for either save.
+        if (current) await player.markCurrent(next);
+        else await setFinished("episode", episodeId, dur, next);
+      },
+      finished ? "Marked as unplayed" : "Marked as played",
+      // Undo puts a mis-tapped one back where it was; not for the one loaded, which the player owns.
+      !current && !finished ? () => setPosition("episode", episodeId, dur, position) : undefined,
+    );
 
   return { queued, busy, toggleQueue, togglePlayed };
 }

@@ -175,9 +175,10 @@ export const STILL_CARD_WIDTH = 220;
 
 /**
  * A card in Continue watching or Next episodes: the still with how far you are, the movie or
- * show, and which episode with the time left on the right. Tapping it plays.
+ * show, and which episode with the time left on the right. Tapping it plays. `width` for a grid of
+ * them; a shelf's are STILL_CARD_WIDTH.
  */
-export function StillCard({ card }: { card: WatchCard }) {
+export function StillCard({ card, width = STILL_CARD_WIDTH }: { card: WatchCard; width?: number }) {
   const position = card.progress && !card.progress.finished ? card.progress.positionSec : 0;
   const left = position > 0 ? timeLeft(card.durationSec, position) : null;
   const episode = card.kind === "episode";
@@ -190,7 +191,7 @@ export function StillCard({ card }: { card: WatchCard }) {
       onAccessibilityAction={menu.show}
       onPress={() => openVideoPlayer(episode ? { kind: "episode", id: card.id, showId: card.showId! } : { kind: "movie", id: card.id })}
       onLongPress={withLongPressHaptic(menu.show)}
-      style={({ pressed }) => ({ width: STILL_CARD_WIDTH, gap: 8, opacity: pressed ? 0.75 : 1 })}
+      style={({ pressed }) => ({ width, gap: 8, opacity: pressed ? 0.75 : 1 })}
     >
       {menu.shown ? (
         <WatchActions kind={episode ? "show" : "movie"} id={episode ? card.showId! : card.id} title={card.title} open={menu.open} onClose={menu.close} onIdle={menu.idle} />

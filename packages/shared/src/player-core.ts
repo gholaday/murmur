@@ -21,6 +21,7 @@ import {
   type PlayRef,
   SAVE_EVERY_MS,
   type SkipSettings,
+  SLEEP_FADE_MS,
   type SleepTimer,
 } from "./player";
 import {
@@ -207,6 +208,11 @@ export interface PlayerMedia {
   pause(): void;
   seekTo(inFileSec: number): void;
   setRate(rate: number): void;
+  /**
+   * Scales the volume for the sleep timer's fade: 1 is as set, 0 silent. Applied on top of the
+   * listener's own volume and kept across files; a platform without it just stops without a fade.
+   */
+  setFade?(level: number): void;
   /** Starts a spare player loading this song; false when there's no spare (while casting). */
   preload(it: Playable): boolean;
   /** Plays the spare player's song at once and makes it the current player (the gapless hand-over); false if it holds none. */
@@ -498,9 +504,12 @@ export function createPlayerCore(platform: PlayerPlatform) {
     if (hold && holdEnded(hold, position)) stayHere();
     if (playing && now - lastSaved > SAVE_EVERY_MS) void save();
     const sl = state.sleep;
-    if (sl.mode === "chapter" && position >= sl.endSec - 0.3) {
-      media.pause();
-      set({ sleep: { mode: "off" } });
+    if (sl.mode === "chapter") {
+      // The last moment is scaled by speed, so a fast listen still lands in it between ticks.
+      if (position >= sl.endSec - 0.3 * state.speed) {
+        media.pause();
+        setSleep({ mode: "off" });
+      } else fadeTo(((sl.endSec - position) / state.speed) * 1000);
     }
   }
 
@@ -537,11 +546,13 @@ export function createPlayerCore(platform: PlayerPlatform) {
     if (it.type === "track") {
       void save();
       // "End of song" on the sleep timer stops here rather than going on.
-      if (state.sleep.mode === "chapter") return set({ sleep: { mode: "off" } });
+      if (state.sleep.mode === "chapter") return setSleep({ mode: "off" });
       return playNext(nextIndex(state.upNext, state.repeat, true));
     }
     if (!finishSaved) void save(true);
     finishSaved = false;
+    // "End of chapter/episode" stops here too, when the end came before a tick caught it.
+    if (state.sleep.mode === "chapter") return setSleep({ mode: "off" });
     // A book ends there; nothing starts on its own. An episode goes on down Up Next (repeat is for songs).
     if (it.type === "episode") playNext(nextIndex(state.upNext, "off", true));
   }
@@ -586,7 +597,8 @@ export function createPlayerCore(platform: PlayerPlatform) {
       counted = false;
       setPosition(0);
       // "End of song" was for the one that just ended; a plain timer carries on.
-      set({ item: it, speed: 1, error: null, ...(state.sleep.mode === "chapter" ? { sleep: { mode: "off" } as const } : {}) });
+      set({ item: it, speed: 1, error: null });
+      if (state.sleep.mode === "chapter") setSleep({ mode: "off" });
       platform.setJson(NOW_PLAYING_KEY, { itemType: it.type, itemId: it.id } satisfies SavedPlace);
       platform.itemShown?.(it);
     } else {
@@ -886,7 +898,7 @@ export function createPlayerCore(platform: PlayerPlatform) {
     }
     // "End of chapter" follows you to the chapter you land in.
     const chapter = it.chapters[chapterAt(it.chapters, t)];
-    if (state.sleep.mode === "chapter" && it.chapters.length > 1 && chapter) set({ sleep: { mode: "chapter", endSec: chapter.endSec } });
+    if (state.sleep.mode === "chapter" && it.chapters.length > 1 && chapter) set({ sleep: { ...state.sleep, endSec: chapter.endSec } });
     // While playing, progress saves every few seconds anyway; paused, nothing else would keep it.
     if (!state.playing) void save(false, false);
   }
@@ -931,16 +943,35 @@ export function createPlayerCore(platform: PlayerPlatform) {
   }
 
   let sleepTimer: ReturnType<typeof setInterval> | null = null;
+  let fade = 1;
+  /** The volume eases out over the timer's last SLEEP_FADE_MS, from the time left until it stops. */
+  function fadeTo(leftMs: number) {
+    const level = Math.max(0, Math.min(1, leftMs / SLEEP_FADE_MS));
+    // Small steps are skipped, but full volume and silence always land.
+    if (level === fade || (Math.abs(level - fade) < 0.02 && level !== 1 && level !== 0)) return;
+    fade = level;
+    media.setFade?.(level);
+  }
   function setSleep(s: SleepTimer) {
     set({ sleep: s });
     if (sleepTimer) clearInterval(sleepTimer);
     sleepTimer = null;
+    // Off, a new choice or more time: back to full volume, the fade starting again near the end.
+    fadeTo(Infinity);
     if (s.mode !== "timer") return;
     sleepTimer = setInterval(() => {
-      if (Date.now() < s.endsAt) return;
+      const left = s.endsAt - Date.now();
+      if (left > 0) return fadeTo(left);
       media.pause();
       setSleep({ mode: "off" });
-    }, 1000);
+    }, 250);
+  }
+  /** "+5 minutes" while a timer runs: pushes its end back. */
+  function addSleepMinutes(minutes: number) {
+    const s = state.sleep;
+    if (s.mode !== "timer") return;
+    platform.haptic?.();
+    setSleep({ mode: "timer", endsAt: Math.max(s.endsAt, Date.now()) + minutes * 60_000 });
   }
 
   function setSkip(s: SkipSettings) {
@@ -1037,6 +1068,7 @@ export function createPlayerCore(platform: PlayerPlatform) {
     chapterStep,
     setSpeed,
     setSleep,
+    addSleepMinutes,
     setSkip,
     markCurrent,
     stop,

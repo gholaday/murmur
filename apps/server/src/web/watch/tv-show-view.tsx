@@ -13,6 +13,7 @@ import {
   percentDone,
   plural,
   seasonName,
+  showResumes,
   type ShowDetail,
   timeLeft,
   type VideoEpisode,
@@ -63,7 +64,7 @@ function EpisodeRow({ e, onMark }: { e: VideoEpisode; onMark: (e: VideoEpisode, 
   );
 }
 
-/** A show: poster, Resume on the next episode, a tab per season and its episodes. */
+/** A show: poster, Continue on the next episode, a tab per season and its episodes. */
 export function TvShowView({ show }: { show: ShowDetail }) {
   const router = useRouter();
   const leave = useLeave();
@@ -90,6 +91,7 @@ export function TvShowView({ show }: { show: ShowDetail }) {
   const heroArt = backdropSrc ?? posterSrc ?? (firstStill ? apiPaths.videoStillUrl(firstStill.id, firstStill.stillHash!, "small") : null);
   const facts = [show.year, plural(show.seasons, "season"), plural(show.episodes, "episode")].filter(Boolean) as string[];
   const upNextPosition = upNext?.progress && !upNext.progress.finished ? upNext.progress.positionSec : 0;
+  const resuming = showResumes(show);
   // Play is always there: with everything watched it starts the show again from its first episode.
   const toPlay = upNext ?? all[0] ?? null;
   const qualityShown = useQualityShown(toPlay?.file ?? null);
@@ -141,7 +143,7 @@ export function TvShowView({ show }: { show: ShowDetail }) {
                 toPlay ? (
                   <RoundPlay
                     playing={false}
-                    label={`${upNextPosition > 0 ? "Resume" : "Play"} ${episodeLabel(toPlay.season, toPlay.episode)}`}
+                    label={`${resuming ? "Continue" : "Play"} ${episodeLabel(toPlay.season, toPlay.episode)}`}
                     onClick={() => router.push(playHref("episode", toPlay.id, undefined, quality))}
                     progress={upNextPosition > 0 ? percentDone(upNextPosition, toPlay.durationSec) : null}
                   />
@@ -185,7 +187,7 @@ export function TvShowView({ show }: { show: ShowDetail }) {
         ) : (
           <h2 className="section-title">{seasonName(season)}</h2>
         )}
-        <div>
+        <div key={season} className="view-fade">
           {episodes.map((e) => (
             <EpisodeRow key={e.id} e={e} onMark={(ep, done) => mark([ep], done, episodeLabel(ep.season, ep.episode))} />
           ))}
@@ -203,7 +205,7 @@ export function TvShowView({ show }: { show: ShowDetail }) {
             title={show.title}
             after={leave("/watch?tab=shows")}
             watched={watchedAll}
-            resume={!watchedAll && all.some((e) => e.progress)}
+            resume={resuming}
             playHref={playHref}
             load={async () => show}
             edit={setEditing}

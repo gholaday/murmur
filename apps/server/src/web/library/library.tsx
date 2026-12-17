@@ -2,7 +2,6 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { toast } from "../toast";
 import {
   apiPaths,
   BOOK_SECTION_TITLES,
@@ -26,23 +25,18 @@ import {
   storageKeys,
   shelfSub,
 } from "@murmur/shared/client";
-import { api } from "../api";
 import { type Firsts, More, usePaged } from "../paged";
 import { CardsSkeleton, GroupsSkeleton } from "../skeletons";
-import { CustomizeIcon, FilterIcon } from "../icons";
+import { FilterIcon } from "../icons";
 import { BookActions } from "../book/book-actions";
 import { ChoiceSheet } from "../sheet";
-import { DragHandle, reorder, useSortable } from "../sortable";
-import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, SectionTitle, useSavedChoice } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, scrollUnderTabs, SectionTitle, useSavedChoice } from "../ui";
 import { BookCard, ContinueCard } from "./book-card";
 import { LibraryTitle } from "./library-title";
 import { PlayNextList } from "./play-next-list";
 import { SelectionProvider } from "./selection";
 
 type Tab = "books" | "authors" | "series" | "finished";
-
-/** Customize (reordering and hiding Home's shelves) is hidden for now; the mode stays for when it's back. */
-const SHOW_CUSTOMIZE = false;
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "books", label: "Home" },
@@ -108,39 +102,34 @@ export function Library(props: LibraryProps) {
 const bookId = (b: BookSummary) => b.id;
 const groupName = (g: BookGroup) => g.name;
 
-function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: savedSections }: LibraryProps) {
+function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections }: LibraryProps) {
   const pathname = usePathname();
   const params = useSearchParams();
   const tab = (params.get("tab") as Tab | null) ?? "books";
   const author = params.get("author");
   const series = params.get("series");
   const shelfParam = params.get("shelf");
-  const shelf = shelfParam && shelfParam in SHELF_TITLES ? (shelfParam as ShelfId) : null;
+  // Continue listening has no full list.
+  const shelf = shelfParam && shelfParam !== "continue" && shelfParam in SHELF_TITLES ? (shelfParam as ShelfId) : null;
   const allBooks = shelfParam === "all";
   const [sort, setSort] = useSavedChoice<Sort>(storageKeys.librarySort, "added", BOOK_SORTS);
   const [sortOpen, setSortOpen] = useState(false);
-  const [sections, setSections] = useState(savedSections);
-  const [customizing, setCustomizing] = useState(false);
-
-  // Shown at once; put back if the server doesn't take it.
-  const saveSections = (next: BookSection[]) => {
-    const previous = sections;
-    setSections(next);
-    api(apiPaths.prefs, { method: "PUT", body: { bookSections: next } }).catch((err: unknown) => {
-      toast.error(err instanceof Error ? err.message : "Couldn't save the layout.");
-      setSections(previous);
-    });
-  };
 
   const go =(next: Record<string, string | null>) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
     const qs = p.toString();
     // Every view loads its own list, so the page itself isn't fetched again; Next keeps
-    // useSearchParams in step with pushState.
-    window.history.pushState(null, "", qs ? `${pathname}?${qs}` : pathname);
-    // A shelf, author or series opens like a new page, at the top. Tab switches stay put.
-    if (next.shelf || next.author || next.series) window.scrollTo(0, 0);
+    // useSearchParams in step with pushState. A shelf, author or series opens like a new page, at
+    // the top, and Back returns from it; a tab switch replaces the address, so Back leaves the page.
+    const url = qs ? `${pathname}?${qs}` : pathname;
+    if (next.shelf || next.author || next.series) {
+      window.history.pushState(null, "", url);
+      window.scrollTo(0, 0);
+    } else {
+      scrollUnderTabs();
+      window.history.replaceState(null, "", url);
+    }
   };
 
   const { shelves } = home;
@@ -179,29 +168,13 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
     <div className="library-head">
       <div className="page-head">
         <LibraryTitle current="books" />
-        <div className="head-actions">
-          {/* While Customize is hidden, its Done still shows once the empty state's Customize opens it. */}
-          {(SHOW_CUSTOMIZE || customizing) && tab === "books" && home.total > 0 ? (
-            <IconButton
-              label={customizing ? "Done customizing" : "Customize"}
-              tone={customizing ? "filled" : undefined}
-              on={customizing}
-              onClick={() => setCustomizing((c) => !c)}
-            >
-              <CustomizeIcon />
-            </IconButton>
-          ) : null}
-        </div>
       </div>
       <Chips kind="tabs" label="Library view">
         {TABS.map((t) => (
           <Chip
             key={t.id}
             selected={tab === t.id}
-            onClick={() => {
-              setCustomizing(false);
-              go({ tab: t.id === "books" ? null : t.id });
-            }}
+            onClick={() => go({ tab: t.id === "books" ? null : t.id })}
           >
             {t.label}
           </Chip>
@@ -273,7 +246,9 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
     return (
       <SelectionProvider key={`${author}:${series}`} books={shown} more={grid.more} loadAll={grid.loadAll}>
         <NestedHead title={author ?? series ?? ""} sub={series ? list[0]?.author : null} />
-        {series ? (
+        {grid.total === 0 ? (
+          <EmptyState>No books here.</EmptyState>
+        ) : series ? (
           <div className="grid">
             {shown.map((b) => (
               <BookCard key={b.id} book={b} sub={b.seriesPosition !== null ? `Book ${b.seriesPosition}` : b.author} />
@@ -298,15 +273,23 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
                 </ScrollRow>
               </section>
             ))}
-            {standalone.length ? (
+            {standalone.length && groups.length ? (
               <section className="section">
-                {groups.length ? <SectionTitle title="Standalone" /> : null}
+                <SectionTitle title="Standalone" />
                 <ScrollRow>
                   {sortBooks(standalone, "title").map((b) => (
                     <BookCard key={b.id} book={b} sub={null} />
                   ))}
                 </ScrollRow>
               </section>
+            ) : standalone.length ? (
+              // No series: the author's books fill the page as a grid, as in the app.
+              <div className="grid section">
+                {sortBooks(standalone, "title").map((b) => (
+                  <BookCard key={b.id} book={b} sub={null} />
+                ))}
+                {gridTail}
+              </div>
             ) : null}
           </>
         )}
@@ -339,7 +322,7 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
   const shown: BookSummary[] = (() => {
     const lists =
       tab === "books"
-        ? sections.filter((s) => !s.hidden && s.id !== "continue").map((s) => (s.id === "all" ? topBooks : shelves[s.id]))
+        ? sections.filter((s) => s.id !== "continue").map((s) => (s.id === "all" ? topBooks : shelves[s.id]))
         : tab === "finished"
           ? [grid.items]
           : groups.items.map((g) => g.books);
@@ -357,21 +340,7 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
       <div key={tab} className="view-fade">
           {tab === "books" ? (
             <>
-              <BookSections
-                sections={sections}
-                customizing={customizing}
-                onChange={saveSections}
-                onOpen={(id) => go({ shelf: id })}
-                body={sectionBody}
-                titleOf={titleOf}
-              />
-              {!customizing && sections.every((s) => s.hidden) ? (
-                <EmptyState title="Everything here is hidden">
-                  <button type="button" className="btn" onClick={() => setCustomizing(true)}>
-                    Customize
-                  </button>
-                </EmptyState>
-              ) : null}
+              <BookSections sections={sections} onOpen={(id) => (id === "continue" ? undefined : () => go({ shelf: id }))} body={sectionBody} titleOf={titleOf} />
             </>
           ) : null}
 
@@ -384,6 +353,9 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
                 </GroupGrid>
               ))
             : null}
+          {tab === "authors" && !groups.more && !groups.failed && groups.items.length === 0 ? (
+            <EmptyState title="No authors yet">Books with an author show up here.</EmptyState>
+          ) : null}
 
           {tab === "series" ? (
             home.hasSeries ? (
@@ -403,7 +375,7 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
                 );
               })
             ) : (
-              <EmptyState>No series yet.</EmptyState>
+              <EmptyState title="No series yet">Books in a series show up here.</EmptyState>
             )
           ) : null}
 
@@ -415,7 +387,7 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
 
           {tab === "finished" ? (
             grid.total === 0 ? (
-              <EmptyState>No finished books yet.</EmptyState>
+              <EmptyState title="No finished books yet">Books you finish show up here.</EmptyState>
             ) : (
               <div className="grid section">
                 {grid.items.map((b) => (
@@ -430,67 +402,32 @@ function LibraryView({ home, firsts, groupFirsts, emptyReason, today, sections: 
   );
 }
 
-/**
- * The Books tab's sections in your order. Customizing doesn't swap in another view: the
- * same sections stay put, hidden and empty ones slide open, and each heading fades in a hide
- * button and a handle to drag it into order.
- */
+/** The Books tab's sections in your saved order. One with nothing in it folds away. */
 function BookSections({
   sections,
-  customizing,
-  onChange,
   onOpen,
   body,
   titleOf,
 }: {
   sections: BookSection[];
-  customizing: boolean;
-  onChange: (next: BookSection[]) => void;
-  onOpen: (id: BookSectionId) => void;
+  /** The heading opening its full list; none for a shelf without one. */
+  onOpen: (id: BookSectionId) => (() => void) | undefined;
   body: (id: BookSectionId) => React.ReactNode;
   /** More like names its book. */
   titleOf: (id: BookSectionId) => string;
 }) {
-  const sortable = useSortable((from, to) => onChange(reorder(sections, from, to)));
-
   return (
-    <div ref={sortable.listRef} className={sortable.sorting ? "sorting" : undefined}>
-      {sections.map((s, i) => {
-        const title = titleOf(s.id);
-        const row = sortable.rowProps(i);
-        // A hidden section's cards are only needed while customizing, where they slide open on Show.
-        const cards = s.hidden && !customizing ? null : body(s.id);
-        const shown = customizing || (!s.hidden && cards !== null);
+    <div>
+      {sections.map((s) => {
+        const cards = body(s.id);
         return (
-          <section
-            key={s.id}
-            data-row
-            className={`book-section ${shown ? "" : "collapsed"} ${s.hidden ? "is-hidden" : ""} ${row.className}`}
-            style={row.style}
-            inert={!shown}
-          >
+          <section key={s.id} className={`book-section ${cards === null ? "collapsed" : ""}`} inert={cards === null}>
             <div className="book-section-inner">
               <div className="section-head">
-                <SectionTitle
-                  title={title}
-                  onOpen={() => {
-                    if (!customizing) onOpen(s.id);
-                  }}
-                />
-                <div className={`customize-actions ${customizing ? "" : "off"}`} inert={!customizing}>
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    aria-label={`${s.hidden ? "Show" : "Hide"} ${title}`}
-                    onClick={() => onChange(sections.map((o) => (o.id === s.id ? { ...o, hidden: !o.hidden } : o)))}
-                  >
-                    {s.hidden ? "Show" : "Hide"}
-                  </button>
-                  <DragHandle label={title} {...sortable.handleProps(i)} />
-                </div>
+                <SectionTitle title={titleOf(s.id)} onOpen={onOpen(s.id)} />
               </div>
-              <div className={`section-body ${s.hidden ? "collapsed" : ""}`}>
-                <div className="section-body-inner">{cards ?? <div className="muted small">Nothing here right now.</div>}</div>
+              <div className="section-body">
+                <div className="section-body-inner">{cards}</div>
               </div>
             </div>
           </section>

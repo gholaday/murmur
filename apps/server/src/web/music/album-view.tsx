@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   albumCover,
+  apiPaths,
+  errorText,
+  type TrackDto,
   albumDiscs,
   type AlbumDetail,
   albumFacts,
@@ -20,7 +23,9 @@ import {
 } from "@murmur/shared/client";
 import { useAdmin } from "../admin";
 import { Cover } from "../cover";
-import { MoreIcon, PauseIcon, PlayIcon } from "../icons";
+import { MoreIcon, PauseIcon, PlayIcon, ShuffleIcon } from "../icons";
+import { api } from "../api";
+import { toast } from "../toast";
 import { Credit } from "./credit";
 import { MixerBars } from "../mixer";
 import { BackRow, HeroActions, HeroBar, IconButton, RoundPlay, SectionTitle } from "../ui";
@@ -81,7 +86,7 @@ export function AlbumView({ album }: { album: AlbumDetail }) {
               ))}
             </div>
             <HeroActions
-              play={<RoundPlay playing={from && playing} label={from ? (playing ? "Pause" : "Resume") : `Play ${album.title}`} onClick={onPlay} />}
+              play={<RoundPlay playing={from && playing} label={from ? (playing ? "Pause" : "Continue") : `Play ${album.title}`} onClick={onPlay} />}
               end={<AddButton size={24} target={{ kind: "album", album, tracks: album.tracks }} />}
               onMore={() => setMenu(true)}
             />
@@ -144,6 +149,25 @@ export function ArtistView({ artist }: { artist: ArtistDetail }) {
   const p = usePlayerControls();
   const [menu, setMenu] = useState(false);
   const [photo, setPhoto] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const from = usePlayerSelect((s) => s.isPlayingFrom("artist", artist.id));
+  const playing = usePlayerSelect((s) => from && s.playing);
+  const shuffleOn = usePlayerSelect((s) => s.shuffle);
+  // Every song of theirs is fetched when pressed: the page itself only lists their albums.
+  const start = async (shuffle: boolean) => {
+    if (from && !shuffle) return p.toggle();
+    setLoading(true);
+    try {
+      const tracks = await api<TrackDto[]>(apiPaths.artistTracks(artist.id));
+      if (shuffle) p.shuffleTo(true);
+      p.playMusic({ kind: "artist", refId: artist.id, title: artist.name, tracks }, -1);
+      p.openPlayer();
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <>
@@ -157,6 +181,18 @@ export function ArtistView({ artist }: { artist: ArtistDetail }) {
         <div style={{ minWidth: 0 }}>
           <h1 className="page-title">{artist.name}</h1>
           <div className="page-sub">{artistSub(artist)}</div>
+          {/* Play plays everything of theirs; Shuffle beside it turns shuffle on and plays. */}
+          <div className="artist-actions">
+            <RoundPlay
+              playing={playing}
+              loading={loading}
+              label={from ? (playing ? "Pause" : "Continue") : `Play ${artist.name}`}
+              onClick={() => void start(false)}
+            />
+            <IconButton label={`Shuffle ${artist.name}`} tone="dim" on={from && shuffleOn} onClick={() => void start(true)}>
+              <ShuffleIcon />
+            </IconButton>
+          </div>
         </div>
       </div>
       <MenuSheet

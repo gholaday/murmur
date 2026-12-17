@@ -243,7 +243,7 @@ export default function ShowScreen() {
                 ) : shownTab === "unplayed" ? (
                   <Empty title="No unplayed episodes">You&apos;re all caught up.</Empty>
                 ) : (
-                  <Empty>No episodes.</Empty>
+                  <Empty title="No episodes yet">New episodes show up here once the feed has them.</Empty>
                 )}
               </Reanimated.View>
             ) : item === "morelike" ? (

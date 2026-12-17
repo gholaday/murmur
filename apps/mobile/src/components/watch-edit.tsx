@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { apiPaths, changedFields, errorText, pastStart, showEpisodes, showPlayEpisode, type WatchArtOption, type WatchMatchResult } from "@murmur/shared/client";
+import { apiPaths, changedFields, errorText, resumes, showEpisodes, showPlayEpisode, showResumes, type WatchArtOption, type WatchMatchResult } from "@murmur/shared/client";
 import { api, uploadImage } from "@/lib/api";
 import { selectHaptic } from "@/lib/haptics";
 import { useIsAdmin } from "@/lib/session";
@@ -38,7 +38,7 @@ const useCanMatch = () => !!useHealth().data?.watch?.tmdb;
 
 /**
  * A movie or show's menu, the same from a poster's long press and the page's ⋯ (like the web's):
- * Play or Resume and watched, then for admins Edit and Match.
+ * Play or Continue and watched, then for admins Edit and Match.
  */
 export function WatchActions({
   kind,
@@ -60,7 +60,7 @@ export function WatchActions({
 }) {
   const admin = useIsAdmin();
   const canMatch = useCanMatch();
-  // The details, for Resume, watched and Edit; already cached on the page itself.
+  // The details, for Continue, watched and Edit; already cached on the page itself.
   const movie = useMovie(kind === "movie" ? id : undefined).data;
   const show = useShow(kind === "show" ? id : undefined).data;
   const [editing, setEditing] = useState<WatchEditTab | null>(null);
@@ -71,14 +71,14 @@ export function WatchActions({
   let watched = false;
   let items: WatchMark[] = [];
   if (movie) {
-    resume = pastStart(movie.progress && !movie.progress.finished ? movie.progress.positionSec : 0);
+    resume = resumes(movie.progress);
     watched = !!movie.progress?.finished;
     play = () => openVideoPlayer({ kind: "movie", id });
     items = [{ id, durationSec: movie.durationSec, progress: movie.progress }];
   } else if (show) {
     const all = showEpisodes(show);
     const next = showPlayEpisode(show);
-    resume = !!next && pastStart(next.progress && !next.progress.finished ? next.progress.positionSec : 0);
+    resume = showResumes(show);
     watched = all.length > 0 && all.every((e) => e.progress?.finished);
     if (next) play = () => openVideoPlayer({ kind: "episode", id: next.id, showId: id });
     items = all.map((e) => ({ id: e.id, durationSec: e.durationSec, progress: e.progress }));
@@ -92,7 +92,7 @@ export function WatchActions({
   return (
     <>
       <Sheet open={open} onClose={onClose} title={title}>
-        <SheetItem label={resume ? "Resume" : "Play"} disabled={!play} onPress={then(() => play?.())} />
+        <SheetItem label={resume ? "Continue" : "Play"} disabled={!play} onPress={then(() => play?.())} />
         <SheetItem
           label={watched ? "Mark as not watched" : "Mark as watched"}
           disabled={!item}

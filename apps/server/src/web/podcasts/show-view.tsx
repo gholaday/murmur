@@ -29,7 +29,7 @@ import { Chip, Chips, Description, EmptyState, HeroBar, IconButton, SearchBox } 
 import { Sheet, SheetItem } from "../sheet";
 import { EpisodeRow } from "./episode-row";
 import { MenuSheet } from "../card-menu";
-import { PodcastMenuItems, UnsubscribeSheet } from "./podcast-menu";
+import { MarkAllPlayedSheet, PodcastMenuItems, UnsubscribeSheet } from "./podcast-menu";
 
 /** A quiet check on the cover's top right corner says you're subscribed; it asks before unsubscribing. */
 function SubscribedCheck({ onClick }: { onClick: () => void }) {
@@ -62,7 +62,7 @@ export function ShowView({
 }) {
   const router = useRouter();
   const [oldestFirst, setOldestFirst] = useState(false);
-  const [sheet, setSheet] = useState<null | "menu" | "unsubscribe" | "sort">(null);
+  const [sheet, setSheet] = useState<null | "menu" | "unsubscribe" | "played" | "sort">(null);
   const [tabPicked, setTab] = useState<ShowTab>(initialTab);
   const player = usePlayerControls();
   const bookmarks = usePodcastBookmarks(podcast.id, firstBookmarks);
@@ -197,7 +197,7 @@ export function ShowView({
         ) : tab === "unplayed" ? (
           <EmptyState title="No unplayed episodes">You're all caught up.</EmptyState>
         ) : (
-          <EmptyState>No episodes.</EmptyState>
+          <EmptyState title="No episodes yet">New episodes show up here once the feed has them.</EmptyState>
         )
       ) : (
         <div>
@@ -230,8 +230,9 @@ export function ShowView({
         open={sheet === "menu"}
         onClose={() => setSheet(null)}
         title={podcast.title}
-        items={(choose) => <PodcastMenuItems podcast={podcast} choose={choose} unsubscribe={() => setSheet("unsubscribe")} />}
+        items={(choose) => <PodcastMenuItems podcast={podcast} choose={choose} markAll={() => setSheet("played")} unsubscribe={() => setSheet("unsubscribe")} />}
       />
+      <MarkAllPlayedSheet podcast={podcast} open={sheet === "played"} onClose={() => setSheet(null)} />
       {/* Replaced, not pushed: Back mustn't return to a show you've left. */}
       <UnsubscribeSheet podcast={podcast} open={sheet === "unsubscribe"} onClose={() => setSheet(null)} after={() => router.replace("/podcasts")} />
     </>

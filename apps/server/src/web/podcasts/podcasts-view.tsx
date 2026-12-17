@@ -26,7 +26,7 @@ import { Cover } from "../cover";
 import { Mixer } from "../mixer";
 import { useNowPlaying } from "../player/engine";
 import { FilterIcon, PlusIcon } from "../icons";
-import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, SectionTitle, StickyHead } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, scrollUnderTabs, SectionTitle, StickyHead } from "../ui";
 import { ChoiceSheet } from "../sheet";
 import { BrowseView } from "./browse";
 import { PodcastCardMenu } from "./podcast-menu";
@@ -98,13 +98,14 @@ export function PodcastsView({
   const [focusBox, setFocusBox] = useState(false);
   const refresh = () => router.refresh();
   const listParam = params.get("list");
-  const list = listParam && listParam in PODCAST_LIST_TITLES ? (listParam as PodcastListId) : null;
+  const list = listParam === "new" ? listParam : null;
   const tab = tabFrom(params.get("tab"));
   const newList = usePaged<EpisodeWithShow>(list === "new" ? apiPaths.newEpisodeList : null, episodeId, ROW_PAGE, {
     [apiPaths.newEpisodeList]: newEpisodes,
   });
   const switchTab = (next: PodcastTab) => {
     setFocusBox(false);
+    scrollUnderTabs();
     window.history.replaceState(null, "", next === "home" ? pathname : `${pathname}?tab=${next}`);
   };
   const addPodcast = () => {
@@ -132,20 +133,13 @@ export function PodcastsView({
     />
   );
 
-  // A section's full list, opened from its heading.
+  // New episodes' full list, opened from its heading. Continue listening has none.
   if (list) {
-    const count = list === "continue" ? continueEpisodes.length : (newList.total ?? newEpisodes.total);
     return (
       <>
         <NestedHead title={PODCAST_LIST_TITLES[list]} fallback="/podcasts" />
-        {count === 0 ? (
-          <EmptyState>Nothing here right now.</EmptyState>
-        ) : list === "continue" ? (
-          <div>
-            {continueEpisodes.map((e) => (
-              <EpisodeRow key={e.id} episode={e} showThumb onChanged={refresh} />
-            ))}
-          </div>
+        {(newList.total ?? newEpisodes.total) === 0 ? (
+          <EmptyState title="Nothing new">New episodes from your shows will show here.</EmptyState>
         ) : (
           <div>
             {newList.items.map((e) => (
@@ -218,7 +212,7 @@ export function PodcastsView({
             {continueEpisodes.length ? (
               <section className="section">
                 <div className="section-head">
-                  <SectionTitle title={PODCAST_LIST_TITLES.continue} onOpen={() => open("continue")} />
+                  <SectionTitle title={PODCAST_LIST_TITLES.continue} />
                 </div>
                 <ScrollRow className="row-scroll pod-continue-row">
                   {continueEpisodes.map((e) => (

@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { apiPaths, BROWSE_TOP_SIZE, errorText, PODCAST_GENRES, type PodcastSearchResult, type PodcastSummary, plural } from "@murmur/shared/client";
 import { api } from "@/lib/api";
 import { type BoxFound, refreshAfterSubscribe, useBoxResults, useBrowse, useMoreLike } from "@/lib/directory";
-import { withLongPressHaptic } from "@/lib/haptics";
+import { selectHaptic, withLongPressHaptic } from "@/lib/haptics";
 import { fonts, useTheme } from "@/theme";
 import { Cover } from "./cover";
 import { CheckIcon, HeartIcon } from "./icons";
@@ -46,6 +46,7 @@ export function DirectoryProvider({ children }: { children: React.ReactNode }) {
   const followedId = (s: PodcastSearchResult) => followed[s.feedUrl] ?? s.subscribedId;
 
   const subscribe = async (s: PodcastSearchResult) => {
+    selectHaptic();
     setBusy(s.feedUrl);
     try {
       const podcast = await api<PodcastSummary>(apiPaths.podcasts, { method: "POST", body: { feedUrl: s.feedUrl } });

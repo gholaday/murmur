@@ -24,7 +24,9 @@ export function Cover({
   large?: boolean;
 }) {
   const style = { "--tint": color ?? FALLBACK_TINT.artwork } as React.CSSProperties;
-  if (src) return <CoverImage key={src} src={src} className={className} style={style} />;
+  // A picture that won't load (a show's directory artwork gone, say) gets the tile instead.
+  const [failed, setFailed] = useState<string | null>(null);
+  if (src && failed !== src) return <CoverImage key={src} src={src} className={className} style={style} onFail={() => setFailed(src)} />;
   return (
     <div className={`cover cover-fallback ${large ? "cover-fallback-large" : ""} ${className}`} style={style} aria-hidden="true">
       <span className="cover-fallback-title">{title}</span>
@@ -34,11 +36,16 @@ export function Cover({
 }
 
 /** Fades in once loaded. Images already in the cache, or loaded before hydration, show at once. */
-function CoverImage({ src, className, style }: { src: string; className: string; style: React.CSSProperties }) {
+function CoverImage({ src, className, style, onFail }: { src: string; className: string; style: React.CSSProperties; onFail: () => void }) {
   const ref = useRef<HTMLImageElement>(null);
   const [pending, setPending] = useState(false);
   useLayoutEffect(() => {
-    if (ref.current && !ref.current.complete) setPending(true);
+    const img = ref.current;
+    if (!img) return;
+    if (!img.complete) setPending(true);
+    // Failed before hydration, so onError never ran here.
+    else if (img.naturalWidth === 0) onFail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <img
@@ -50,7 +57,7 @@ function CoverImage({ src, className, style }: { src: string; className: string;
       loading="lazy"
       decoding="async"
       onLoad={() => setPending(false)}
-      onError={() => setPending(false)}
+      onError={onFail}
     />
   );
 }

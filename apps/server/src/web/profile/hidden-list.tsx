@@ -19,7 +19,7 @@ export function HiddenList() {
     api<HiddenDto>(apiPaths.hidden).then(setHidden, (err: unknown) => setFailed(errorText(err)));
   }, []);
 
-  if (failed) return <EmptyState>{failed}</EmptyState>;
+  if (failed) return <EmptyState title="Couldn't load what's hidden">{failed}</EmptyState>;
   if (!hidden) return null;
   const sections = ORDER.filter((s) => hidden[s].length);
   if (!sections.length) return <EmptyState title="Nothing hidden" />;

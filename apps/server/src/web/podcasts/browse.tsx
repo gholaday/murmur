@@ -21,8 +21,8 @@ import {
 import { api } from "../api";
 import { CardMenu, MenuItem } from "../card-menu";
 import { Cover } from "../cover";
-import { CheckIcon, CloseIcon, HeartIcon, SearchIcon } from "../icons";
-import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, SectionTitle } from "../ui";
+import { CheckIcon, CloseIcon, HeartIcon, SearchIcon, UploadIcon } from "../icons";
+import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, SectionTitle, Setting, SettingSub } from "../ui";
 
 /**
  * Browse: finding shows to follow. Every show here (a search result, a chart entry, a suggestion)
@@ -445,13 +445,14 @@ export function useOpmlImport() {
   return { busy, importOpml };
 }
 
-/** Import a list of shows from another app, or export yours. */
-const OpmlButtons = memo(function OpmlButtons() {
+/** "Import from another app": a settings row that reads another app's OPML export. On first run and in You > Podcasts. */
+export function OpmlImportRow() {
   const { busy, importOpml } = useOpmlImport();
   return (
-    <div className="dir-opml">
+    <Setting title="Import from another app" sub={<SettingSub>An OPML file, from its export</SettingSub>}>
       <label className="btn" aria-disabled={busy || undefined}>
-        Import OPML
+        <UploadIcon size={18} />
+        Import
         <input
           type="file"
           accept=".opml,.xml,text/xml,application/xml"
@@ -464,12 +465,9 @@ const OpmlButtons = memo(function OpmlButtons() {
           }}
         />
       </label>
-      <a className="btn" href={apiPaths.podcastsOpml} download="murmur-podcasts.opml">
-        Export OPML
-      </a>
-    </div>
+    </Setting>
   );
-});
+}
 
 /**
  * Top shows: the top 50 overall or in one category, picked with text tabs. The category is kept
@@ -599,7 +597,6 @@ export function BrowseView({ initialQuery, focus }: { initialQuery: string; focu
       {/* Kept while searching, so clearing the box brings the shelves back as they were. */}
       <div hidden={searching}>
         <BrowseHome />
-        <OpmlButtons />
       </div>
     </DirectoryProvider>
   );

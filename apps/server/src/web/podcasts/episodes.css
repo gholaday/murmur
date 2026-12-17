@@ -81,6 +81,3 @@ a.episode-show:hover { color: var(--accent); }
 @media (min-width: 600px) { .dir-genres { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
 .dir-genre { display: flex; align-items: center; height: 64px; padding: 0 16px; border-radius: var(--radius); background: var(--surface); font-size: 15px; font-weight: 700; color: var(--text); }
 .dir-genre:hover { background: var(--surface-2); }
-.dir-opml { display: flex; gap: 8px; margin: 28px 0 8px; }
-.dir-opml .btn { flex: 1; }
-@media (min-width: 600px) { .dir-opml .btn { flex: none; } }

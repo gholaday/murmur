@@ -10,6 +10,7 @@ import { Cover } from "./cover";
 import { CloseIcon, PlayIcon } from "./icons";
 import { PAD } from "./library";
 import { ListMeta } from "./listening";
+import { openPlaylist, playlistSource } from "./playlists";
 import { BottomMiniPlayer } from "./mini-player";
 import { BackRow, Empty, SectionTitle, useBottomPad, useTopInset } from "./page";
 import { ConfirmSheet, RemoveDownloadSheet } from "./sheet";
@@ -181,8 +182,8 @@ function describe(d: Download) {
         sub: "Playlist",
         // Its size counts only the songs it fetched; the others are saved with their albums or on their own.
         kind: plural(p.tracks.length, "song"),
-        open: () => router.push(`/playlist/${p.id}`),
-        play: () => playMusic({ kind: "playlist", refId: p.id, title: p.name, tracks: p.tracks }, 0),
+        open: () => openPlaylist(p.id),
+        play: () => playMusic(playlistSource(p), 0),
       };
     }
     case "track":
@@ -232,7 +233,7 @@ function DownloadRow({ download, onRemove }: { download: Download; onRemove: () 
         : d.type === "album"
           ? isPlayingFrom(s, "album", d.album.id)
           : d.type === "playlist"
-            ? isPlayingFrom(s, "playlist", d.playlist.id)
+            ? isPlayingFrom(s, playlistSource(d.playlist).kind, d.playlist.id)
             : d.type === "track" && isCurrent(s, "track", d.track.id),
   );
   // Music says what it is too: "Album, 13 songs, 118 MB".

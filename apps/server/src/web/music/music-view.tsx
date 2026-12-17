@@ -40,7 +40,7 @@ import { type MusicSource, usePlayerControls, usePlayerSelect } from "../player/
 import { GroupGrid } from "../library/library";
 import { LibraryTitle } from "../library/library-title";
 import { Sheet, SheetItem } from "../sheet";
-import { Chip, Chips, EmptyState, IconButton, ScrollRow, SectionTitle, useSavedChoice } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, scrollUnderTabs, SectionTitle, useSavedChoice } from "../ui";
 import { AlbumCardMenu } from "./album-menu";
 import { NewPlaylistButton, PlaylistCard } from "./playlist-view";
 import { SongRow } from "./song-row";
@@ -125,69 +125,79 @@ export function ArtistCard({ artist }: { artist: ArtistSummary }) {
   );
 }
 
-/** The Home chip: Jump back in, On repeat, More like the last album and its artist, and New albums. A shelf with nothing to show is left out. */
-function MusicHome({ home }: { home: MusicHomeDto }) {
+/** Music Home's shelves. Most open their full list (`?list=`) from the heading; Jump back in doesn't. */
+type MusicShelfId = "jump" | "repeat" | "like-album" | "like-artist" | "new";
+type MusicShelf = { id: MusicShelfId; title: string; count?: number; noun?: string; row: React.ReactNode; full?: React.ReactNode };
+
+/** Jump back in, On repeat, More like the last album and its artist, and New albums; one with nothing to show is left out. */
+function useMusicShelves(home: MusicHomeDto): MusicShelf[] {
   const player = usePlayerControls();
-  // Five rows show; picking one queues all of them (up to 25) from that song on.
-  const onRepeat = home.onRepeat.slice(0, ON_REPEAT_ROWS);
   const onRepeatSource: MusicSource = { kind: "songs", refId: null, title: "On repeat", tracks: home.onRepeat };
+  const songs = (tracks: typeof home.onRepeat) => (
+    <div className="list">
+      {tracks.map((t, i) => (
+        <SongRow key={t.id} track={t} onPlay={() => player.playMusic(onRepeatSource, i)} />
+      ))}
+    </div>
+  );
+  const jump = home.jumpBackIn.map((i) =>
+    i.kind === "album" ? <AlbumCard key={`a-${i.album.id}`} album={i.album} /> : <PlaylistCard key={`p-${i.playlist.id}`} playlist={i.playlist} />,
+  );
   const likeAlbum = home.moreLikeAlbum?.items.length ? home.moreLikeAlbum : null;
   const likeArtist = home.moreLikeArtist?.items.length ? home.moreLikeArtist : null;
-  if (!home.jumpBackIn.length && !onRepeat.length && !likeAlbum && !likeArtist && !home.newAlbums.length) {
-    return <EmptyState>Play something and it shows up here.</EmptyState>;
-  }
+  const albums = (list: AlbumSummary[]) => list.map((a) => <AlbumCard key={a.id} album={a} />);
+  const shelves: Array<MusicShelf | null> = [
+    home.jumpBackIn.length ? { id: "jump", title: "Jump back in", row: <ScrollRow>{jump}</ScrollRow> } : null,
+    // Five rows show; picking one queues all of them (up to 25) from that song on.
+    home.onRepeat.length ? { id: "repeat", title: "On repeat", row: songs(home.onRepeat.slice(0, ON_REPEAT_ROWS)), full: songs(home.onRepeat) } : null,
+    likeAlbum
+      ? { id: "like-album", title: likeAlbum.title, row: <ScrollRow>{albums(likeAlbum.items)}</ScrollRow>, full: <div className="grid">{albums(likeAlbum.items)}</div> }
+      : null,
+    likeArtist
+      ? {
+          id: "like-artist",
+          title: likeArtist.title,
+          row: (
+            <ScrollRow>
+              {likeArtist.items.map((a) => (
+                <ArtistCard key={a.id} artist={a} />
+              ))}
+            </ScrollRow>
+          ),
+          full: (
+            <div className="grid">
+              {likeArtist.items.map((a) => (
+                <ArtistCard key={a.id} artist={a} />
+              ))}
+            </div>
+          ),
+        }
+      : null,
+    home.newAlbums.length
+      ? {
+          id: "new",
+          title: "New albums",
+          count: home.newAlbums.length,
+          noun: "new album",
+          row: <ScrollRow>{albums(home.newAlbums)}</ScrollRow>,
+          full: <div className="grid">{albums(home.newAlbums)}</div>,
+        }
+      : null,
+  ];
+  return shelves.filter((s) => s !== null);
+}
+
+/** The Home chip: the shelves, a heading opening its full list where it has one. */
+function MusicHome({ shelves, onOpen }: { shelves: MusicShelf[]; onOpen: (id: MusicShelfId) => void }) {
+  if (!shelves.length) return <EmptyState title="Nothing played yet">Play something and it shows up here.</EmptyState>;
   return (
     <>
-      {home.jumpBackIn.length ? (
-        <section className="section" style={{ marginTop: 0 }}>
-          <SectionTitle title="Jump back in" />
-          <ScrollRow>
-            {home.jumpBackIn.map((i) =>
-              i.kind === "album" ? <AlbumCard key={`a-${i.album.id}`} album={i.album} /> : <PlaylistCard key={`p-${i.playlist.id}`} playlist={i.playlist} />,
-            )}
-          </ScrollRow>
+      {shelves.map((s, i) => (
+        <section key={s.id} className="section" style={i === 0 ? { marginTop: 0 } : undefined}>
+          <SectionTitle title={s.title} count={s.count} noun={s.noun} onOpen={s.full ? () => onOpen(s.id) : undefined} />
+          {s.row}
         </section>
-      ) : null}
-      {onRepeat.length ? (
-        <section className="section">
-          <SectionTitle title="On repeat" />
-          <div className="list">
-            {onRepeat.map((t, i) => (
-              <SongRow key={t.id} track={t} onPlay={() => player.playMusic(onRepeatSource, i)} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-      {likeAlbum ? (
-        <section className="section">
-          <SectionTitle title={likeAlbum.title} />
-          <ScrollRow>
-            {likeAlbum.items.map((a) => (
-              <AlbumCard key={a.id} album={a} />
-            ))}
-          </ScrollRow>
-        </section>
-      ) : null}
-      {likeArtist ? (
-        <section className="section">
-          <SectionTitle title={likeArtist.title} />
-          <ScrollRow>
-            {likeArtist.items.map((a) => (
-              <ArtistCard key={a.id} artist={a} />
-            ))}
-          </ScrollRow>
-        </section>
-      ) : null}
-      {home.newAlbums.length ? (
-        <section className="section">
-          <SectionTitle title="New albums" count={home.newAlbums.length} noun="new album" />
-          <ScrollRow>
-            {home.newAlbums.map((a) => (
-              <AlbumCard key={a.id} album={a} />
-            ))}
-          </ScrollRow>
-        </section>
-      ) : null}
+      ))}
     </>
   );
 }
@@ -217,13 +227,17 @@ export function MusicView({
   const router = useRouter();
   // The tab is the address's, not state: Back restores a page as it was first loaded, so a page
   // opened on Playlists and switched to Home would come back on Playlists.
-  const tab = musicTabFrom(useSearchParams().get("tab") ?? undefined);
+  const params = useSearchParams();
+  const tab = musicTabFrom(params.get("tab") ?? undefined);
+  const shelves = useMusicShelves(home);
+  const openShelf = shelves.find((s) => s.full && s.id === params.get("list")) ?? null;
   const [sort, setSort] = useAlbumSort();
   const [show, setShow] = useAlbumShow();
   const [filterOpen, setFilterOpen] = useState(false);
 
   const switchTab = (next: MusicTab) => {
     // Next keeps useSearchParams in step with replaceState, without asking the server again.
+    scrollUnderTabs();
     window.history.replaceState(null, "", next === "home" ? pathname : `${pathname}?tab=${next}`);
   };
 
@@ -242,6 +256,20 @@ export function MusicView({
       </>
     );
   }
+
+  // A shelf's full list opens like a new page, at the top, and Back returns to Home.
+  if (openShelf) {
+    return (
+      <>
+        <NestedHead title={openShelf.title} fallback={pathname} />
+        <div className="view-fade">{openShelf.full}</div>
+      </>
+    );
+  }
+  const openList = (id: MusicShelfId) => {
+    window.history.pushState(null, "", `${pathname}?list=${id}`);
+    window.scrollTo(0, 0);
+  };
 
   return (
     <>
@@ -272,10 +300,12 @@ export function MusicView({
 
       <div key={tab} className="view-fade" style={{ marginTop: 16 }}>
         {tab === "home" ? (
-          <MusicHome home={home} />
+          <MusicHome shelves={shelves} onOpen={openList} />
         ) : tab === "albums" ? (
           show === "liked" && albums.total === 0 ? (
             <EmptyState title="No liked albums">Like an album from its + to find it here.</EmptyState>
+          ) : albums.total === 0 ? (
+            <EmptyState title="No albums yet">Albums show up here once the scan finds them.</EmptyState>
           ) : (
             <div key={show} className="grid view-fade">
               {albums.items.map((a) => (
@@ -288,7 +318,7 @@ export function MusicView({
           )
         ) : tab === "artists" ? (
           artists.total === 0 ? (
-            <EmptyState>Nothing here yet.</EmptyState>
+            <EmptyState title="No artists yet">Artists show up here once the scan finds them.</EmptyState>
           ) : (
             <>
               {artists.items.map((a) => (
@@ -314,7 +344,7 @@ export function MusicView({
                 <PlaylistCard key={p.id} playlist={p} />
               ))}
             </div>
-            {playlists.length ? null : <EmptyState>Make a playlist, then add songs to it from the + on any song.</EmptyState>}
+            {playlists.length ? null : <EmptyState title="No playlists yet">Make a playlist, then add songs to it from the + on any song.</EmptyState>}
           </>
         )}
       </div>

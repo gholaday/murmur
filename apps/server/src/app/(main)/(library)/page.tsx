@@ -23,7 +23,7 @@ export default async function LibraryPage() {
   // Play next is dragged into order, so it comes whole.
   const firstOf = (list: Parameters<typeof bookList>[1]) =>
     [apiPaths.bookList(list), pageOf(bookList(books, list), (b) => b.id, "", list.shelf === "playnext" ? MAX_PAGE : FIRST_CARDS)] as const;
-  const firsts = Object.fromEntries([firstOf({ sort: "added" }), firstOf({ finished: true }), ...SHELF_IDS.map((shelf) => firstOf({ shelf, day: today }))]);
+  const firsts = Object.fromEntries([firstOf({ sort: "added" }), firstOf({ finished: true }), ...SHELF_IDS.filter((shelf) => shelf !== "continue").map((shelf) => firstOf({ shelf, day: today }))]);
   const groupFirsts = Object.fromEntries(
     (["author", "series"] as const).map((by) => [apiPaths.bookGroups(by), pageOf(bookGroups(books, by), (g) => g.name, "", FIRST_GROUPS)]),
   );

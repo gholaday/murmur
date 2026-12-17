@@ -23,8 +23,8 @@ import {
   type ScanKind,
 } from "@murmur/shared/client";
 import { api } from "../api";
-import { AppIcon, ChevronIcon, CopyIcon, DownloadIcon, UploadIcon } from "../icons";
-import { useOpmlImport } from "../podcasts/browse";
+import { AppIcon, ChevronIcon, CopyIcon, DownloadIcon } from "../icons";
+import { OpmlImportRow } from "../podcasts/browse";
 import { Setting, SettingsGroup, SettingSub, SwitchRow } from "../ui";
 
 /** How often the library step checks on a scan that's running. */
@@ -219,26 +219,9 @@ function TabsStep({ tabs, books, music, watch }: { tabs: UserPrefs["tabs"]; book
 }
 
 function PodcastsStep({ following, onFind }: { following: number; onFind: () => void }) {
-  const { busy, importOpml } = useOpmlImport();
   return (
     <SettingsGroup>
-      <Setting title="Import from another app" sub={<SettingSub>An OPML file, from its export</SettingSub>}>
-        <label className="btn" aria-disabled={busy || undefined}>
-          <UploadIcon size={18} />
-          Import
-          <input
-            type="file"
-            accept=".opml,.xml,text/xml,application/xml"
-            className="sr-only"
-            disabled={busy}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) void importOpml(f);
-            }}
-          />
-        </label>
-      </Setting>
+      <OpmlImportRow />
       <button type="button" className="setting setting-link" onClick={onFind}>
         <span className="setting-text">
           <span className="setting-title">Find shows</span>

@@ -14,13 +14,13 @@ import {
   scanStatusText,
   stepLabel,
 } from "@murmur/shared/client";
-import { finishOnboarding, importOpml, saveTabPrefs, useBooks, useMusicSummary, usePodcasts, useTabPrefs } from "@/lib/data";
+import { finishOnboarding, saveTabPrefs, useBooks, useMusicSummary, usePodcasts, useTabPrefs } from "@/lib/data";
 import { useSession } from "@/lib/session";
 import { useMovies, useShows, useWatchHome } from "@/lib/watch";
 import { fonts, useTheme } from "@/theme";
-import { AppIcon, UploadIcon } from "./icons";
+import { AppIcon } from "./icons";
 import { PAD } from "./library";
-import { Group, OnOffRow, RowAction, ScanBar, SetRow, Sub, useFolders, useLibraryAdmin, Value } from "./settings";
+import { Group, OnOffRow, OpmlImportRow, ScanBar, SetRow, Sub, useFolders, useLibraryAdmin, Value } from "./settings";
 import { FadeIn } from "./skeleton";
 import { toast } from "./toast";
 import { Button, Caption, Text } from "./ui";
@@ -163,22 +163,10 @@ function TabsStep() {
 }
 
 function PodcastsStep({ onFind }: { onFind: () => void }) {
-  const t = useTheme();
   const following = usePodcasts().data?.length ?? 0;
-  const [busy, setBusy] = useState(false);
   return (
     <Group>
-      <SetRow title="Import from another app" sub="An OPML file, from its export">
-        <RowAction
-          label="Import"
-          icon={<UploadIcon size={18} color={t.accent} />}
-          disabled={busy}
-          onPress={() => {
-            setBusy(true);
-            void importOpml().finally(() => setBusy(false));
-          }}
-        />
-      </SetRow>
+      <OpmlImportRow />
       <SetRow title="Find shows" sub={following ? `Following ${plural(following, "show")}` : "Top charts and search"} onPress={onFind}>
         <Value />
       </SetRow>

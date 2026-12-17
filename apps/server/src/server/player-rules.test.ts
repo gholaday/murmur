@@ -31,7 +31,8 @@ it("falls back to the default skip settings when the saved ones don't make sense
 
 it("labels the sleep timer", () => {
   expect(sleepLabel({ mode: "off" }, 0)).toBe("Sleep");
-  expect(sleepLabel({ mode: "chapter", endSec: 100 }, 0)).toBe("Chapter end");
+  expect(sleepLabel({ mode: "chapter", endSec: 100 }, 0)).toBe("End of chapter");
+  expect(sleepLabel({ mode: "chapter", endSec: 100, what: "book" }, 0)).toBe("End of book");
   expect(sleepLabel({ mode: "timer", endsAt: 90_000 }, 0)).toBe("1:30");
   expect(sleepLabel({ mode: "timer", endsAt: 0 }, 5000)).toBe("0:00"); // never negative
 });

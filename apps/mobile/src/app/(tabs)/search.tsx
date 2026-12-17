@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, type GestureResponderEvent, Pressable, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { apiPaths, hasKind, ROW_PAGE, type SearchKind, type SearchResultsDto, type TrackDto } from "@murmur/shared/client";
+import { apiPaths, hasKind, plural, ROW_PAGE, type SearchKind, type SearchResultsDto, type TrackDto } from "@murmur/shared/client";
 import { BookCard } from "@/components/book-card";
 import { EpisodeRow } from "@/components/episode-row";
 import { ChevronIcon, CloseIcon } from "@/components/icons";
-import { GAP, gridRows, openGroup, PAD, Shelf, useGridWidth, useShelfWidth } from "@/components/library";
+import { GAP, gridRows, openGroup, PAD, SectionHead, Shelf, useGridWidth, useShelfWidth } from "@/components/library";
 import { AlbumCard, ArtistCard, SongRow, SongSheet } from "@/components/music";
-import { Empty, PageTitle, SectionTitle, useTopInset } from "@/components/page";
+import { Empty, OfflineNote, PageTitle, SectionTitle, useTopInset } from "@/components/page";
 import { ShowCard } from "@/components/podcasts";
 import { SearchPill } from "@/components/search-pill";
 import { useKeyboardHeight } from "@/components/sheet";
@@ -40,7 +40,7 @@ type Row =
   | { type: "shelf"; key: string; cards: Card[] }
   | { type: "grid"; key: string; cards: Card[] }
   | { type: "stills"; key: string; cards: SearchResultsDto["tvEpisodes"] }
-  | { type: "name"; key: string; name: string; open: () => void }
+  | { type: "name"; key: string; name: string; books: number; open: () => void }
   | { type: "episode"; key: string; episode: SearchResultsDto["episodes"][number] }
   | { type: "song"; key: string; track: TrackDto };
 
@@ -49,7 +49,7 @@ type Item = "empty" | Row;
 
 /**
  * Search everywhere: the box at the top, which stays put while the results scroll, then a tab for
- * each kind that's shown, then groups of hits, each opening its own tab with See all. With the
+ * each kind that's shown, then groups of hits, each heading opening its own tab. With the
  * box empty it lists recent searches. Offline it searches what's downloaded.
  */
 export default function Search() {
@@ -102,16 +102,9 @@ export default function Search() {
 
   const empty = !q ? (
     <RecentSearches recent={recent} />
-  ) : results.pending ? (
-    <Skeleton>
-      <View style={{ marginTop: 16 }}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <ListRowBone key={i} thumb={44} />
-        ))}
-      </View>
-    </Skeleton>
-  ) : results.error ? (
-    <Empty title="Couldn't search">{results.error.message}</Empty>
+  ) : // Nothing while the first results load; they fade in.
+  results.pending ? null : results.error ? (
+    <Empty title="Couldn't search" />
   ) : (
     <Empty>{`Nothing matches "${q}".`}</Empty>
   );
@@ -129,11 +122,7 @@ export default function Search() {
         {shown.length ? (
           <TextTabs label="Search in" options={shown.map((k) => ({ id: k, label: KIND_LABELS[k] }))} value={kind} onPick={searchKind.set} gap={20} style={{ marginTop: 8 }} />
         ) : null}
-        {results.offline ? (
-          <Text variant="small" style={{ marginTop: 14 }}>
-            Showing downloaded only
-          </Text>
-        ) : null}
+        <OfflineNote />
       </View>
       <FlatList
         data={items}
@@ -163,7 +152,7 @@ export default function Search() {
           ) : (
             <FadeIn when style={[tabFade, { paddingHorizontal: PAD }]}>
               <View onTouchStart={(e) => (touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })} onTouchEnd={tapped}>
-                <ResultRow row={item} q={q} songs={data?.songs ?? []} onSongMore={setSong} />
+                <ResultRow row={item} q={q} songs={data?.songs ?? []} onSongMore={setSong} linked={kind === "all" && shown.length > 0} />
               </View>
             </FadeIn>
           )
@@ -204,10 +193,10 @@ function useRows(data: SearchResultsDto | undefined, kind: SearchKind): Row[] {
 
     group("books", "Books", "books", data.books.length, () => cards("books", data.books.map((item) => ({ kind: "book", item }))));
     group("authors", "Authors", "books", data.authors.length, () =>
-      data.authors.map((a) => ({ type: "name", key: `a:${a.name}`, name: a.name, open: () => openGroup({ author: a.name }) })),
+      data.authors.map((a) => ({ type: "name", key: `a:${a.name}`, name: a.name, books: a.books, open: () => openGroup({ author: a.name }) })),
     );
     group("series", "Series", "books", data.series.length, () =>
-      data.series.map((s) => ({ type: "name", key: `s:${s.name}`, name: s.name, open: () => openGroup({ series: s.name }) })),
+      data.series.map((s) => ({ type: "name", key: `s:${s.name}`, name: s.name, books: s.books, open: () => openGroup({ series: s.name }) })),
     );
     group("podcasts", "Podcasts", "podcasts", data.podcasts.length, () => cards("podcasts", data.podcasts.map((item) => ({ kind: "podcast", item }))));
     group("episodes", "Episodes", "podcasts", data.episodes.length, () => data.episodes.slice(0, rowCap).map((episode) => ({ type: "episode", key: `e:${episode.id}`, episode })));
@@ -220,26 +209,21 @@ function useRows(data: SearchResultsDto | undefined, kind: SearchKind): Row[] {
   }, [data, kind]);
 }
 
-function ResultRow({ row, q, songs, onSongMore }: { row: Row; q: string; songs: TrackDto[]; onSongMore: (track: TrackDto) => void }) {
+/** One row of results. On All, with tabs showing, a group's heading opens its tab. */
+function ResultRow({ row, q, songs, onSongMore, linked }: { row: Row; q: string; songs: TrackDto[]; onSongMore: (track: TrackDto) => void; linked: boolean }) {
   const t = useTheme();
   const shelfWidth = useShelfWidth();
   const gridWidth = useGridWidth();
-  const all = searchKind.useValue() === "all";
   switch (row.type) {
     case "head":
-      return (
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24, marginBottom: 12, minHeight: 28 }}>
-          <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {row.title}
-          </Text>
-          {all ? (
-            <Pressable accessibilityRole="button" hitSlop={10} onPress={() => searchKind.set(row.tab)}>
-              <Text variant="small" style={{ color: t.accent, fontSize: 14 }}>
-                See all
-              </Text>
-            </Pressable>
-          ) : null}
+      return linked ? (
+        <View style={{ marginTop: 24 }}>
+          <SectionHead title={row.title} onOpen={() => searchKind.set(row.tab)} />
         </View>
+      ) : (
+        <Text variant="heading" numberOfLines={1} style={{ marginTop: 24, marginBottom: 12 }}>
+          {row.title}
+        </Text>
       );
     case "shelf":
       return (
@@ -272,10 +256,14 @@ function ResultRow({ row, q, songs, onSongMore }: { row: Row; q: string; songs: 
           onPress={row.open}
           style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 52, borderBottomWidth: 1, borderBottomColor: t.line, opacity: pressed ? 0.7 : 1 })}
         >
-          <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {row.name}
-          </Text>
-          <View style={{ flex: 1 }} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text variant="bodyStrong" numberOfLines={1}>
+              {row.name}
+            </Text>
+            <Text variant="small" numberOfLines={1}>
+              {plural(row.books, "book")}
+            </Text>
+          </View>
           <ChevronIcon size={18} color={t.faint} />
         </Pressable>
       );

@@ -1,6 +1,6 @@
 "use client";
 
-import { chapterAt, SLEEP_MINUTES } from "@murmur/shared/client";
+import { SLEEP_EXTEND_MINUTES, SLEEP_MINUTES, sleepAtEnd } from "@murmur/shared/client";
 import { Sheet, SheetItem } from "../sheet";
 import { usePlayerControls, usePlayerSelect, usePosition } from "./engine";
 
@@ -17,18 +17,20 @@ export function SleepSheet({ open, onClose }: { open: boolean; onClose: () => vo
 export function SleepChoices({ open, onDone }: { open: boolean; onDone: () => void }) {
   const item = usePlayerSelect((p) => p.item);
   const sleep = usePlayerSelect((p) => p.sleep);
-  const { setSleep } = usePlayerControls();
+  const { setSleep, addSleepMinutes } = usePlayerControls();
   const position = usePosition(open);
   if (!item) return null;
-  const multiChapter = item.chapters.length > 1;
-  const chapter = item.chapters[chapterAt(item.chapters, position)];
+  const end = sleepAtEnd(item, position);
   const choose = (fn: () => void) => () => {
     fn();
     onDone();
   };
-  const what = item.type === "track" ? "song" : multiChapter ? "chapter" : item.type === "book" ? "book" : "episode";
   return (
     <>
+      {/* First while a timer runs, for one sleepy tap. */}
+      {sleep.mode === "timer" ? (
+        <SheetItem onClick={choose(() => addSleepMinutes(SLEEP_EXTEND_MINUTES))}>+{SLEEP_EXTEND_MINUTES} minutes</SheetItem>
+      ) : null}
       <SheetItem active={sleep.mode === "off"} onClick={choose(() => setSleep({ mode: "off" }))}>
         Off
       </SheetItem>
@@ -39,10 +41,10 @@ export function SleepChoices({ open, onDone }: { open: boolean; onDone: () => vo
       ))}
       <SheetItem
         active={sleep.mode === "chapter"}
-        disabled={!(multiChapter && chapter) && !item.durationSec}
-        onClick={choose(() => setSleep({ mode: "chapter", endSec: multiChapter && chapter ? chapter.endSec : item.durationSec }))}
+        disabled={!end.timer}
+        onClick={choose(() => end.timer && setSleep(end.timer))}
       >
-        End of {what}
+        {end.label}
       </SheetItem>
     </>
   );

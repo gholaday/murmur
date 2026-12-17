@@ -36,14 +36,33 @@ export const speedText = (v: number) => `${Number(v.toFixed(2))}×`;
 // ---------- Sleep timer ----------
 
 export const SLEEP_MINUTES = [5, 10, 15, 30, 45, 60, 90];
+/** The sleep timer eases the volume out over its last this long, so it doesn't stop dead. */
+export const SLEEP_FADE_MS = 10_000;
+/** What "+5 minutes" adds while a timer runs. */
+export const SLEEP_EXTEND_MINUTES = 5;
 
-export type SleepTimer = { mode: "off" } | { mode: "timer"; endsAt: number } | { mode: "chapter"; endSec: number };
+/** What "End of …" stops at. */
+export type SleepEnd = "chapter" | "book" | "episode" | "song";
 
-/** The sleep button's label: the time left, "Chapter end", or "Sleep" when it's off. */
+/** `chapter` mode stops at `endSec`: the end of the chapter, or of the whole item (`what`; a chapter if missing). */
+export type SleepTimer = { mode: "off" } | { mode: "timer"; endsAt: number } | { mode: "chapter"; endSec: number; what?: SleepEnd };
+
+/** The sleep button's label: the time left, "End of chapter" (or book, episode, song), or "Sleep" when it's off. */
 export function sleepLabel(sleep: SleepTimer, now: number): string {
   if (sleep.mode === "timer") return clock(Math.max(0, (sleep.endsAt - now) / 1000));
-  if (sleep.mode === "chapter") return "Chapter end";
+  if (sleep.mode === "chapter") return `End of ${sleep.what ?? "chapter"}`;
   return "Sleep";
+}
+
+/**
+ * The sheet's last choice: stop at the end of the chapter playing, or of the whole item when it has
+ * no chapters. `timer` is null when there's no end to stop at.
+ */
+export function sleepAtEnd(item: { type: PlayType; chapters: ChapterDto[]; durationSec: number }, position: number): { label: string; timer: SleepTimer | null } {
+  const chapter = item.chapters.length > 1 ? item.chapters[chapterAt(item.chapters, position)] : undefined;
+  const what: SleepEnd = item.type === "track" ? "song" : item.chapters.length > 1 ? "chapter" : item.type === "book" ? "book" : "episode";
+  const endSec = chapter ? chapter.endSec : item.durationSec;
+  return { label: `End of ${what}`, timer: endSec ? { mode: "chapter", endSec, what } : null };
 }
 
 // ---------- Chapters ----------

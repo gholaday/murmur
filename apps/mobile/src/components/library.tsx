@@ -56,7 +56,8 @@ export function Shelf({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function openShelf(id: ShelfId) {
+/** Continue listening has no full list. */
+export function openShelf(id: Exclude<ShelfId, "continue">) {
   router.push({ pathname: "/shelf", params: { id } });
 }
 
@@ -117,9 +118,9 @@ export function Group({
 }
 
 /**
- * A section heading that opens the section's full list. The name ends in "…" before its count is
- * cut; the sub line (an author) and the note ("1 finished") share the line under it, the note
- * keeping its width.
+ * A section heading that opens the section's full list; without `onOpen` (a Continue shelf) it's
+ * plain text. The name ends in "…" before its count is cut; the sub line (an author) and the note
+ * ("1 finished") share the line under it, the note keeping its width.
  */
 export function SectionHead({
   title,
@@ -132,11 +133,11 @@ export function SectionHead({
   count?: number;
   sub?: string | null;
   side?: string | null;
-  onOpen: () => void;
+  onOpen?: () => void;
 }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="link" onPress={onOpen} style={{ gap: 2, marginBottom: 12 }}>
+    <Pressable accessibilityRole={onOpen ? "link" : "header"} disabled={!onOpen} onPress={onOpen} style={{ gap: 2, marginBottom: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: 7 }}>
         <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
           {title}

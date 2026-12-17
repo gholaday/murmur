@@ -226,21 +226,23 @@ export type TextInputRef = ComponentRef<typeof TextInput>;
 /** True inside a bottom sheet, whose background matches a field's; fields there use a lighter fill. */
 export const InSheet = createContext(false);
 
+/** A text field under a caption. Without `label` the placeholder names it, like the web's lone inputs. */
 export function Field({
   label,
   style,
   ref,
   right,
   ...rest
-}: TextInputProps & { label: string; ref?: Ref<TextInputRef>; /** A button inside the field's right edge. */ right?: React.ReactNode }) {
+}: TextInputProps & { label?: string; ref?: Ref<TextInputRef>; /** A button inside the field's right edge. */ right?: React.ReactNode }) {
   const t = useTheme();
   const inSheet = useContext(InSheet);
   return (
     <View style={{ gap: 6 }}>
-      <Caption style={{ letterSpacing: 0.6 }}>{label}</Caption>
+      {label ? <Caption style={{ letterSpacing: 0.6 }}>{label}</Caption> : null}
       <View>
         <TextInput
           ref={ref}
+          accessibilityLabel={label ?? rest.placeholder}
           placeholderTextColor={t.faint}
           selectionColor={t.accent}
           {...rest}

@@ -15,7 +15,9 @@ import {
   clock,
   type EpisodeAdsDto,
   FALLBACK_TINT,
+  SLEEP_EXTEND_MINUTES,
   SLEEP_MINUTES,
+  sleepAtEnd,
   sleepLabel,
   showMarkPlayed,
   SPEEDS,
@@ -60,6 +62,7 @@ import { dragEndHaptic, selectHaptic, tapHaptic } from "@/lib/haptics";
 import { AD_MODES, adBreak, adModeFor, adPrefsStore, setShowMode, useAdDetection, useAdPrefs, type AdMode } from "@/player/ad-prefs";
 import { useCast } from "@/player/cast";
 import {
+  addSleepMinutes,
   chapterStep,
   currentMarkTarget,
   cycleRepeat,
@@ -173,6 +176,8 @@ function PlayerScreen({ item }: { item: Playable }) {
 
   const chapter = item.chapters[ci];
   const multiChapter = item.chapters.length > 1;
+  // The sleep sheet's End of …, for the chapter the bar is in.
+  const sleepEnd = sleepAtEnd(item, chapter?.startSec ?? 0);
   // An episode's chapters split the bar into segments over the whole episode; a book's bar spans
   // the current chapter, like Pocket Casts. Without chapters it's the whole item.
   const segmented = item.type === "episode" && multiChapter;
@@ -524,15 +529,19 @@ function PlayerScreen({ item }: { item: Playable }) {
       </Sheet>
 
       <Sheet open={sheet === "sleep"} onClose={() => setSheet(null)} title="Sleep timer">
+        {/* First while a timer runs, for one sleepy tap. */}
+        {p.sleep.mode === "timer" ? (
+          <SheetItem label={`+${SLEEP_EXTEND_MINUTES} minutes`} onPress={choose(() => addSleepMinutes(SLEEP_EXTEND_MINUTES))} />
+        ) : null}
         <SheetItem label="Off" active={p.sleep.mode === "off"} onPress={choose(() => setSleep({ mode: "off" }))} />
         {SLEEP_MINUTES.map((m) => (
           <SheetItem key={m} label={`${m} minutes`} onPress={choose(() => setSleep({ mode: "timer", endsAt: Date.now() + m * 60_000 }))} />
         ))}
         <SheetItem
-          label={`End of ${song ? "song" : multiChapter ? "chapter" : item.type === "book" ? "book" : "episode"}`}
+          label={sleepEnd.label}
           active={p.sleep.mode === "chapter"}
-          disabled={!(multiChapter && chapter) && !item.durationSec}
-          onPress={choose(() => setSleep({ mode: "chapter", endSec: multiChapter && chapter ? chapter.endSec : item.durationSec }))}
+          disabled={!sleepEnd.timer}
+          onPress={choose(() => sleepEnd.timer && setSleep(sleepEnd.timer))}
         />
       </Sheet>
 

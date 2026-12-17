@@ -3,7 +3,8 @@ import { useLocalSearchParams } from "expo-router";
 import { bySeriesOrder, groupBy, nextInSeriesSub, sortBooks } from "@murmur/shared/client";
 import { BookCard } from "@/components/book-card";
 import { Grid, Group, openGroup, Shelf, useGridWidth, useShelfWidth } from "@/components/library";
-import { Empty, NestedScreen, SectionTitle } from "@/components/page";
+import { Empty, NestedScreen, OfflineNote, SectionTitle } from "@/components/page";
+import { usePullRefresh } from "@/components/pull-refresh";
 import { SelectionProvider } from "@/components/selection";
 import { useBooks } from "@/lib/data";
 
@@ -13,6 +14,7 @@ export default function GroupScreen() {
   const shelfWidth = useShelfWidth();
   const { author, series } = useLocalSearchParams<{ author?: string; series?: string }>();
   const books = useBooks();
+  const refresh = usePullRefresh(books.refetch);
   const list = (books.data ?? []).filter((b) => (author ? b.author === author : b.series === series));
   const groups = author ? groupBy(list, (b) => b.series) : [];
   const standalone = author ? sortBooks(list.filter((b) => !b.series), "title") : [];
@@ -25,7 +27,8 @@ export default function GroupScreen() {
 
   return (
     <SelectionProvider books={shown}>
-      <NestedScreen title={author ?? series ?? ""} sub={series ? list[0]?.author : null}>
+      <NestedScreen title={author ?? series ?? ""} sub={series ? list[0]?.author : null} refreshControl={refresh}>
+        <OfflineNote />
         {list.length === 0 ? (
           books.isPending ? null : <Empty>No books here.</Empty>
         ) : series ? (

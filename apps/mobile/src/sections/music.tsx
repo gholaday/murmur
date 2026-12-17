@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import Animated from "react-native-reanimated";
+import { router } from "expo-router";
 import {
   ALBUM_SORTS,
   albumsByArtist,
@@ -14,9 +15,9 @@ import {
   type TrackDto,
 } from "@murmur/shared/client";
 import { FilterIcon, MusicIcon } from "@/components/icons";
-import { GAP, gridRows, Group, PAD, Shelf, useGridWidth, useShelfWidth } from "@/components/library";
+import { GAP, gridRows, Group, PAD, SectionHead, Shelf, useGridWidth, useShelfWidth } from "@/components/library";
 import { AlbumCard, AlbumsSheet, ArtistCard, openArtist, SongRow, SongSheet, useAlbumShow, useAlbumSort } from "@/components/music";
-import { Empty, LibraryTitle, SectionTitle, useTopInset } from "@/components/page";
+import { Empty, LibraryTitle, OfflineNote, SectionTitle, useTopInset } from "@/components/page";
 import { NamePlaylistSheet, NewPlaylistTile, openPlaylist, PlaylistCard } from "@/components/playlists";
 import { usePullRefresh } from "@/components/pull-refresh";
 import { CoverGridBones, ListRowBone, SectionBone, ShelfBones, Skeleton } from "@/components/skeleton";
@@ -34,8 +35,8 @@ type Item =
   // Null is the New playlist tile, first in the grid; Liked songs comes next.
   | { kind: "playlists"; key: string; playlists: (PlaylistSummary | null)[] }
   | { kind: "artist"; key: string; artist: ArtistSummary; albums: AlbumSummary[] }
-  // Home's shelves.
-  | { kind: "shelfTitle"; key: string; title: string; count?: number }
+  // Home's shelves. A title with `list` opens its full list; Jump back in has none, as on the web.
+  | { kind: "shelfTitle"; key: string; title: string; count?: number; list?: MusicShelfId }
   | { kind: "jump"; key: string; items: JumpBackItem[] }
   | { kind: "repeat"; key: string; track: TrackDto }
   | { kind: "albumShelf"; key: string; albums: AlbumSummary[] }
@@ -43,6 +44,11 @@ type Item =
 
 /** How many On repeat songs Home lists. */
 const ON_REPEAT_ROWS = 5;
+
+/** Music Home's shelves that open their whole list (/music-shelf). */
+export type MusicShelfId = "repeat" | "like-album" | "like-artist" | "new";
+
+const openMusicShelf = (id: MusicShelfId) => router.push({ pathname: "/music-shelf", params: { id } });
 
 // Defined once: an inline component here would be a new type each render.
 const RowGap = () => <View style={{ height: 18 }} />;
@@ -112,17 +118,26 @@ export function MusicSection() {
       const newAlbums = h.newAlbums ?? [];
       if (jumpBackIn.length) out.push({ kind: "shelfTitle", key: "t:jump", title: "Jump back in" }, { kind: "jump", key: "jump", items: jumpBackIn });
       if (onRepeat.length) {
-        out.push({ kind: "shelfTitle", key: "t:repeat", title: "On repeat" });
+        out.push({ kind: "shelfTitle", key: "t:repeat", title: "On repeat", list: "repeat" });
         for (const s of onRepeat) out.push({ kind: "repeat", key: `repeat:${s.id}`, track: s });
       }
       if (h.moreLikeAlbum?.items.length) {
-        out.push({ kind: "shelfTitle", key: "t:likeAlbum", title: h.moreLikeAlbum.title }, { kind: "albumShelf", key: "likeAlbum", albums: h.moreLikeAlbum.items });
+        out.push(
+          { kind: "shelfTitle", key: "t:likeAlbum", title: h.moreLikeAlbum.title, list: "like-album" },
+          { kind: "albumShelf", key: "likeAlbum", albums: h.moreLikeAlbum.items },
+        );
       }
       if (h.moreLikeArtist?.items.length) {
-        out.push({ kind: "shelfTitle", key: "t:likeArtist", title: h.moreLikeArtist.title }, { kind: "artistShelf", key: "likeArtist", artists: h.moreLikeArtist.items });
+        out.push(
+          { kind: "shelfTitle", key: "t:likeArtist", title: h.moreLikeArtist.title, list: "like-artist" },
+          { kind: "artistShelf", key: "likeArtist", artists: h.moreLikeArtist.items },
+        );
       }
       if (newAlbums.length) {
-        out.push({ kind: "shelfTitle", key: "t:new", title: "New albums", count: newAlbums.length }, { kind: "albumShelf", key: "new", albums: newAlbums });
+        out.push(
+          { kind: "shelfTitle", key: "t:new", title: "New albums", count: newAlbums.length, list: "new" },
+          { kind: "albumShelf", key: "new", albums: newAlbums },
+        );
       }
       return out;
     }
@@ -161,9 +176,11 @@ export function MusicSection() {
         }
       />
       {noFolder ? null : <TextTabs options={views} value={view} onPick={pick} />}
+      <OfflineNote />
     </View>
   );
 
+  const noPlaylists = <Empty title="No playlists yet">Make a playlist, then add songs to it from the + on any song.</Empty>;
   const empty = noFolder ? (
     <NoMusic />
   ) : pending ? (
@@ -190,13 +207,15 @@ export function MusicSection() {
   ) : current.isError ? (
     <Empty title="Couldn't load your music">{current.error.message}</Empty>
   ) : view === "playlists" ? (
-    <Empty>Make a playlist, then add songs to it from the + on any song.</Empty>
+    noPlaylists
   ) : view === "home" ? (
-    <Empty>Play something and it shows up here.</Empty>
+    <Empty title="Nothing played yet">Play something and it shows up here.</Empty>
   ) : view === "albums" && likedOnly ? (
     <Empty title="No liked albums">Like an album from its + to find it here.</Empty>
+  ) : view === "albums" ? (
+    <Empty title="No albums yet">Albums show up here once the scan finds them.</Empty>
   ) : (
-    <Empty>Nothing here yet.</Empty>
+    <Empty title="No artists yet">Artists show up here once the scan finds them.</Empty>
   );
 
   return (
@@ -211,7 +230,7 @@ export function MusicSection() {
         ListEmptyComponent={<Animated.View style={tabFade}>{empty}</Animated.View>}
         // With no playlists, the grid is just the New playlist tile, with the note under it.
         ListFooterComponent={
-          view === "playlists" && playlists.data?.length === 0 ? <Empty>Make a playlist, then add songs to it from the + on any song.</Empty> : undefined
+          view === "playlists" && playlists.data?.length === 0 ? noPlaylists : undefined
         }
         ItemSeparatorComponent={view === "albums" || view === "playlists" ? RowGap : undefined}
         windowSize={7}
@@ -239,7 +258,13 @@ export function MusicSection() {
               </Group>
             ) : item.kind === "shelfTitle" ? (
               <View style={{ marginTop: index === 0 ? -12 : 0 }}>
-                <SectionTitle title={item.title} count={item.count} />
+                {item.list ? (
+                  <View style={{ marginTop: 24 }}>
+                    <SectionHead title={item.title} count={item.count} onOpen={() => openMusicShelf(item.list!)} />
+                  </View>
+                ) : (
+                  <SectionTitle title={item.title} count={item.count} />
+                )}
               </View>
             ) : item.kind === "jump" ? (
               <Shelf>

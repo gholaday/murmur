@@ -46,7 +46,7 @@ Murmur is a self-hosted audiobook, podcast and music server with a web player an
 - Numbers: a grey count only where it's worth acting on (new, waiting, to fix), never on a list you can see in full; accent flags something new. No counts inside chips, and none next to page titles.
 - Settings live on You as text tabs (Playback, Appearance, Podcasts, Account, then Library, Users and Server for admins): flat rows under eyebrow labels, a choice shows its value and opens a sheet, on/off says On or Off.
 - Content fades in as it loads. Use a skeleton only where it matches the real layout; no spinners for page loads.
-- Motion is smooth and nothing jumps: modes like Customize fade their controls in place without reloading, and dragged rows follow the pointer while the others move aside.
+- Motion is smooth and nothing jumps: views fade in place without reloading, and dragged rows follow the pointer while the others move aside.
 - Sheets drag down to close, their backdrop fades in place, and dialogs don't close when a text-selection drag ends outside them. Ask before deleting anything the person saved.
 - Toasts come in from the top.
 - Keep main actions reachable: on long lists, stick them to the top.

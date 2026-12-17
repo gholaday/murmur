@@ -252,7 +252,9 @@ function BookLists({
           Bookmarks
         </Chip>
       </Chips>
-      {tab === "bookmarks" ? bookmarkList : <ChapterList chapters={chapters} current={chapterIndex} playing={playing} onPick={(sec) => seek(sec)} />}
+      <div key={tab} className="view-fade">
+        {tab === "bookmarks" ? bookmarkList : <ChapterList chapters={chapters} current={chapterIndex} playing={playing} onPick={(sec) => seek(sec)} />}
+      </div>
     </section>
   );
 }
@@ -295,17 +297,19 @@ function EpisodeLists({
           Bookmarks
         </Chip>
       </Chips>
-      {tab === "chapters" && chapters ? (
-        <ChapterList chapters={chapters} current={chapterIndex} playing={playing} onPick={(sec) => seek(sec)} />
-      ) : tab === "bookmarks" ? (
-        bookmarks.length ? (
-          <BookmarkRows bookmarks={bookmarks} onJump={onJump} />
+      <div key={tab} className="view-fade">
+        {tab === "chapters" && chapters ? (
+          <ChapterList chapters={chapters} current={chapterIndex} playing={playing} onPick={(sec) => seek(sec)} />
+        ) : tab === "bookmarks" ? (
+          bookmarks.length ? (
+            <BookmarkRows bookmarks={bookmarks} onJump={onJump} />
+          ) : (
+            empty
+          )
         ) : (
-          empty
-        )
-      ) : (
-        <ShowEpisodeList podcastId={podcastId} />
-      )}
+          <ShowEpisodeList podcastId={podcastId} />
+        )}
+      </div>
     </section>
   );
 }
@@ -323,6 +327,7 @@ function PanelEpisodeRow({ episode, current }: { episode: EpisodeDto; current: b
     played: finished && !current,
     finished,
     dur: episode.durationSec ?? 0,
+    position: episode.progress?.positionSec,
     onChanged: () => router.refresh(),
   });
   return (
@@ -442,6 +447,8 @@ export function FullPlayer() {
   if (!item || (!expanded && !closing)) return null;
 
   const pos = scrub ?? position;
+  // A finished book shows only Play (from the start), centred, as in the app.
+  const ended = bookFinished(item.type, item.durationSec, pos, p.playing || p.loading);
   const ci = chapterAt(item.chapters, pos);
   const chapter = item.chapters[ci];
   const multiChapter = item.chapters.length > 1;
@@ -582,7 +589,7 @@ export function FullPlayer() {
           ) : null}
         </div>
 
-        <div className="player-info-row">
+        <div className="player-info-row audio">
           <div className="player-info">
             <h1 className="player-title">
               <Marquee text={item.title} />
@@ -628,7 +635,7 @@ export function FullPlayer() {
         <>
         <PlayerScrub item={item} pos={pos} scrub={scrub} onScrub={setScrub} marks={marks} bookmarks={bookmarks} onChapterLine={() => setSheet("chapters")} />
 
-        <div className="player-controls">
+        <div className={`player-controls${ended ? " ended" : ""}`}>
           {song ? (
             <>
               <IconButton
@@ -662,7 +669,7 @@ export function FullPlayer() {
             type="button"
             className="play-btn"
             onClick={p.toggle}
-            aria-label={bookFinished(item.type, item.durationSec, pos, p.playing || p.loading) ? "Play from the start" : p.playing ? "Pause" : "Play"}
+            aria-label={ended ? "Play from the start" : p.playing ? "Pause" : "Play"}
             data-loading={p.loading || undefined}
           >
             {p.playing ? <PauseIcon size={32} /> : <PlayIcon size={32} />}

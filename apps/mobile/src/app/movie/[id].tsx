@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, type ScrollViewInstance, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { apiPaths, duration, type MovieDetail, pastStart, percentDone, resolutionLabel, timeLeft, versionLabel, type VideoQuality, type WatchPoster } from "@murmur/shared/client";
+import { apiPaths, duration, type MovieDetail, percentDone, resumes, resolutionLabel, timeLeft, versionLabel, type VideoQuality, type WatchPoster } from "@murmur/shared/client";
 import { MoreIcon, PlayedIcon } from "@/components/icons";
 import { PAD, Shelf, useShelfWidth } from "@/components/library";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { MiniHeadBar, MiniHeadSource, useMiniHead, useMiniHeadHeight } from "@/components/mini-head";
 import { Empty, NestedFallback, SectionTitle, useBackIfFocused, useBottomPad } from "@/components/page";
+import { usePullRefresh } from "@/components/pull-refresh";
 import { Card } from "@/components/settings";
 import { RemoveDownloadSheet, Sheet, SheetItem } from "@/components/sheet";
 import { HeroActions, HeroBones, HeroDownload, HeroIcon, RoundPlay } from "@/components/hero";
@@ -38,7 +39,7 @@ export default function MovieScreen() {
   return (
     <FadeIn when={waited} style={{ flex: 1 }}>
       {/* Keyed, so moving to another film from its shelves starts fresh (version, description). */}
-      <MovieView key={query.data.id} movie={query.data} />
+      <MovieView key={query.data.id} movie={query.data} refetch={query.refetch} />
     </FadeIn>
   );
 }
@@ -58,9 +59,10 @@ function MovieShelf({ title, items, current }: { title: string; items: WatchPost
   );
 }
 
-/** A movie: poster, Play or Resume, Mark watched, the description, its versions, its shelves and the file. */
-function MovieView({ movie }: { movie: MovieDetail }) {
+/** A movie: poster, Play or Continue, Mark watched, the description, its versions, its shelves and the file. */
+function MovieView({ movie, refetch }: { movie: MovieDetail; refetch: () => Promise<unknown> }) {
   const t = useTheme();
+  const refresh = usePullRefresh(refetch);
   const bottomPad = useBottomPad();
   const [sheet, setSheet] = useState<null | "menu" | "version">(null);
   const backIfHere = useBackIfFocused();
@@ -81,7 +83,7 @@ function MovieView({ movie }: { movie: MovieDetail }) {
   const finished = !!movie.progress?.finished;
   const position = movie.progress && !finished ? movie.progress.positionSec : 0;
   // Partway through: the ring around Play shows how far, and the facts lead with how long is left.
-  const inProgress = pastStart(position);
+  const inProgress = resumes(movie.progress);
   const left = timeLeft(version.durationSec, position);
   const dl = useDownload("movie", movie.id);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -110,6 +112,7 @@ function MovieView({ movie }: { movie: MovieDetail }) {
         keyboardShouldPersistTaps="handled"
         onScroll={mini.onScroll}
         scrollEventThrottle={16}
+        refreshControl={refresh}
       >
         <MiniHeadSource head={mini}>
           <WatchHero
@@ -140,7 +143,7 @@ function MovieView({ movie }: { movie: MovieDetail }) {
               play={
                 <RoundPlay
                   playing={false}
-                  label={inProgress ? `Resume, ${left}` : `Play, ${duration(version.durationSec)}`}
+                  label={inProgress ? `Continue, ${left}` : `Play, ${duration(version.durationSec)}`}
                   onPress={() =>
                     openVideoPlayer({
                       kind: "movie",

@@ -317,6 +317,18 @@ export async function getArtist(ctx: AppContext, userId: number, id: string): Pr
   return { ...toArtist(row), albums, appearsOn: appearsOn.map(toTrack) };
 }
 
+/** Every song on these albums: the albums in the order given, each in play order. */
+export function tracksOfAlbums(ctx: AppContext, userId: number, albumIds: string[]): TrackDto[] {
+  if (!albumIds.length) return [];
+  const rows = ctx.sqlite
+    .prepare(
+      `${TRACK_SELECT} AND t.album_id IN (SELECT value FROM json_each(@ids))
+       ORDER BY (SELECT key FROM json_each(@ids) WHERE value = t.album_id), ${PLAY_ORDER}`,
+    )
+    .all({ user: userId, ids: JSON.stringify(albumIds) }) as TrackRow[];
+  return rows.map(toTrack);
+}
+
 /** Songs A to Z, or those whose title, artist or album contains `q`. */
 export function listTracks(ctx: AppContext, userId: number, q: string | null): TrackDto[] {
   const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;

@@ -153,6 +153,8 @@ let pendingSeek: number | null = null;
 let awaitingSource = false;
 let autoplayAfterLoad = false;
 let rate = 1;
+/** The sleep timer's fade, 0 to 1: the volume of whichever player is playing, kept across songs. */
+let fade = 1;
 /** Until the restore seek lands the player still reports the file's start, which would reset the place to 0. */
 let seeking = false;
 /** Whether the loaded file is the phone's downloaded copy rather than the server's stream. */
@@ -211,6 +213,7 @@ const media: PlayerMedia = {
     playingLocal = !!localFor(it, idx);
     // Playback starts once the place is restored (see onStatus).
     player().replace(sourceFor(it, idx));
+    player().volume = fade;
   },
   play: () => (casting ? castPlayer.play() : player().play()),
   pause: () => (casting ? castPlayer.pause() : players && player().pause()),
@@ -219,6 +222,10 @@ const media: PlayerMedia = {
     rate = r;
     if (casting) castPlayer.setRate(r);
     else if (players) player().setPlaybackRate(r);
+  },
+  setFade(level) {
+    fade = level;
+    if (players) player().volume = level;
   },
   preload(it) {
     if (casting) return false;
@@ -242,6 +249,7 @@ const media: PlayerMedia = {
     inUse = 1 - inUse;
     playingLocal = !!localFor(it, 0);
     player().setPlaybackRate(1);
+    player().volume = fade;
     player().play();
     old.pause();
     old.replace(null);
@@ -455,6 +463,7 @@ export const {
   playAt,
   trackStep,
   toggleShuffle,
+  shuffleTo,
   cycleRepeat,
   refreshUpNext,
   addToUpNext,
@@ -472,6 +481,7 @@ export const {
   chapterStep,
   setSpeed,
   setSleep,
+  addSleepMinutes,
   setSkip,
   markCurrent,
   stop,

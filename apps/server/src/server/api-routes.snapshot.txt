@@ -50,6 +50,7 @@
 /api/music/artists/[id] GET
 /api/music/artists/[id]/photo GET POST PUT
 /api/music/artists/[id]/photo/options GET
+/api/music/artists/[id]/tracks GET
 /api/music/folders GET
 /api/music/home GET
 /api/music/liked GET
@@ -71,6 +72,7 @@
 /api/podcasts/[id] DELETE GET PATCH
 /api/podcasts/[id]/cover GET
 /api/podcasts/[id]/episodes GET
+/api/podcasts/[id]/played POST
 /api/podcasts/[id]/refresh POST
 /api/podcasts/artwork GET
 /api/podcasts/browse GET
@@ -95,7 +97,7 @@
 /api/stream/video/[id] GET HEAD
 /api/up-next GET PATCH POST PUT
 /api/users GET POST
-/api/users/[id] DELETE
+/api/users/[id] DELETE PATCH
 /api/watch GET
 /api/watch/downloads/[id] DELETE GET HEAD
 /api/watch/folders/[kind] GET

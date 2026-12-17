@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "../toast";
-import { apiPaths, type MovieDetail, type ShowDetail, showPlayEpisode } from "@murmur/shared/client";
+import { apiPaths, type MovieDetail, resumes, type ShowDetail, showPlayEpisode, showResumes } from "@murmur/shared/client";
 import { useAdmin } from "../admin";
 import { api } from "../api";
 import { CardMenu, MenuItem, MenuSep } from "../card-menu";
@@ -16,7 +16,7 @@ const detailUrl = apiPaths.watchItem;
 type PlayHref = (kind: "movie" | "episode", id: string) => string;
 
 /**
- * A movie's or show's menu, the same on its card and its page: Play or Resume and Mark as watched,
+ * A movie's or show's menu, the same on its card and its page: Play or Continue and Mark as watched,
  * then for admins Edit and Match, then Hide. `load` gives the details when an item needs them.
  */
 export function WatchMenuItems({
@@ -37,7 +37,7 @@ export function WatchMenuItems({
   /** Runs once it's hidden: its own page goes back. */
   after?: () => void;
   watched: boolean;
-  /** A movie partway through. */
+  /** Continue rather than Play, as far as the caller can tell; the details settle it. */
   resume: boolean;
   playHref: PlayHref;
   load: () => Promise<MovieDetail | ShowDetail>;
@@ -46,6 +46,20 @@ export function WatchMenuItems({
 }) {
   const router = useRouter();
   const { isAdmin, tmdb } = useAdmin();
+  // The card's guess stands until the details say, by the same rule as the app.
+  const [resumeNow, setResumeNow] = useState(resume);
+  useEffect(() => {
+    let live = true;
+    load().then(
+      (d) => live && setResumeNow(kind === "movie" ? resumes((d as MovieDetail).progress) : showResumes(d as ShowDetail)),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+    // Once per opening; `load` is a new function every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, id]);
   return (
     <>
       <MenuItem
@@ -56,7 +70,7 @@ export function WatchMenuItems({
           if (next) router.push(playHref("episode", next.id));
         })}
       >
-        {resume ? "Resume" : "Play"}
+        {resumeNow ? "Continue" : "Play"}
       </MenuItem>
       <MenuItem
         onClick={choose(async () => {

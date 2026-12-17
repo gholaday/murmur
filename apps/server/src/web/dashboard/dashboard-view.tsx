@@ -76,7 +76,11 @@ export function DashboardView() {
         ))}
       </Chips>
       {failed ? <p className="small error dash-failed">{dto ? "Couldn't refresh. These numbers may be out of date." : "Couldn't load the dashboard."}</p> : null}
-      {dto ? <Body dto={dto} /> : null}
+      {dto ? (
+        <div key={period} className="view-fade">
+          <Body dto={dto} />
+        </div>
+      ) : null}
     </div>
   );
 }

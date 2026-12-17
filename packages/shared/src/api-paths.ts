@@ -57,6 +57,8 @@ export const apiPaths = {
   artists: "/api/music/artists",
   /** ArtistDetail. */
   artist: (artistId: string) => `/api/music/artists/${artistId}`,
+  /** TrackDto[]: every song of theirs for Play and Shuffle, their albums newest first, then what they appear on. */
+  artistTracks: (artistId: string) => `/api/music/artists/${artistId}/tracks`,
   artistPhotoUrl: (artistId: string, photoHash: string, size: 200 | 600) =>
     `/api/music/artists/${artistId}/photo?size=${size}&h=${photoHash}`,
   /** TrackDto[], A to Z, or matching `q` (title, artist or album). */
@@ -168,7 +170,7 @@ export const apiPaths = {
   password: "/api/me/password",
   /** GET UserDto[], POST a new account. */
   users: "/api/users",
-  /** DELETE removes the account. */
+  /** DELETE removes the account; PATCH { newPassword } (admins) sets their password and signs them out everywhere. */
   user: (userId: number) => `/api/users/${userId}`,
   /** StatsDto. */
   stats: (q: { period: string; today: string; tz: string; year?: number | null }) =>
@@ -259,6 +261,12 @@ export const apiPaths = {
     }`,
   /** POST checks the feed now. */
   podcastRefresh: (podcastId: string) => `/api/podcasts/${podcastId}/refresh`,
+  /**
+   * POST marks every episode of the show played: { previous: ProgressItem[] }, what each changed
+   * episode was before (finished false). Undo PUTs those to `progress` with a newer updatedAt.
+   * `keep` is the episode the player has loaded, left alone because the player saves it.
+   */
+  podcastPlayed: (podcastId: string, keep?: string) => `/api/podcasts/${podcastId}/played${keep ? `?keep=${encodeURIComponent(keep)}` : ""}`,
   /** EpisodeWithShow[]: the newest across your shows. */
   newEpisodes: (limit: number) => `/api/episodes/new?limit=${limit}&short=1`,
   /** The same a page at a time (add `pagedPath`'s cursor): Page<EpisodeWithShow>, as far back as they go. */

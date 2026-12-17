@@ -408,7 +408,7 @@ export function PlaylistView({
             </div>
             {playlist.trackCount ? (
               <HeroActions
-                play={<RoundPlay playing={from && playing} label={from ? (playing ? "Pause" : "Resume") : `Play ${playlist.name}`} onClick={onPlay} />}
+                play={<RoundPlay playing={from && playing} label={from ? (playing ? "Pause" : "Continue") : `Play ${playlist.name}`} onClick={onPlay} />}
                 end={
                   liked ? null : (
                     <IconButton href={`/music/playlist/${playlist.id}/add`} label="Add songs">

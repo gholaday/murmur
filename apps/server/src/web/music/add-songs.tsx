@@ -93,7 +93,7 @@ export function AddSongsView({ playlist, trackIds }: { playlist: PlaylistSummary
         </Chips>
       )}
 
-      <section className="section">
+      <section key={q ? "search" : source} className="section view-fade">
         {!q && songs === null ? null : empty ? (
           <EmptyState>
             {q ? `No songs match "${q}".` : source === "recent" ? "Songs you play show up here." : "Songs you like show up here."}

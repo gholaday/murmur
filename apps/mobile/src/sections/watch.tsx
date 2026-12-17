@@ -1,9 +1,19 @@
 import { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
-import { type MovieSummary, percentDone, type ShowSummary, sortWatch, type WatchCard, type WatchPoster, WATCH_SORTS } from "@murmur/shared/client";
+import { router } from "expo-router";
+import {
+  type MovieSummary,
+  percentDone,
+  type ShowSummary,
+  sortWatch,
+  type WatchCard,
+  type WatchHomeDto,
+  type WatchPoster,
+  WATCH_SORTS,
+} from "@murmur/shared/client";
 import { FilterIcon } from "@/components/icons";
-import { GAP, gridRows, PAD, Shelf, useGridWidth, useShelfWidth } from "@/components/library";
-import { Empty, LibraryTitle, SectionTitle, useTopInset } from "@/components/page";
+import { GAP, gridRows, PAD, SectionHead, Shelf, useGridWidth, useShelfWidth } from "@/components/library";
+import { Empty, LibraryTitle, OfflineNote, useTopInset } from "@/components/page";
 import { usePullRefresh } from "@/components/pull-refresh";
 import { CoverGridBones, ShelfBones, Skeleton } from "@/components/skeleton";
 import Animated from "react-native-reanimated";
@@ -27,11 +37,41 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 type Row =
-  | { kind: "stills"; key: string; title: string; cards: WatchCard[] }
-  | { kind: "shelf"; key: string; title: string; items: PosterItem[] }
+  | { kind: "stills"; key: WatchShelfId; title: string; cards: WatchCard[] }
+  | { kind: "shelf"; key: WatchShelfId; title: string; items: PosterItem[] }
   | { kind: "grid"; key: string; items: PosterItem[] };
 
-const movieItem = (m: MovieSummary): PosterItem => ({
+export type WatchShelfId = "continue" | "next-episodes" | "collection" | "more-like" | "surprise" | "recent-movies" | "recent-shows";
+
+/** One of Home's shelves: stills (Continue watching, Next episodes) or posters. */
+export type WatchShelf = { id: WatchShelfId; title: string; cards?: WatchCard[]; items: PosterItem[] };
+
+/**
+ * Home's shelves in order, the same as the web's, each heading but Continue watching's opening its full list (/watch-shelf);
+ * one with nothing to show is left out. `all` are the movies and shows the posters are matched to.
+ */
+export function watchShelves(h: WatchHomeDto, all: PosterItem[]): WatchShelf[] {
+  const byKey = new Map(all.map((i) => [`${i.kind}-${i.id}`, i]));
+  const items = (posters: WatchPoster[]) => posters.flatMap((p) => byKey.get(`${p.kind}-${p.id}`) ?? []);
+  const recent = items(h.recentlyAdded);
+  // Older servers don't send these; a shelf the server couldn't build comes back empty.
+  const shelves: WatchShelf[] = [
+    { id: "continue", title: "Continue watching", cards: h.continueWatching, items: [] },
+    { id: "next-episodes", title: "Next episodes", cards: h.nextEpisodes, items: [] },
+    { id: "collection", title: "Next in the collection", items: items(h.nextInCollection ?? []) },
+    { id: "more-like", title: h.moreLike?.title ?? "", items: items(h.moreLike?.items ?? []) },
+    // Unwatched movies picked at random; the server picks again each hour.
+    { id: "surprise", title: "Surprise me", items: items(h.surprise ?? []) },
+    { id: "recent-movies", title: "Recently added movies", items: recent.filter((i) => i.kind === "movie") },
+    { id: "recent-shows", title: "Recently added shows", items: recent.filter((i) => i.kind === "show") },
+  ];
+  return shelves.filter((s) => (s.cards ?? s.items).length > 0);
+}
+
+/** Continue watching has no full list. */
+export const openWatchShelf = (id: Exclude<WatchShelfId, "continue">) => router.push({ pathname: "/watch-shelf", params: { id } });
+
+export const movieItem = (m: MovieSummary): PosterItem => ({
   kind: "movie",
   id: m.id,
   title: m.title,
@@ -43,7 +83,7 @@ const movieItem = (m: MovieSummary): PosterItem => ({
   addedAt: m.addedAt,
 });
 
-const showItem = (s: ShowSummary): PosterItem => ({
+export const showItem = (s: ShowSummary): PosterItem => ({
   kind: "show",
   id: s.id,
   title: s.title,
@@ -54,7 +94,7 @@ const showItem = (s: ShowSummary): PosterItem => ({
   addedAt: s.addedAt,
 });
 
-const open = (i: PosterItem) => (i.kind === "movie" ? openMovie(i.id) : openTvShow(i.id));
+export const openPoster = (i: PosterItem) => (i.kind === "movie" ? openMovie(i.id) : openTvShow(i.id));
 
 const RowGap = () => <View style={{ height: 18 }} />;
 
@@ -94,25 +134,9 @@ export function WatchSection() {
     if (!online) return grid(all);
     const h = home.data;
     if (!h) return [];
-    const byKey = new Map(all.map((i) => [`${i.kind}-${i.id}`, i]));
-    const items = (posters: WatchPoster[]) => posters.flatMap((p) => byKey.get(`${p.kind}-${p.id}`) ?? []);
-    const recent = items(h.recentlyAdded);
-    // Older servers don't send these; a shelf the server couldn't build comes back empty.
-    const nextInCollection = items(h.nextInCollection ?? []);
-    const moreLike = items(h.moreLike?.items ?? []);
-    const surprise = items(h.surprise ?? []);
-    const out: Row[] = [];
-    if (h.continueWatching.length) out.push({ kind: "stills", key: "continue", title: "Continue watching", cards: h.continueWatching });
-    if (h.nextEpisodes.length) out.push({ kind: "stills", key: "next", title: "Next episodes", cards: h.nextEpisodes });
-    if (nextInCollection.length) out.push({ kind: "shelf", key: "collection", title: "Next in the collection", items: nextInCollection });
-    if (h.moreLike && moreLike.length) out.push({ kind: "shelf", key: "like", title: h.moreLike.title, items: moreLike });
-    // Unwatched movies picked at random; the server picks again each hour.
-    if (surprise.length) out.push({ kind: "shelf", key: "surprise", title: "Surprise me", items: surprise });
-    const recentMovies = recent.filter((i) => i.kind === "movie");
-    const recentShows = recent.filter((i) => i.kind === "show");
-    if (recentMovies.length) out.push({ kind: "shelf", key: "movies", title: "Recently added movies", items: recentMovies });
-    if (recentShows.length) out.push({ kind: "shelf", key: "shows", title: "Recently added shows", items: recentShows });
-    return out;
+    return watchShelves(h, all).map((s): Row =>
+      s.cards ? { kind: "stills", key: s.id, title: s.title, cards: s.cards } : { kind: "shelf", key: s.id, title: s.title, items: s.items },
+    );
   }, [all, home.data, tab, online]);
 
   // No movies or shows folder on the server yet: just the title and a note.
@@ -136,6 +160,7 @@ export function WatchSection() {
         }
       />
       {noFolder ? null : <TextTabs options={TABS} value={tab} onPick={setTab} />}
+      <OfflineNote />
     </View>
   );
 
@@ -156,9 +181,8 @@ export function WatchSection() {
     </Skeleton>
   ) : failed ? (
     <Empty title="Couldn't load Watch">{failed.message}</Empty>
-  ) : !online && all.length === 0 ? (
-    <Empty title="Nothing downloaded" />
-  ) : all.length === 0 ? (
+  ) : !online && all.length === 0 ? // The offline note above says it.
+  null : all.length === 0 ? (
     <Empty title="Nothing to watch yet">Movies and shows show up here once the scan finds them.</Empty>
   ) : tab === "watched" ? (
     <Empty title="Nothing watched yet">{"Movies you finish, and shows you've seen every episode of, go here."}</Empty>
@@ -187,16 +211,16 @@ export function WatchSection() {
           row.kind === "grid" ? (
             <View style={{ flexDirection: "row", columnGap: GAP }}>
               {row.items.map((i) => (
-                <PosterCard key={`${i.kind}-${i.id}`} item={i} width={width} onPress={() => open(i)} />
+                <PosterCard key={`${i.kind}-${i.id}`} item={i} width={width} onPress={() => openPoster(i)} />
               ))}
             </View>
           ) : (
-            <View style={{ marginTop: index === 0 ? -18 : 0 }}>
-              <SectionTitle title={row.title} />
+            <View style={{ marginTop: index === 0 ? 6 : 24 }}>
+              <SectionHead title={row.title} onOpen={row.key === "continue" ? undefined : () => openWatchShelf(row.key as Exclude<WatchShelfId, "continue">)} />
               <Shelf>
                 {row.kind === "stills"
                   ? row.cards.map((c) => <StillCard key={c.id} card={c} />)
-                  : row.items.map((i) => <PosterCard key={i.id} item={i} width={shelfWidth} onPress={() => open(i)} />)}
+                  : row.items.map((i) => <PosterCard key={i.id} item={i} width={shelfWidth} onPress={() => openPoster(i)} />)}
               </Shelf>
             </View>
           )}

@@ -44,6 +44,7 @@ import {
 } from "@murmur/shared/client";
 import { absolute, api, authHeaders } from "@/lib/api";
 import {
+  importOpml,
   keys,
   saveAutoplayNext,
   saveExplicitShows,
@@ -64,7 +65,7 @@ import { useMovies, useShows, useWatchHome } from "@/lib/watch";
 import { AD_MODES, adPrefsStore, useAdDetection, useAdPrefs } from "@/player/ad-prefs";
 import { setSkip, usePlayerSelect } from "@/player/engine";
 import { fonts, setThemeMode, useTheme, useThemeMode } from "@/theme";
-import { ChevronIcon, DownloadIcon, PlusIcon, RefreshIcon } from "./icons";
+import { ChevronIcon, DownloadIcon, PlusIcon, RefreshIcon, UploadIcon } from "./icons";
 import { ConfirmSheet, Sheet, SheetItem } from "./sheet";
 import { Bone, FadeIn, Skeleton } from "./skeleton";
 import { toast } from "./toast";
@@ -483,14 +484,34 @@ function PodcastsTab() {
   return (
     <>
       {admin ? <KeptOnServer /> : null}
-      <Group label="Browse and export">
+      <Group label="Browse, import and export">
         {/* A server from before Browse has no such setting. */}
         {explicit !== undefined ? <OnOffRow title="Explicit shows in Browse" value={explicit} onChange={saveExplicitShows} /> : null}
+        <OpmlImportRow />
         <SetRow title="Your subscriptions" sub="An OPML file other podcast apps can import">
           <RowAction label="Export" icon={<DownloadIcon size={18} color={useTheme().accent} />} disabled={exporting} onPress={() => void exportOpml()} />
         </SetRow>
       </Group>
     </>
+  );
+}
+
+/** "Import from another app": reads another app's OPML export. On first run and in You > Podcasts. */
+export function OpmlImportRow() {
+  const t = useTheme();
+  const [busy, setBusy] = useState(false);
+  return (
+    <SetRow title="Import from another app" sub="An OPML file, from its export">
+      <RowAction
+        label="Import"
+        icon={<UploadIcon size={18} color={t.accent} />}
+        disabled={busy}
+        onPress={() => {
+          setBusy(true);
+          void importOpml().finally(() => setBusy(false));
+        }}
+      />
+    </SetRow>
   );
 }
 
@@ -800,6 +821,7 @@ function UsersTab() {
   const me = useSession().user;
   const users = useUsers();
   const [removing, setRemoving] = useState<UserDto | null>(null);
+  const [resetting, setResetting] = useState<UserDto | null>(null);
   const [adding, setAdding] = useState(false);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: keys.users });
 
@@ -828,7 +850,12 @@ function UsersTab() {
       <Group label="People">
         {users.data.map((u) => (
           <SetRow key={u.id} title={u.id === me?.id ? `${u.username} (you)` : u.username} sub={u.isAdmin ? "Admin" : "Listener"}>
-            {u.id !== me?.id ? <RowAction label="Remove" danger onPress={() => setRemoving(u)} /> : null}
+            {u.id !== me?.id ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+                <RowAction label="Reset password" onPress={() => setResetting(u)} />
+                <RowAction label="Remove" danger onPress={() => setRemoving(u)} />
+              </View>
+            ) : null}
           </SetRow>
         ))}
         <SetRow title="Add a user">
@@ -844,8 +871,53 @@ function UsersTab() {
         onConfirm={() => removing && void remove(removing)}
         onClose={() => setRemoving(null)}
       />
+      <ResetPasswordSheet user={resetting} onClose={() => setResetting(null)} />
       <AddUserSheet open={adding} onClose={() => setAdding(false)} onAdded={refresh} />
     </>
+  );
+}
+
+/** Sets another person's password; the server signs them out everywhere. Not offered for your own. */
+function ResetPasswordSheet({ user, onClose }: { user: UserDto | null; onClose: () => void }) {
+  const t = useTheme();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const close = () => {
+    onClose();
+    setPassword("");
+    setError(null);
+  };
+
+  const save = async () => {
+    if (!user) return;
+    if (password.length < MIN_PASSWORD) return setError(SHORT_PASSWORD);
+    setBusy(true);
+    setError(null);
+    try {
+      await api(apiPaths.user(user.id), { method: "PATCH", body: { newPassword: password } });
+      toast.show(`Password changed. ${user.username} was signed out everywhere.`);
+      close();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet open={user !== null} onClose={close} title={`New password for ${user?.username ?? ""}`}>
+      <View style={{ paddingHorizontal: 12, gap: 12, paddingBottom: 8 }}>
+        <Field placeholder={`${MIN_PASSWORD} or more characters`} value={password} onChangeText={setPassword} autoComplete="new-password" {...passwordProps} />
+        {error ? (
+          <Text variant="small" style={{ color: t.danger }} accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
+        <Button label="Set password" onPress={() => void save()} busy={busy} disabled={!password} />
+      </View>
+    </Sheet>
   );
 }
 

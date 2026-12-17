@@ -1,12 +1,13 @@
 import { memo, useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { apiPaths, episodeLabel, percentDone, plural, seasonName, showEpisodes, type ShowDetail, timeLeft, type VideoEpisode, type VideoQuality } from "@murmur/shared/client";
+import { apiPaths, episodeLabel, percentDone, plural, resumes, seasonName, showEpisodes, type ShowDetail, timeLeft, type VideoEpisode, type VideoQuality } from "@murmur/shared/client";
 import { DownloadIcon, MoreIcon, PlayedIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
 import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { Empty, NestedFallback, SectionTitle, useBackIfFocused, useBottomPad } from "@/components/page";
+import { usePullRefresh } from "@/components/pull-refresh";
 import { Card } from "@/components/settings";
 import { RemoveDownloadSheet } from "@/components/sheet";
 import { HeroActions, HeroBones, HeroIcon, RoundPlay } from "@/components/hero";
@@ -40,7 +41,7 @@ export default function TvShowScreen() {
   }
   return (
     <FadeIn when={waited} style={{ flex: 1 }}>
-      <ShowView show={query.data} askedSeason={season ? Number(season) : null} />
+      <ShowView show={query.data} askedSeason={season ? Number(season) : null} refetch={query.refetch} />
     </FadeIn>
   );
 }
@@ -55,9 +56,10 @@ function mark(list: VideoEpisode[], done: boolean, what: string) {
 
 const markEpisode = (e: VideoEpisode, done: boolean) => mark([e], done, episodeLabel(e.season, e.episode));
 
-/** A show: poster, Resume on the next episode, a tab per season and its episodes. */
-function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number | null }) {
+/** A show: poster, Continue on the next episode, a tab per season and its episodes. */
+function ShowView({ show, askedSeason, refetch }: { show: ShowDetail; askedSeason: number | null; refetch: () => Promise<unknown> }) {
   const t = useTheme();
+  const refresh = usePullRefresh(refetch);
   const bottomPad = useBottomPad();
   const [sheet, setSheet] = useState<null | "menu">(null);
   const backIfHere = useBackIfFocused();
@@ -68,7 +70,7 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
   const downloads = useDownloads();
   const isSaved = (e: VideoEpisode) => downloads[`show:${e.id}`]?.status === "done";
   const all = showEpisodes(show);
-  // Offline, Resume goes to the next downloaded episode from there.
+  // Offline, Continue goes to the next downloaded episode from there.
   const upNextAt = all.findIndex((e) => e.id === show.upNextId);
   const upNext = (upNextAt < 0 ? null : online ? all[upNextAt] : all.slice(upNextAt).find(isSaved)) ?? null;
   // What Play starts: the next episode, or with everything watched the show again from the top.
@@ -103,6 +105,7 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
   const facts = [show.year, plural(show.seasons, "season"), plural(show.episodes, "episode")].filter((p): p is string => !!p);
   const playPosition = toPlay?.progress && !toPlay.progress.finished ? toPlay.progress.positionSec : 0;
   const playLabel = toPlay ? episodeLabel(toPlay.season, toPlay.episode) : "";
+  const resume = resumes(toPlay?.progress);
 
   // The same function between renders, so the memoised rows don't all redraw.
   const downloadEpisode = useCallback((ep: VideoEpisode) => void startEpisodeDownload(show, ep, quality), [show, quality]);
@@ -120,6 +123,7 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
         keyboardShouldPersistTaps="handled"
         onScroll={mini.onScroll}
         scrollEventThrottle={16}
+        refreshControl={refresh}
       >
         <MiniHeadSource head={mini}>
           <WatchHero
@@ -139,9 +143,9 @@ function ShowView({ show, askedSeason }: { show: ShowDetail; askedSeason: number
                 toPlay ? (
                   <RoundPlay
                     playing={false}
-                    label={`${playPosition > 0 ? "Resume" : "Play"} ${playLabel}`}
+                    label={`${resume ? "Continue" : "Play"} ${playLabel}`}
                     onPress={() => openVideoPlayer({ kind: "episode", id: toPlay.id, showId: show.id, quality: quality ?? undefined })}
-                    progress={playPosition > 0 ? percentDone(playPosition, toPlay.durationSec) : null}
+                    progress={resume ? percentDone(playPosition, toPlay.durationSec) : null}
                   />
                 ) : null
               }

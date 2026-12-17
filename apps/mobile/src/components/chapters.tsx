@@ -52,7 +52,7 @@ export const ChapterList = memo(function ChapterList({
           )}
         </View>
         <Text
-          numberOfLines={sheet ? 1 : 2}
+          numberOfLines={1}
           style={{ flex: 1, fontFamily: now ? fonts.bold : fonts.medium, color: now ? t.accent : sheet && done ? t.muted : t.text }}
         >
           {c.title}

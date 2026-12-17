@@ -132,6 +132,11 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(MIN_PASSWORD).max(256),
 });
 
+/** An admin setting someone else's password, when they've forgotten theirs. */
+export const resetPasswordSchema = z.object({
+  newPassword: z.string().min(MIN_PASSWORD).max(256),
+});
+
 export const albumSortSchema = z.enum(["added", "name", "artist", "year"]).catch("added");
 /** Match for a movie or show: the TMDB title picked. */
 export const watchMatchSchema = z.object({ tmdbId: z.number().int().positive() });
@@ -242,7 +247,7 @@ export const playlistMoveSchema = z.object({ trackId: z.string().min(1).max(64),
  */
 export const artistPhotoSchema = z.object({ providerId: z.string().min(1).max(64).nullable(), imageUrl: z.string().url().max(500).optional() });
 
-/** Up Next holds episodes and songs; books line up on the Play next shelf instead. */
+/** The queue holds episodes and songs. Books never go in it: Play next is their own list of books to start later, not a queue. */
 const queueRefSchema = z.object({
   itemType: z.enum(["episode", "track"]),
   itemId: z.string().min(1).max(64),

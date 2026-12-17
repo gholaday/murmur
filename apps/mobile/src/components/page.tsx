@@ -6,6 +6,7 @@ import { LIBRARY_SECTION_LABELS, type LibrarySection, librarySections } from "@m
 import { useTabPrefs } from "@/lib/data";
 import { selectHaptic } from "@/lib/haptics";
 import { jumpToSection } from "@/lib/library";
+import { useOnline } from "@/lib/query";
 import { usePlayerSelect } from "@/player/engine";
 import { useVideoSelect } from "@/player/video";
 import { fonts, useTheme } from "@/theme";
@@ -225,6 +226,23 @@ export function SectionTitle({ title, count, right }: { title: string; count?: n
   );
 }
 
+/**
+ * The line under a list's head while offline: what shows is what's downloaded. Nothing online.
+ * Actions still work; they wait in the outbox.
+ */
+export function OfflineNote() {
+  if (useOnline()) return null;
+  return (
+    <Text variant="small" style={{ marginTop: 12 }}>
+      Can&apos;t connect. Showing what&apos;s downloaded.
+    </Text>
+  );
+}
+
+/**
+ * Nothing to show. Empty because nothing's there yet: a bold title and one sentence on how to fill
+ * it. Errors, "Nothing matches" and self-evident ones: one line.
+ */
 export function Empty({ title, children }: { title?: string; children?: React.ReactNode }) {
   return (
     <View style={{ alignItems: "center", paddingVertical: 48, paddingHorizontal: 24, gap: 6 }}>

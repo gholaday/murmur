@@ -101,8 +101,8 @@ export function MiniPlayer() {
               </Text>
             ) : castDevice ? (
               <CastLine device={castDevice} />
-            ) : book && item.chapters.length > 1 ? (
-              // A book's chapter and time left share a line, which scrolls as one when it's long.
+            ) : !song && item.chapters.length > 1 ? (
+              // A book's or episode's chapter and time left share a line, which scrolls as one when it's long.
               // Tabular digits keep the time's width steady as it ticks, so the scroll runs on.
               <Marquee>
                 <ChapterTitle item={item} style={sub} />

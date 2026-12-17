@@ -102,7 +102,7 @@ export function PreviewView({ preview, error }: { preview?: PodcastPreview; erro
       {tab === "morelike" ? (
         <MoreLikeList feedUrl={preview.feedUrl} />
       ) : preview.episodes.length === 0 ? (
-        <EmptyState>No episodes.</EmptyState>
+        <EmptyState title="No episodes yet">New episodes show up here once the feed has them.</EmptyState>
       ) : (
         <div>
           {episodes.shown.map((e) => (

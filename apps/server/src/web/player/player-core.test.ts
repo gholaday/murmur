@@ -21,6 +21,7 @@ const track = (id: string, durationSec = 200): TrackDto => ({
 function setup() {
   const saved: ProgressItem[] = [];
   const loads: Array<{ id: string; at: number }> = [];
+  const fades: number[] = [];
   const json = new Map<string, unknown>();
   let clock = 0;
   const media: PlayerMedia & { preloadedId: string | null; isPlaying: boolean } = {
@@ -43,6 +44,9 @@ function setup() {
     },
     seekTo() {},
     setRate() {},
+    setFade(level: number) {
+      fades.push(level);
+    },
     preload(it: Playable) {
       this.preloadedId = it.id;
       return true;
@@ -80,7 +84,7 @@ function setup() {
       core.time(t, true);
     }
   };
-  return { core, media, loads, saved, json, playOn };
+  return { core, media, loads, saved, json, playOn, fades };
 }
 
 const album = { kind: "album" as const, refId: "al", title: "Album", tracks: [track("a"), track("b"), track("c")] };
@@ -180,4 +184,36 @@ it("finishes a book when the sleep timer's End of book stops it", () => {
   expect(media.isPlaying).toBe(false);
   core.playingChanged(false);
   expect(saved.at(-1)).toMatchObject({ itemId: "bk", finished: true });
+});
+
+it("fades the sleep timer's last seconds out, and back to full volume once it stops", () => {
+  const { core, media, playOn, fades } = setup();
+  core.play(book);
+  core.playingChanged(true);
+  core.setSleep({ mode: "chapter", endSec: 100 });
+  playOn(80, 15);
+  expect(fades.at(-1)).toBeCloseTo(0.5, 1);
+  playOn(96, 4);
+  expect(media.isPlaying).toBe(false);
+  expect(fades.at(-1)).toBe(1);
+});
+
+it("turns the fade back up when the end comes before a tick catches it", () => {
+  const { core, playOn, fades } = setup();
+  core.play(book);
+  core.playingChanged(true);
+  core.setSleep({ mode: "chapter", endSec: 100 });
+  playOn(80, 15);
+  core.ended();
+  expect(core.getState().sleep).toEqual({ mode: "off" });
+  expect(fades.at(-1)).toBe(1);
+});
+
+it("adds five minutes to a running timer, from its end, at full volume", () => {
+  const { core } = setup();
+  const endsAt = Date.now() + 60_000;
+  core.setSleep({ mode: "timer", endsAt });
+  core.addSleepMinutes(5);
+  expect(core.getState().sleep).toEqual({ mode: "timer", endsAt: endsAt + 300_000 });
+  core.setSleep({ mode: "off" });
 });

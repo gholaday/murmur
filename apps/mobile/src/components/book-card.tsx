@@ -86,26 +86,32 @@ export const BookCard = memo(function BookCard({ book, sub, width }: { book: Boo
 export function useBookActions(book: BookSummary) {
   const current = usePlayerSelect((s) => isCurrent(s, "book", book.id));
   const onPlayNext = book.playNext != null;
+  // Playing a finished book starts it over, so while it's loaded it isn't finished.
+  const finished = !!book.progress?.finished && !current;
+  /** Marks it, then toasts `message` with an Undo back to where it was. */
+  const mark = async (done: boolean, message: string) => {
+    try {
+      // The loaded one is where the player has it, not where the list last heard.
+      const before = current ? currentMarkTarget() : null;
+      await markProgress(
+        [before ?? { itemType: "book", itemId: book.id, durationSec: book.durationSec, positionSec: book.progress?.positionSec ?? 0, finished: !!book.progress?.finished }],
+        done,
+        message,
+      );
+    } catch (err) {
+      toast.error(errorText(err));
+    }
+  };
   return {
     current,
-    // Playing a finished book starts it over, so while it's loaded it isn't finished.
-    finished: !!book.progress?.finished && !current,
+    finished,
     onPlayNext,
     /** A started book is in Continue listening, so it can't go on Play next. */
     canPlayNext: !current && !bookStarted(book),
-    async markFinished(done: boolean) {
-      try {
-        // The loaded one is where the player has it, not where the list last heard.
-        const before = current ? currentMarkTarget() : null;
-        await markProgress(
-          [before ?? { itemType: "book", itemId: book.id, durationSec: book.durationSec, positionSec: book.progress?.positionSec ?? 0, finished: !!book.progress?.finished }],
-          done,
-          done ? "Marked as finished" : "Marked as not finished",
-        );
-      } catch (err) {
-        toast.error(errorText(err));
-      }
-    },
+    markFinished: (done: boolean) => mark(done, done ? "Marked as finished" : "Marked as not finished"),
+    /** Partway through: back to the start, with Undo to where you were. */
+    canStartOver: bookListening(book) || (current && !finished),
+    startOver: () => mark(false, "Started over"),
     /** Says so itself, with an Undo, or what went wrong. */
     togglePlayNext: () => void setPlayNext(book.id, !onPlayNext),
   };
@@ -142,7 +148,7 @@ export function BookActions({
   const [removing, setRemoving] = useState(false);
   const selection = useSelection();
   useMenuIdle(open || editing !== null || removing, onIdle);
-  const { current, finished, onPlayNext, canPlayNext, markFinished, togglePlayNext } = useBookActions(book);
+  const { current, finished, onPlayNext, canPlayNext, markFinished, togglePlayNext, canStartOver, startOver } = useBookActions(book);
 
   const run = (fn: () => Promise<unknown> | void, done?: string) => async () => {
     onClose();
@@ -157,9 +163,18 @@ export function BookActions({
     onClose();
     setEditing(tab);
   };
+  /** Marks the book as needing no match, or lists it under Not matched again, with an Undo. */
   const markMatched = async (marked: boolean) => {
-    await api(apiPaths.bookMatchMarked(book.id),{ method: marked ? "POST" : "DELETE" });
-    void queryClient.invalidateQueries();
+    const path = apiPaths.bookMatchMarked(book.id);
+    const refresh = () => void queryClient.invalidateQueries();
+    await api(path, { method: marked ? "POST" : "DELETE" });
+    refresh();
+    toast.show(marked ? "Marked as matched" : "Marked as not matched", {
+      action: {
+        label: "Undo",
+        onPress: () => void api(path, { method: marked ? "DELETE" : "POST" }).then(refresh, (err: unknown) => toast.error(errorText(err))),
+      },
+    });
   };
 
   return (
@@ -174,6 +189,7 @@ export function BookActions({
         />
         {canPlayNext ? <SheetItem label={onPlayNext ? "Remove from Play next" : "Add to Play next"} onPress={run(togglePlayNext)} /> : null}
         <SheetItem label={finished ? "Mark as not finished" : "Mark as finished"} onPress={run(() => markFinished(!finished))} />
+        {canStartOver ? <SheetItem label="Start over" onPress={run(startOver)} /> : null}
         {selection && selectable ? <SheetItem label="Select" onPress={run(() => selection.start(book.id))} /> : null}
         <HideItem kind="book" id={book.id} title={book.title} onClose={onClose} onHidden={onHidden} divider={false} />
         {admin ? (
@@ -185,7 +201,7 @@ export function BookActions({
             {!book.matched || book.markedMatched ? (
               <SheetItem
                 label={book.markedMatched ? "Mark as not matched" : "Mark as matched"}
-                onPress={run(() => markMatched(!book.markedMatched), book.markedMatched ? "Marked as not matched" : "Marked as matched")}
+                onPress={run(() => markMatched(!book.markedMatched))}
               />
             ) : null}
             <SheetItem

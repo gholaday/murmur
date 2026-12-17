@@ -8,7 +8,7 @@ import { BookSortSheet, useBookSort } from "./book-sort";
 import { FilterIcon } from "./icons";
 import { GAP, gridRows, PAD, useGridWidth } from "./library";
 import { BottomMiniPlayer } from "./mini-player";
-import { BackRow, Empty, useBottomPad, useTopInset } from "./page";
+import { BackRow, Empty, OfflineNote, useBottomPad, useTopInset } from "./page";
 import { usePullRefresh } from "./pull-refresh";
 import { SelectionProvider } from "./selection";
 import { IconButton } from "./ui";
@@ -60,6 +60,7 @@ export function BookGridScreen({
           ListHeaderComponent={
             <View style={{ marginBottom: 12 }}>
               <BackRow title={title} right={right} />
+              <OfflineNote />
             </View>
           }
           ListEmptyComponent={all.isPending ? undefined : <Empty>{empty}</Empty>}

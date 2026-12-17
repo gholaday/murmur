@@ -623,5 +623,5 @@ export function PlayButton({
     onPress();
     if (opensPlayer) router.push("/player");
   };
-  return <RoundPlay playing={live && playing} label={live ? (playing ? "Pause" : "Resume") : label} onPress={live ? toggle : start} />;
+  return <RoundPlay playing={live && playing} label={live ? (playing ? "Pause" : "Continue") : label} onPress={live ? toggle : start} />;
 }

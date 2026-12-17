@@ -8,6 +8,7 @@ import {
   percentDone,
   storageKeys,
   WATCH_SORTS,
+  type WatchCard,
   type WatchHomeDto,
   type WatchItem,
   watchItemKey,
@@ -19,7 +20,7 @@ import { CardsSkeleton } from "../skeletons";
 import { useAdmin } from "../admin";
 import { FilterIcon } from "../icons";
 import { ChoiceSheet } from "../sheet";
-import { Chip, Chips, EmptyState, IconButton, ScrollRow, SectionTitle, useSavedChoice } from "../ui";
+import { Chip, Chips, EmptyState, IconButton, NestedHead, ScrollRow, scrollUnderTabs, SectionTitle, useSavedChoice } from "../ui";
 import { LibraryTitle } from "../library/library-title";
 import { PosterCard, StillCard } from "./cards";
 
@@ -87,14 +88,34 @@ export function WatchView({
   const tab = TABS.find((t) => t.id === params.get("tab"))?.id ?? "home";
   const [sort, setSort] = useWatchSort();
   const [sortOpen, setSortOpen] = useState(false);
-  // Same as the library tabs: no server round trip, and Next keeps useSearchParams in step.
-  const show = (next: WatchTab) => window.history.pushState(null, "", next === "home" ? "/watch" : `/watch?tab=${next}`);
+  // Same as the library tabs: no server round trip, Next keeps useSearchParams in step, and Back leaves the page.
+  const show = (next: WatchTab) => {
+    scrollUnderTabs();
+    window.history.replaceState(null, "", next === "home" ? "/watch" : `/watch?tab=${next}`);
+  };
 
   // The server sorts and narrows; a tab's grid loads a page at a time once it's opened.
   const list = usePaged<Item>(tab === "home" ? null : apiPaths.watchLibrary(tab, sort), watchItemKey, GRID_PAGE, firsts);
   const { nextInCollection, moreLike, surprise } = shelves;
-  const recentMovies = shelves.recent.filter((i) => i.kind === "movie");
-  const recentShows = shelves.recent.filter((i) => i.kind === "show");
+  // Home's shelves in order, each heading opening its full list (`?list=`) except Continue watching;
+  // empty ones are left out.
+  const allShelves: Array<{ id: string; title: string; items: Item[]; stills?: WatchCard[] }> = [
+    { id: "continue", title: "Continue watching", items: [], stills: home.continueWatching },
+    { id: "next-episodes", title: "Next episodes", items: [], stills: home.nextEpisodes },
+    { id: "collection", title: "Next in the collection", items: nextInCollection },
+    { id: "more-like", title: moreLike?.title ?? "", items: moreLike?.items ?? [] },
+    { id: "surprise", title: "Surprise me", items: surprise },
+    { id: "recent-movies", title: "Recently added movies", items: shelves.recent.filter((i) => i.kind === "movie") },
+    { id: "recent-shows", title: "Recently added shows", items: shelves.recent.filter((i) => i.kind === "show") },
+  ];
+  const homeShelves = allShelves.filter((s) => (s.stills ?? s.items).length > 0);
+  const hasList = (id: string) => id !== "continue";
+  const openShelf = homeShelves.find((s) => hasList(s.id) && s.id === params.get("list")) ?? null;
+  // A shelf's full list opens like a new page, at the top, and Back returns to Home.
+  const openList = (id: string) => {
+    window.history.pushState(null, "", `/watch?list=${id}`);
+    window.scrollTo(0, 0);
+  };
 
   // No movies or shows folder set up yet.
   if (!home.enabled) {
@@ -106,6 +127,19 @@ export function WatchView({
         <EmptyState title="Nothing to watch yet">
           {isAdmin ? "Mount your movies at /movies and shows at /shows, and they show up here." : "Movies and shows show up here once they're added."}
         </EmptyState>
+      </>
+    );
+  }
+
+  if (openShelf) {
+    return (
+      <>
+        <NestedHead title={openShelf.title} fallback="/watch" />
+        <div className={`grid view-fade${openShelf.stills ? " grid-wide" : ""}`}>
+          {openShelf.stills
+            ? openShelf.stills.map((c) => <StillCard key={c.id} card={c} />)
+            : openShelf.items.map((i) => <ItemCard key={watchItemKey(i)} item={i} />)}
+        </div>
       </>
     );
   }
@@ -138,59 +172,21 @@ export function WatchView({
         <EmptyState title="Nothing to watch yet">Movies and shows show up here once the scan finds them.</EmptyState>
       ) : tab === "home" ? (
         <>
-          {!home.continueWatching.length && !home.nextEpisodes.length && !nextInCollection.length && !moreLike?.items.length && !surprise.length && !recentMovies.length && !recentShows.length ? (
-            <EmptyState>Nothing here yet.</EmptyState>
-          ) : null}
-          {home.continueWatching.length ? (
-            <section className="section">
-              <SectionTitle title="Continue watching" />
-              <ScrollRow className="row-scroll">
-                {home.continueWatching.map((c) => (
-                  <StillCard key={c.id} card={c} />
-                ))}
-              </ScrollRow>
+          {!homeShelves.length ? <EmptyState>Nothing here yet.</EmptyState> : null}
+          {homeShelves.map((s) => (
+            <section key={s.id} className="section">
+              <SectionTitle title={s.title} onOpen={hasList(s.id) ? () => openList(s.id) : undefined} />
+              {s.stills ? (
+                <ScrollRow className="row-scroll">
+                  {s.stills.map((c) => (
+                    <StillCard key={c.id} card={c} />
+                  ))}
+                </ScrollRow>
+              ) : (
+                <PosterShelf items={s.items} />
+              )}
             </section>
-          ) : null}
-          {home.nextEpisodes.length ? (
-            <section className="section">
-              <SectionTitle title="Next episodes" />
-              <ScrollRow className="row-scroll">
-                {home.nextEpisodes.map((c) => (
-                  <StillCard key={c.id} card={c} />
-                ))}
-              </ScrollRow>
-            </section>
-          ) : null}
-          {nextInCollection.length ? (
-            <section className="section">
-              <SectionTitle title="Next in the collection" />
-              <PosterShelf items={nextInCollection} />
-            </section>
-          ) : null}
-          {moreLike?.items.length ? (
-            <section className="section">
-              <SectionTitle title={moreLike.title} />
-              <PosterShelf items={moreLike.items} />
-            </section>
-          ) : null}
-          {surprise.length ? (
-            <section className="section">
-              <SectionTitle title="Surprise me" />
-              <PosterShelf items={surprise} />
-            </section>
-          ) : null}
-          {recentMovies.length ? (
-            <section className="section">
-              <SectionTitle title="Recently added movies" />
-              <PosterShelf items={recentMovies} />
-            </section>
-          ) : null}
-          {recentShows.length ? (
-            <section className="section">
-              <SectionTitle title="Recently added shows" />
-              <PosterShelf items={recentShows} />
-            </section>
-          ) : null}
+          ))}
         </>
       ) : list.total !== 0 ? (
         <section className="section">

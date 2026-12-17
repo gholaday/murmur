@@ -71,6 +71,8 @@ function App({ signedIn }: { signedIn: boolean }) {
           <Stack.Screen name="add-songs" />
           <Stack.Screen name="group" />
           <Stack.Screen name="shelf" />
+          <Stack.Screen name="music-shelf" />
+          <Stack.Screen name="watch-shelf" />
           <Stack.Screen name="podcast-list" />
           <Stack.Screen name="preview" />
           <Stack.Screen name="top-shows" />

@@ -7,7 +7,7 @@ import { PAD } from "@/components/library";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { PlayButton, SongRow, SongSheet } from "@/components/music";
 import { BackRow, Empty, useBottomPad, useTopInset } from "@/components/page";
-import { PlaylistActions, PlaylistCover, playlistFacts } from "@/components/playlists";
+import { PlaylistActions, PlaylistCover, PlaylistDownloadButton, playlistFacts } from "@/components/playlists";
 import { usePullRefresh } from "@/components/pull-refresh";
 import { FadeIn, ListRowBone, Skeleton, useJustLoaded } from "@/components/skeleton";
 import { IconButton, Text } from "@/components/ui";
@@ -63,6 +63,7 @@ export default function LikedSongsScreen() {
           {tracks.length ? (
             <HeroActions
               play={<PlayButton label={`Play ${p.name}`} from={source} opensPlayer onPress={() => playMusic(source, -1)} />}
+              start={<PlaylistDownloadButton playlist={{ ...p, tracks }} />}
             />
           ) : null}
         </ItemHero>

@@ -2,22 +2,21 @@ import { useMemo, useState } from "react";
 import { type NativeScrollEvent, type NativeSyntheticEvent, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { albumCover, movedKey, type PlaylistDetail, ROW_PAGE, type TrackDto } from "@murmur/shared/client";
-import { Facts, HERO_BLEED, HERO_COVER, HeroActions, HeroBackdrop, HeroBones, HeroDownload, HeroIcon, ItemHero } from "@/components/hero";
+import { Facts, HERO_BLEED, HERO_COVER, HeroActions, HeroBackdrop, HeroBones, HeroIcon, ItemHero } from "@/components/hero";
 import { MoreIcon, PlusIcon } from "@/components/icons";
 import { PAD } from "@/components/library";
 import { MiniHeadBar, MiniHeadSource, useMiniHead } from "@/components/mini-head";
 import { BottomMiniPlayer } from "@/components/mini-player";
 import { ActionButton, PlayButton, SongRow, SongSheet } from "@/components/music";
 import { BackRow, Empty, useBottomPad, useTopInset } from "@/components/page";
-import { PlaylistActions, PlaylistCover, playlistFacts } from "@/components/playlists";
+import { PlaylistActions, PlaylistCover, PlaylistDownloadButton, playlistFacts } from "@/components/playlists";
 import { usePullRefresh } from "@/components/pull-refresh";
-import { RemoveDownloadSheet, SheetItem } from "@/components/sheet";
+import { SheetItem } from "@/components/sheet";
 import { FadeIn, ListRowBone, Skeleton, useJustLoaded } from "@/components/skeleton";
 import { SortableList, SortableScrollView } from "@/components/sortable-list";
 import { toast } from "@/components/toast";
 import { IconButton, Text } from "@/components/ui";
 import { keys, movePlaylistTrack, removePlaylistTrack, restorePlaylistTrack, usePlaylist } from "@/lib/data";
-import { downloadPlaylist, removeDownload, usePlaylistDownload } from "@/lib/downloads";
 import { jumpToSection } from "@/lib/library";
 import { queryClient } from "@/lib/query";
 import { type MusicSource, playMusic } from "@/player/engine";
@@ -200,27 +199,5 @@ export default function PlaylistScreen() {
         router.replace("/");
       }} /> : null}
     </View>
-  );
-}
-
-/**
- * The download icon, as on an album: download, progress (tap to cancel), or downloaded (tap to
- * remove). Songs added since it was downloaded make it Download again, for just those.
- */
-function PlaylistDownloadButton({ playlist }: { playlist: PlaylistDetail }) {
-  const { download: d, missing } = usePlaylistDownload(playlist);
-  const [confirm, setConfirm] = useState(false);
-  return (
-    <>
-      <HeroDownload
-        download={d}
-        done={d?.status === "done" && !missing}
-        label="Download playlist"
-        onDownload={() => downloadPlaylist(playlist)}
-        onCancel={() => removeDownload("playlist", playlist.id)}
-        onRemove={() => setConfirm(true)}
-      />
-      <RemoveDownloadSheet open={confirm} title={playlist.name} onConfirm={() => removeDownload("playlist", playlist.id)} onClose={() => setConfirm(false)} />
-    </>
   );
 }

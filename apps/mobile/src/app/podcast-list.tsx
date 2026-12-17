@@ -1,34 +1,26 @@
 import { FlatList, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
-import { PODCAST_LIST_IDS, PODCAST_LIST_TITLES, type PodcastListId } from "@murmur/shared/client";
+import { PODCAST_LIST_TITLES } from "@murmur/shared/client";
 import { EpisodeRow } from "@/components/episode-row";
 import { PAD } from "@/components/library";
 import { BottomMiniPlayer } from "@/components/mini-player";
-import { BackRow, Empty, useBottomPad, useTopInset } from "@/components/page";
+import { BackRow, Empty, OfflineNote, useBottomPad, useTopInset } from "@/components/page";
 import { EpisodeRowBones } from "@/components/podcasts";
 import { usePullRefresh } from "@/components/pull-refresh";
 import { Skeleton } from "@/components/skeleton";
-import { useContinueEpisodes, useNewEpisodeList } from "@/lib/data";
+import { useNewEpisodeList } from "@/lib/data";
 import { useTheme } from "@/theme";
 
 /**
- * Everything in one of the Podcasts tab's episode sections, opened from its heading. New episodes
- * go as far back as they go, a page at a time as you scroll.
+ * Every new episode, opened from the Podcasts tab's New episodes heading: as far back as they go,
+ * a page at a time as you scroll. Continue listening has no full list.
  */
 export default function PodcastListScreen() {
   const t = useTheme();
   const top = useTopInset();
   const bottom = useBottomPad();
-  const params = useLocalSearchParams<{ id?: string }>();
-  const id: PodcastListId = PODCAST_LIST_IDS.find((s) => s === params.id) ?? "new";
-
   const fresh = useNewEpisodeList();
-  const started = useContinueEpisodes();
-  const isNew = id === "new";
-  const episodes = isNew ? fresh.items : (started.data ?? []);
-  const loading = isNew ? fresh.loading : started.isPending;
-  const more = isNew && fresh.more;
-  const refresh = usePullRefresh(isNew ? fresh.refetch : started.refetch);
+  const episodes = fresh.items;
+  const refresh = usePullRefresh(fresh.refetch);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -40,22 +32,27 @@ export default function PodcastListScreen() {
         windowSize={7}
         maxToRenderPerBatch={8}
         refreshControl={refresh}
-        onEndReached={more ? fresh.loadMore : undefined}
+        onEndReached={fresh.more ? fresh.loadMore : undefined}
         onEndReachedThreshold={1.5}
-        ListHeaderComponent={<BackRow title={PODCAST_LIST_TITLES[id]} />}
+        ListHeaderComponent={
+          <>
+            <BackRow title={PODCAST_LIST_TITLES.new} />
+            <OfflineNote />
+          </>
+        }
         renderItem={({ item }) => <EpisodeRow episode={item} showThumb />}
         ListEmptyComponent={
-          loading ? (
+          fresh.loading ? (
             <Skeleton>
               <EpisodeRowBones />
             </Skeleton>
           ) : (
-            <Empty>Nothing here right now.</Empty>
+            <Empty title="Nothing new">New episodes from your shows will show here.</Empty>
           )
         }
         // The rows still to come, as placeholders the shape of a row.
         ListFooterComponent={
-          more && episodes.length ? (
+          fresh.more && episodes.length ? (
             <Skeleton>
               <EpisodeRowBones count={3} />
             </Skeleton>

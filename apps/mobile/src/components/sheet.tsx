@@ -44,7 +44,7 @@ export function ConfirmSheet({
     <Sheet open={open} onClose={onClose}>
       <View accessibilityRole="alert" style={{ alignItems: "center", paddingHorizontal: 12, paddingTop: 12 }}>
         {art ? <View style={{ marginBottom: 16 }}>{art}</View> : null}
-        <Text style={{ fontFamily: fonts.extrabold, fontSize: 22, color: t.text, textAlign: "center" }}>{title}</Text>
+        <Text style={{ fontFamily: fonts.extrabold, fontSize: 22, lineHeight: 28, color: t.text, textAlign: "center" }}>{title}</Text>
         {message ? (
           <Text style={{ marginTop: 6, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: t.muted, textAlign: "center", maxWidth: 320 }}>{message}</Text>
         ) : null}
