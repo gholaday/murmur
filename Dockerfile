@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 
 # ---------- runtime-base: Node (tags, chapters and durations are read in-process, no ffmpeg) ----------
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS runtime-base
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime-base
 RUN apk add --no-cache libc6-compat
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
@@ -37,7 +37,7 @@ RUN cd apps/server/.next/standalone/node_modules/.pnpm \
 # ---------- runtime: plain Alpine plus the node binary ----------
 # The Node image also carries npm, yarn and corepack (~25 MB), which nothing runs here.
 # Keep this Alpine version in step with the one node:24-alpine is built on.
-FROM alpine:3.24@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a AS runner
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runner
 # No ffmpeg here: movies and shows are read and streamed by the video add-on (addons/video).
 RUN apk add --no-cache libc6-compat libstdc++ libgcc tini su-exec
 COPY --from=runtime-base /usr/local/bin/node /usr/local/bin/node
