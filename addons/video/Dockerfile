@@ -3,7 +3,7 @@
 # since it shares packages/shared with Murmur:  docker build -f addons/video/Dockerfile .
 
 # ---------- build: bundle the add-on into one file ----------
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS build
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH
 # The same pnpm as packageManager in package.json, checked against its hash before it runs.
@@ -20,7 +20,7 @@ RUN pnpm --filter @murmur/video test && pnpm --filter @murmur/video build
 
 # ---------- runtime: Alpine, node, ffmpeg and the GPU drivers ----------
 # Keep this Alpine version in step with the one node:24-alpine is built on.
-FROM alpine:3.24@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 # The VAAPI drivers let an Intel or AMD GPU convert video when /dev/dri is passed in; without one,
 # conversion runs on the CPU. Intel's drivers only exist for x86, so arm64 gets just the AMD one.
 ARG TARGETARCH
